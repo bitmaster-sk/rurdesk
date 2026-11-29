@@ -34,6 +34,7 @@ func parseStageExecutePayload(event WebhookEvent) (Task, error) {
 		RequestedModel: payload.Model,
 		MaxTurns:       payload.MaxTurns,
 		Effort:         payload.Effort,
+		RunToken:       payload.RunToken,
 	}
 
 	if payload.Repo != nil {
@@ -47,6 +48,10 @@ func parseStageExecutePayload(event WebhookEvent) (Task, error) {
 	}
 
 	if bundle := payload.ContextBundle; bundle != nil {
+		if bundle.Agent != nil {
+			task.AgentName = bundle.Agent.Name
+			task.AgentEmail = bundle.Agent.Email
+		}
 		if bundle.Issue != nil {
 			task.IdIssuePublic = bundle.Issue.IdIssuePublic
 			task.IssueTitle = bundle.Issue.Title
@@ -79,11 +84,8 @@ func parseStageExecutePayload(event WebhookEvent) (Task, error) {
 		}
 	}
 
-	if task.Stage == StageChat {
-		task.RunToken = payload.RunToken
-		if task.Chat == nil {
-			task.Chat = &ChatContext{Mode: ChatModeReply}
-		}
+	if task.Stage == StageChat && task.Chat == nil {
+		task.Chat = &ChatContext{Mode: ChatModeReply}
 	}
 
 	if task.IdTask == 0 {

@@ -223,13 +223,13 @@ func (r *AgentRunRepository) LoadById(ctx context.Context, idRun int64) (*model.
 	return run, err
 }
 
-// SetRunToken binds a freshly minted run token to a chat run; it replaces the
-// previous turn's token.
+// SetRunToken binds a freshly minted run token to a run; it replaces the
+// previous attempt's token.
 func (r *AgentRunRepository) SetRunToken(ctx context.Context, idRun int64, hash []byte, expiresAt time.Time) error {
 	tag, err := extctx.GetDb(ctx, r.pool).Exec(ctx, `
 		UPDATE agent.run SET run_token_hash = $2, run_token_expires_at = $3
-		WHERE id_run = $1 AND kind = $4`,
-		idRun, hash, expiresAt, constants.RunKindChat,
+		WHERE id_run = $1`,
+		idRun, hash, expiresAt,
 	)
 	if err != nil {
 		return fmt.Errorf("setting run token of run %d: %w", idRun, err)
@@ -240,7 +240,7 @@ func (r *AgentRunRepository) SetRunToken(ctx context.Context, idRun int64, hash 
 	return nil
 }
 
-// LoadByRunTokenHash returns the chat run holding this unexpired token while one
+// LoadByRunTokenHash returns the unfinished run holding this unexpired token while one
 // of its tasks is active, or nil. A chat run may have no project, read as 0.
 func (r *AgentRunRepository) LoadByRunTokenHash(ctx context.Context, hash []byte) (*model.AgentRun, error) {
 	row := extctx.GetDb(ctx, r.pool).QueryRow(ctx, `
@@ -251,10 +251,10 @@ func (r *AgentRunRepository) LoadByRunTokenHash(ctx context.Context, hash []byte
 		       r.started_at, r.finished_at, r.created_at
 		FROM agent.run r
 		WHERE r.run_token_hash = $1
-		  AND r.kind = $2
+		  AND r.phase NOT IN ('done', 'failed', 'cancelled')
 		  AND r.run_token_expires_at > now()
-		  AND EXISTS (SELECT 1 FROM agent.task t WHERE t.id_run = r.id_run AND t.status = $3)`,
-		hash, constants.RunKindChat, constants.TaskStatusActive,
+		  AND EXISTS (SELECT 1 FROM agent.task t WHERE t.id_run = r.id_run AND t.status = $2)`,
+		hash, constants.TaskStatusActive,
 	)
 	run, err := scanAgentRun(row)
 	if errors.Is(err, pgx.ErrNoRows) {
@@ -263,15 +263,27 @@ func (r *AgentRunRepository) LoadByRunTokenHash(ctx context.Context, hash []byte
 	return run, err
 }
 
-// ExpireRunToken ends the run token of a turn that completed or failed, so it
+// ExpireRunToken ends the run token of an attempt that completed or failed, so it
 // never works again even if the run gets a new active task.
 func (r *AgentRunRepository) ExpireRunToken(ctx context.Context, idRun int64) error {
 	if _, err := extctx.GetDb(ctx, r.pool).Exec(ctx, `
 		UPDATE agent.run SET run_token_expires_at = now()
-		WHERE id_run = $1 AND kind = $2 AND run_token_expires_at > now()`,
-		idRun, constants.RunKindChat,
+		WHERE id_run = $1 AND run_token_expires_at > now()`,
+		idRun,
 	); err != nil {
 		return fmt.Errorf("expiring run token of run %d: %w", idRun, err)
+	}
+	return nil
+}
+
+// ExpireRunTokensOfAgent ends the run tokens of all the agent's runs.
+func (r *AgentRunRepository) ExpireRunTokensOfAgent(ctx context.Context, idUserAgent int64) error {
+	if _, err := extctx.GetDb(ctx, r.pool).Exec(ctx, `
+		UPDATE agent.run SET run_token_expires_at = now()
+		WHERE id_user_agent = $1 AND run_token_expires_at > now()`,
+		idUserAgent,
+	); err != nil {
+		return fmt.Errorf("expiring run tokens of agent %d: %w", idUserAgent, err)
 	}
 	return nil
 }
@@ -533,12 +545,13 @@ func (r *AgentRunRepository) LoadNextEligible(ctx context.Context, idUserAgent i
 
 // ReassignAgent re-points a non-terminal run to a different executor agent for manual
 // hand-off/resume: completed stages are preserved and the scheduler routes the next
-// stage to the new agent's gateway. Returns nil if the run is already terminal.
+// stage to the new agent's gateway. The run token ends, as it authenticates the run's
+// agent. Returns nil if the run is already terminal.
 func (r *AgentRunRepository) ReassignAgent(ctx context.Context, idRun, idUserAgent int64) (*model.AgentRun, error) {
 	db := extctx.GetDb(ctx, r.pool)
 	row := db.QueryRow(ctx, fmt.Sprintf(`
 		UPDATE agent.run
-		SET id_user_agent = $2
+		SET id_user_agent = $2, run_token_expires_at = least(run_token_expires_at, now())
 		WHERE id_run = $1 AND phase NOT IN ('done', 'failed', 'cancelled')
 		RETURNING %s`, agentRunColumns),
 		idRun, idUserAgent,
@@ -550,7 +563,8 @@ func (r *AgentRunRepository) ReassignAgent(ctx context.Context, idRun, idUserAge
 	return run, err
 }
 
-// TransitionPhase atomically transitions the run phase and writes a run_event.
+// TransitionPhase atomically transitions the run phase and writes a run_event. A terminal phase
+// ends the run token for good, so leaving that phase again does not revive it.
 // Returns ErrPhaseMismatch if the current phase != fromPhase.
 func (r *AgentRunRepository) TransitionPhase(
 	ctx context.Context,
@@ -588,7 +602,8 @@ func (r *AgentRunRepository) transitionPhase(
 		UPDATE agent.run
 		SET phase = $3,
 		    started_at  = COALESCE(started_at, $4),
-		    finished_at = CASE WHEN $5::timestamptz IS NULL THEN NULL ELSE COALESCE(finished_at, $5) END
+		    finished_at = CASE WHEN $5::timestamptz IS NULL THEN NULL ELSE COALESCE(finished_at, $5) END,
+		    run_token_expires_at = CASE WHEN $5::timestamptz IS NULL THEN run_token_expires_at ELSE least(run_token_expires_at, now()) END
 		WHERE id_run = $1 AND phase = $2
 		RETURNING %s`, agentRunColumns),
 		idRun, fromPhase, toPhase, startedAt, finishedAt,

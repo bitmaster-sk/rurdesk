@@ -41,6 +41,7 @@ func performChatRequest(t *testing.T, runTokenAuth RunTokenAuthenticator, apiKey
 	t.Helper()
 	gin.SetMode(gin.TestMode)
 	router := gin.New()
+	router.Use(ErrorRenderer())
 	var seen *extctx.RunScope
 	router.Handle(method, route, Auth(&fakeSessionCache{err: errors.New("session cache must not be read")}, apiKeyAuth, runTokenAuth), func(c *gin.Context) {
 		if scope, ok := extctx.GetRunScope(c.Request.Context()); ok {
@@ -66,11 +67,13 @@ func TestAuthRunTokenCarriesScopeAndSkipsOtherLookups(t *testing.T) {
 	assert.False(t, apiKeyAuth.lookupCalled)
 }
 
-func TestAuthUnknownRunTokenIsUnauthorized(t *testing.T) {
+func TestAuthRefusedRunTokenIsUnauthorizedWithItsReason(t *testing.T) {
 	recorder, _ := performChatRequest(t, &fakeRunTokenAuth{}, &fakeApiKeyAuth{},
 		http.MethodGet, "/api/private/project", "/api/private/project")
 
 	assert.Equal(t, http.StatusUnauthorized, recorder.Code)
+	assert.Contains(t, recorder.Body.String(), `"code":"RUN_TOKEN_INVALID"`)
+	assert.Contains(t, recorder.Body.String(), "stop now")
 }
 
 func TestAuthChatLookupInfraErrorIsServiceUnavailable(t *testing.T) {
@@ -162,4 +165,58 @@ func TestAuthApiKeyRequestHasNoRunScope(t *testing.T) {
 	assert.Equal(t, http.StatusOK, recorder.Code)
 	assert.False(t, hasScope)
 	assert.False(t, runTokenAuth.lookupCalled)
+}
+
+func agentAccessRunTokenAuth() *fakeRunTokenAuth {
+	return &fakeRunTokenAuth{
+		user:  &model.User{IdUser: 5, IsAgent: true, IsActive: true},
+		scope: &extctx.RunScope{IdRun: 9, HasAgentAccess: true},
+	}
+}
+
+func TestAuthRunTokenWithAgentAccessSkipsTheRouteAllowlist(t *testing.T) {
+	cases := []struct {
+		method string
+		route  string
+		target string
+	}{
+		{http.MethodPost, "/api/private/project/:idProject/issue", "/api/private/project/1/issue"},
+		{http.MethodPatch, "/api/private/message/:id", "/api/private/message/4"},
+		{http.MethodGet, "/api/private/my-issues", "/api/private/my-issues"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.method+" "+tc.target, func(t *testing.T) {
+			gin.SetMode(gin.TestMode)
+			router := gin.New()
+			isApiKeyAuth := false
+			auth := Auth(&fakeSessionCache{err: errors.New("session cache must not be read")}, &fakeApiKeyAuth{}, agentAccessRunTokenAuth())
+			router.Handle(tc.method, tc.route, auth, func(c *gin.Context) {
+				isApiKeyAuth = extctx.IsApiKeyAuth(c.Request.Context())
+				c.Status(http.StatusOK)
+			})
+			req := httptest.NewRequest(tc.method, tc.target, nil)
+			req.Header.Set("Authorization", "Bearer "+chatBearer)
+			recorder := httptest.NewRecorder()
+			router.ServeHTTP(recorder, req)
+
+			assert.Equal(t, http.StatusOK, recorder.Code)
+			assert.True(t, isApiKeyAuth, "a run token must not manage API keys")
+		})
+	}
+}
+
+// An open socket would outlive the token.
+func TestAuthRunTokenNeverOpensTheWebsocket(t *testing.T) {
+	recorder, _ := performChatRequest(t, agentAccessRunTokenAuth(), &fakeApiKeyAuth{},
+		http.MethodGet, "/api/private/ws", "/api/private/ws")
+
+	assert.Equal(t, http.StatusForbidden, recorder.Code)
+}
+
+func TestAuthRunTokenWithoutScopeIsUnauthorized(t *testing.T) {
+	runTokenAuth := &fakeRunTokenAuth{user: &model.User{IdUser: 5, IsAgent: true, IsActive: true}}
+	recorder, _ := performChatRequest(t, runTokenAuth, &fakeApiKeyAuth{},
+		http.MethodGet, "/api/private/project", "/api/private/project")
+
+	assert.Equal(t, http.StatusUnauthorized, recorder.Code)
 }

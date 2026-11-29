@@ -105,13 +105,28 @@ type ToolVocab struct {
 	Tracker   string // the tracker MCP tool family wildcard
 }
 
-// ToolVocabClaudeCode is the Claude Code CLI tool vocabulary. Built-ins are
-// capitalised single words; MCP tools are exposed as `mcp__<server>__<tool>` and
-// the tracker server is registered under the name "tracker".
+// ToolVocabClaudeCode is the Claude Code CLI tool vocabulary of a stage. Built-ins
+// are capitalised single words; MCP tools are exposed as `mcp__<server>__<tool>` and
+// the tracker server is registered under the name "tracker". The CLI offers no
+// `Grep` and `Glob` next to `Bash`, so searching goes through `Bash` and
+// ALLOWED/FORBIDDEN carries a mode qualifier for it.
 var ToolVocabClaudeCode = ToolVocab{
+	Grep:      "`Bash` (read-only `rg`/`grep`)",
+	ReadFile:  "`Read`",
+	ListDir:   "`Bash` (`ls`)",
+	Glob:      "`Bash` (`rg --files`)",
+	WriteFile: "`Write`",
+	Replace:   "`Edit`",
+	RunShell:  "`Bash` (mutating commands — commits, builds, installs)",
+	Tracker:   "`mcp__tracker__*`",
+}
+
+// ToolVocabClaudeCodeChat is the Claude Code vocabulary of a chat: it has no `Bash`,
+// and without it the CLI does offer `Grep` and `Glob`.
+var ToolVocabClaudeCodeChat = ToolVocab{
 	Grep:      "`Grep`",
 	ReadFile:  "`Read`",
-	ListDir:   "`Glob` (or `Bash` with `ls`)",
+	ListDir:   "`Glob`",
 	Glob:      "`Glob`",
 	WriteFile: "`Write`",
 	Replace:   "`Edit`",
@@ -298,8 +313,7 @@ The following instructions are mandatory for this stage. Where they conflict wit
 
 // chatHeader opens a chat turn: no issue, no stage. The read-only rules are a
 // promise the tracker and the env also enforce: the run token reaches only read
-// tools and the agent process holds no git token. ALLOWED leaves out
-// Vocab.ListDir, whose Claude Code entry offers Bash.
+// tools and the agent process holds no git token.
 const chatHeader = `You are an AI agent answering a user in a private chat in the tracker. This is not work on an issue: you only read and answer.
 
 ` + stageEndWarning + `

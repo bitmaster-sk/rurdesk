@@ -191,12 +191,22 @@ func TestRenderPrompt_VocabSubstitution(t *testing.T) {
 			if err != nil {
 				t.Fatalf("RenderPrompt error: %v", err)
 			}
-			for _, want := range []string{"`Bash`", "`Read`", "`Grep`", "mcp__tracker__*"} {
+			for _, want := range []string{"`Read`", "mcp__tracker__*"} {
 				if !strings.Contains(out, want) {
 					t.Errorf("claude %q prompt missing %q:\n%s", stage, want, out)
 				}
 			}
-			for _, bad := range []string{"read_file", "list_directory", "run_shell_command", "write_file", "mcp_tracker_*"} {
+			_, afterAllowed, _ := strings.Cut(out, "ALLOWED")
+			allowed, afterAllowed, _ := strings.Cut(afterAllowed, "\n")
+			if !strings.Contains(allowed, "`Bash` (read-only `rg`/`grep`)") || !strings.Contains(allowed, "`Bash` (`rg --files`)") {
+				t.Errorf("claude %q prompt offers no read-only search: %q", stage, allowed)
+			}
+			_, forbidden, _ := strings.Cut(afterAllowed, "FORBIDDEN")
+			forbidden, _, _ = strings.Cut(forbidden, "\n")
+			if !strings.Contains(forbidden, "`Bash` (mutating commands") {
+				t.Errorf("claude %q prompt does not forbid mutating commands only: %q", stage, forbidden)
+			}
+			for _, bad := range []string{"`Grep`", "`Glob`", "read_file", "list_directory", "run_shell_command", "write_file", "mcp_tracker_*"} {
 				if strings.Contains(out, bad) {
 					t.Errorf("claude %q prompt names a tool Claude Code does not have (%q):\n%s", stage, bad, out)
 				}

@@ -49,10 +49,11 @@ func (acl *AclService) getProjectRole(ctx context.Context, idUser, idProject int
 }
 
 // scopeProjectRole denies projects outside a run scope and caps the rest at the
-// scope's MaxRole, so a run reaches its own projects and nothing else.
+// scope's MaxRole, so a run reaches its own projects and nothing else. A scope with the
+// agent's access changes nothing.
 func scopeProjectRole(ctx context.Context, idProject int64, role model.Role, hasAccess bool) (model.Role, bool) {
 	scope, isScoped := extctx.GetRunScope(ctx)
-	if !isScoped || !hasAccess {
+	if !isScoped || !hasAccess || scope.HasAgentAccess {
 		return role, hasAccess
 	}
 	if !slices.Contains(scope.IdsProject, idProject) {
@@ -189,14 +190,14 @@ func (acl *AclService) InvalidateUserTeamProjectCaches(ctx context.Context, idUs
 // an instance admin, who resolveProjectRole already treats as an owner everywhere. Lives
 // here so both answers come from one place — the membership query alone returned nothing
 // for a non-member admin the ACL was letting in.
-// A run scope on the request keeps only its projects.
+// A run scope on the request keeps only its projects, unless it has the agent's access.
 func (acl *AclService) LoadVisibleProjects(ctx context.Context, idUser int64) ([]*model.Project, error) {
 	projects, err := acl.loadVisibleProjects(ctx, idUser)
 	if err != nil {
 		return nil, err
 	}
 	scope, isScoped := extctx.GetRunScope(ctx)
-	if !isScoped {
+	if !isScoped || scope.HasAgentAccess {
 		return projects, nil
 	}
 	return slices.DeleteFunc(projects, func(project *model.Project) bool {

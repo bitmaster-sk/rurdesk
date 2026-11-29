@@ -100,9 +100,13 @@ type Task struct {
 
 	// Chat is set on a chat turn only.
 	Chat *ChatContext
-	// RunToken is the short-lived MCP token of this run; a chat turn's is scoped
-	// to its conversation and replaces the agent key.
+	// RunToken is the short-lived token the agent's MCP client authenticates with,
+	// made for this attempt. The agent key never reaches the agent.
 	RunToken string
+
+	// AgentName and AgentEmail are the agent's identity in the tracker, which its commits carry.
+	AgentName  string
+	AgentEmail string
 
 	// Stage selects which instruction block the prompt template uses.
 	Stage string
@@ -225,15 +229,6 @@ type Agent interface {
 	Cancel(ctx context.Context, runID RunID) error
 }
 
-// MCPBearer is the token the agent's MCP client authenticates with. A chat turn
-// uses its run token and never falls back to the agent key.
-func (t Task) MCPBearer(agentKey string) string {
-	if t.Stage == StageChat {
-		return t.RunToken
-	}
-	return agentKey
-}
-
 // AgentGitToken is the git token the agent process gets: none in a chat, which
 // must not push.
 func (t Task) AgentGitToken() string {
@@ -241,6 +236,20 @@ func (t Task) AgentGitToken() string {
 		return ""
 	}
 	return t.Repo.Token
+}
+
+// GitIdentityEnv makes the agent's commits carry its tracker identity. Git puts it above any
+// git config, so the agent neither has to make an identity up nor picks up a leftover one.
+func (t Task) GitIdentityEnv() []string {
+	if t.AgentName == "" {
+		return nil
+	}
+	return []string{
+		"GIT_AUTHOR_NAME=" + t.AgentName,
+		"GIT_AUTHOR_EMAIL=" + t.AgentEmail,
+		"GIT_COMMITTER_NAME=" + t.AgentName,
+		"GIT_COMMITTER_EMAIL=" + t.AgentEmail,
+	}
 }
 
 func (t Task) ReportStageSubmitted() {

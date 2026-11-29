@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"time"
 
 	"github.com/bitmaster-sk/rurdesk/api/internal/constants"
 	"github.com/bitmaster-sk/rurdesk/api/internal/errs"
@@ -36,15 +37,27 @@ func (c *runCommon) nextPlannedTask(ctx context.Context, run *model.AgentRun, ta
 	return c.taskRepo.Insert(ctx, run.IdRun, run.IdUserAgent, stage, ResolveNextAttemptNo(tasks, stage))
 }
 
-// activatePlannedTask marks the task active, moves the run queued→in_progress and broadcasts the
-// snapshot. It broadcasts even when the run was already in_progress (e.g. dispatching the next stage
+// activatePlannedTask binds a fresh run token to the run together with making the task active, moves
+// the run queued→in_progress and broadcasts the snapshot. It broadcasts even when the run was already in_progress (e.g. dispatching the next stage
 // right after a user approval), otherwise the timeline shows the prior stage as pending until it
 // completes.
 func (c *runCommon) activatePlannedTask(ctx context.Context, run *model.AgentRun, task *model.AgentTask) (*Dispatch, error) {
-	if task.Status != constants.TaskStatusActive {
-		if _, err := c.taskRepo.TransitionStatus(ctx, task.IdTask, constants.TaskStatusPending, constants.TaskStatusActive); err != nil {
-			return nil, err
+	rawToken, hash, err := MintRunToken()
+	if err != nil {
+		return nil, err
+	}
+	err = extctx.RunInTx(ctx, c.pool, func(ctx context.Context) error {
+		if err := c.runRepo.SetRunToken(ctx, run.IdRun, hash, time.Now().Add(constants.RunTokenLifetime)); err != nil {
+			return err
 		}
+		if task.Status == constants.TaskStatusActive {
+			return nil
+		}
+		_, err := c.taskRepo.TransitionStatus(ctx, task.IdTask, constants.TaskStatusPending, constants.TaskStatusActive)
+		return err
+	})
+	if err != nil {
+		return nil, fmt.Errorf("activating task %d: %w", task.IdTask, err)
 	}
 	activated := run
 	if run.Phase == constants.PhaseQueued {
@@ -57,7 +70,7 @@ func (c *runCommon) activatePlannedTask(ctx context.Context, run *model.AgentRun
 	}
 	c.broadcastRun(ctx, activated)
 	// The run is failed from this phase if the dispatch fails, so it must be the current one.
-	return &Dispatch{Run: activated, Task: task}, nil
+	return &Dispatch{Run: activated, Task: task, RunToken: rawToken}, nil
 }
 
 func (c *runCommon) broadcastRun(ctx context.Context, run *model.AgentRun) {
@@ -104,6 +117,11 @@ func (c *runCommon) failActiveTask(ctx context.Context, task *model.AgentTask, r
 		return err
 	}
 	return c.taskRepo.SetError(ctx, task.IdTask, reason, detail)
+}
+
+// agentScope is the scope of a run whose agent works with its own access.
+func agentScope(run *model.AgentRun) *extctx.RunScope {
+	return &extctx.RunScope{IdRun: run.IdRun, HasAgentAccess: true}
 }
 
 // projectMembers is the audience of a run every member of its project follows.

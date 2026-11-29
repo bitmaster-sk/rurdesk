@@ -21,8 +21,8 @@ type ApiKeyAuthenticator interface {
 	CheckRateLimit(ctx context.Context, idApiKey int64, limitPerMin int) error
 }
 
-// RunTokenAuthenticator resolves a conversation-scoped run token to the agent and
-// the scope of its running turn. A nil user means the token does not authenticate;
+// RunTokenAuthenticator resolves a run token to the agent and the scope of its
+// running attempt. A nil user means the token does not authenticate;
 // a non-nil error means the lookup itself failed.
 type RunTokenAuthenticator interface {
 	LookupRunToken(ctx context.Context, rawToken string) (*model.User, *extctx.RunScope, error)

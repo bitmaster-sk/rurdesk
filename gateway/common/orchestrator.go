@@ -248,8 +248,7 @@ const (
 // stageRules is what differs between the kinds of stage the gateway runs: a stage of an issue run,
 // release notes and a chat turn.
 type stageRules struct {
-	isRunTokenRequired bool
-	repo               repoUse
+	repo repoUse
 	// prepareWorkspace points the task at the directory the agent runs in. It returns a cleanup
 	// only for a scratch directory; a run's worktree outlives the stage attempt.
 	prepareWorkspace func(o *Orchestrator, task *Task) (cleanup func(), ok bool)
@@ -260,7 +259,7 @@ func stageRulesOf(stage string) stageRules {
 	case StageReleaseNotes:
 		return stageRules{repo: repoUnused, prepareWorkspace: (*Orchestrator).prepareScratchDir}
 	case StageChat:
-		return stageRules{isRunTokenRequired: true, repo: repoOptional, prepareWorkspace: (*Orchestrator).prepareChatWorkspace}
+		return stageRules{repo: repoOptional, prepareWorkspace: (*Orchestrator).prepareChatWorkspace}
 	default:
 		return stageRules{repo: repoRequired, prepareWorkspace: (*Orchestrator).prepareRunWorkspace}
 	}
@@ -331,14 +330,12 @@ func (o *Orchestrator) validateTask(task *Task, rules stageRules) (forgetSecrets
 		secrets = append(secrets, secret)
 	}
 
-	if rules.isRunTokenRequired && task.RunToken == "" {
-		log.Warn().Int64("idTask", task.IdTask).Msg("rejecting a chat turn without its run token")
-		o.failTask(*task, ErrCodeTrackerMissingRunToken, "the tracker sent no run token for this chat turn; update the tracker")
+	if task.RunToken == "" {
+		log.Warn().Int64("idTask", task.IdTask).Str("stage", task.Stage).Msg("rejecting a stage without its run token")
+		o.failTask(*task, ErrCodeTrackerMissingRunToken, "the tracker sent no run token for this stage; update the tracker")
 		return forgetSecrets, false
 	}
-	if task.RunToken != "" {
-		redactSecret(task.RunToken)
-	}
+	redactSecret(task.RunToken)
 	if rules.repo == repoRequired && !task.Repo.IsSet() {
 		log.Warn().Int64("idTask", task.IdTask).Msg("rejecting a stage without a repo")
 		o.failTask(*task, ErrCodeTrackerMissingRepo, "the tracker sent no repository for this run; update the tracker")

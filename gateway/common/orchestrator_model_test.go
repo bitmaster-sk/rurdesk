@@ -102,7 +102,7 @@ func TestRunStage_RunsTheAgentWithTheRequestedModelTurnsAndEffort(t *testing.T) 
 	_, trackerURL := newTrackerRecorder(t)
 	orchestrator, agent, repo := modelTestOrchestrator(t, trackerURL, 0)
 
-	orchestrator.runStage(Task{Repo: repo, IdTask: 1, IdRun: 2, IdUserAgent: 1, IdIssue: 3, Stage: StageDesign, RequestedModel: "ollama/b:8b", MaxTurns: 40, Effort: "max"})
+	orchestrator.runStage(Task{RunToken: testRunToken, Repo: repo, IdTask: 1, IdRun: 2, IdUserAgent: 1, IdIssue: 3, Stage: StageDesign, RequestedModel: "ollama/b:8b", MaxTurns: 40, Effort: "max"})
 
 	ran := agent.ran()
 	if len(ran) != 1 {
@@ -164,7 +164,7 @@ func TestRunStage_UsesTheGatewayDefaultsWhenTheTrackerSendsNone(t *testing.T) {
 			_, trackerURL := newTrackerRecorder(t)
 			orchestrator, agent, repo := modelTestOrchestrator(t, trackerURL, tt.limit)
 
-			orchestrator.runStage(Task{Repo: repo, IdTask: 1, IdRun: 2, IdUserAgent: 1, IdIssue: 3, Stage: tt.stage})
+			orchestrator.runStage(Task{RunToken: testRunToken, Repo: repo, IdTask: 1, IdRun: 2, IdUserAgent: 1, IdIssue: 3, Stage: tt.stage})
 
 			ran := agent.ran()
 			if len(ran) != 1 {
@@ -193,6 +193,7 @@ func TestRunStage_RejectsWhatTheGatewayDoesNotAllow(t *testing.T) {
 			orchestrator, agent, repo := modelTestOrchestrator(t, trackerURL, 300)
 			task := tt.task
 			task.Repo = repo
+			task.RunToken = testRunToken
 			task.IdTask, task.IdRun, task.IdUserAgent, task.IdIssue, task.Stage = 1, 2, 1, 3, StageDesign
 
 			orchestrator.runStage(task)
@@ -215,7 +216,7 @@ func TestRunStage_FailsAStageWithoutARepo(t *testing.T) {
 	recorder, trackerURL := newTrackerRecorder(t)
 	orchestrator, agent, _ := modelTestOrchestrator(t, trackerURL, 0)
 
-	orchestrator.runStage(Task{IdTask: 1, IdRun: 2, IdUserAgent: 1, IdIssue: 3, Stage: StageDesign})
+	orchestrator.runStage(Task{RunToken: testRunToken, IdTask: 1, IdRun: 2, IdUserAgent: 1, IdIssue: 3, Stage: StageDesign})
 
 	if ran := agent.ran(); len(ran) != 0 {
 		t.Fatalf("agent ran %d times, want it never started", len(ran))
@@ -231,7 +232,7 @@ func TestRunStage_FailsAStageWhoseGitTokenTheGatewayCannotRead(t *testing.T) {
 	orchestrator, agent, repo := modelTestOrchestrator(t, trackerURL, 0)
 	repo.EncryptedToken = encryptGitTokenForTest([]byte("another-gateway-secret"), testGitToken)
 
-	orchestrator.runStage(Task{Repo: repo, IdTask: 1, IdRun: 2, IdUserAgent: 1, IdIssue: 3, Stage: StageDesign})
+	orchestrator.runStage(Task{RunToken: testRunToken, Repo: repo, IdTask: 1, IdRun: 2, IdUserAgent: 1, IdIssue: 3, Stage: StageDesign})
 
 	if ran := agent.ran(); len(ran) != 0 {
 		t.Fatalf("agent ran %d times, want it never started", len(ran))
@@ -250,7 +251,7 @@ func TestRunStage_FailsAStageWhoseWorkspaceCannotBePrepared(t *testing.T) {
 		{
 			name: "issue stage",
 			task: func(repo AgentRunGitRepo) Task {
-				return Task{Repo: repo, IdTask: 1, IdRun: 2, IdUserAgent: 1, IdIssue: 3, Stage: StageDesign}
+				return Task{RunToken: testRunToken, Repo: repo, IdTask: 1, IdRun: 2, IdUserAgent: 1, IdIssue: 3, Stage: StageDesign}
 			},
 		},
 		{
@@ -298,7 +299,7 @@ func TestRunStage_MasksTheGitTokenInWhatItReportsToTheTracker(t *testing.T) {
 	agent := &failingAgent{detail: "remote: https://x-token:" + repo.Token + "@example.com rejected"}
 	orchestrator := NewOrchestrator(cfg, agent, NewTrackerClient(cfg), NewState())
 
-	orchestrator.runStage(Task{Repo: repo, IdTask: 1, IdRun: 2, IdUserAgent: 1, IdIssue: 3, Stage: StageDesign})
+	orchestrator.runStage(Task{RunToken: testRunToken, Repo: repo, IdTask: 1, IdRun: 2, IdUserAgent: 1, IdIssue: 3, Stage: StageDesign})
 
 	complete, ok := recorder.complete("/agent/task/1/complete")
 	if !ok {

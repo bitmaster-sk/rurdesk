@@ -1345,6 +1345,7 @@
         "unauthorized": "You are not authorized. Please log in.",
         "not_found": "The requested resource was not found.",
         "task_not_running_by_agent": "No agent is working on this task right now.",
+        "run_token_invalid": "The agent's run token no longer works. Its stage attempt has ended or the agent lost its access.",
         "implementation_no_branch": "The agent finished the implementation without pushing a branch, so no pull request could be opened.",
         "relation_cycle": "This relation would create a cycle.",
         "summary_computed": "Dates and estimate of a summary task are computed from its subtasks.",

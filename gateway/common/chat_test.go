@@ -1,7 +1,6 @@
 package common
 
 import (
-	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -186,46 +185,6 @@ func TestRunStage_Chat_NoRepo_UsesScratchDir(t *testing.T) {
 	}
 }
 
-func TestRunStage_Chat_FailsWithoutRunToken(t *testing.T) {
-	agent := &recordingAgent{}
-	orchestrator, tracker, repo, _ := chatTestOrchestrator(t, agent)
-	task := chatTask(repo, 100)
-	task.RunToken = ""
-
-	orchestrator.runStage(task)
-
-	if len(agent.ran()) != 0 {
-		t.Fatal("a chat turn without its run token ran the agent")
-	}
-	body := tracker.body("/agent/task/100/complete")
-	if body == nil || body["outcome"] != OutcomeErrored || body["errorReason"] != ErrCodeTrackerMissingRunToken {
-		t.Errorf("complete = %v, want errored with %s", body, ErrCodeTrackerMissingRunToken)
-	}
-}
-
-type leakingAgent struct{}
-
-func (leakingAgent) Run(_ context.Context, task Task) (RunStats, error) {
-	return RunStats{}, fmt.Errorf("mcp said: bad token %s", task.RunToken)
-}
-
-func (leakingAgent) Cancel(_ context.Context, _ RunID) error { return nil }
-
-func TestRunStage_Chat_RedactsTheRunToken(t *testing.T) {
-	orchestrator, tracker, _, _ := chatTestOrchestrator(t, leakingAgent{})
-
-	orchestrator.runStage(chatTask(AgentRunGitRepo{}, 100))
-
-	body := tracker.body("/agent/task/100/complete")
-	if body == nil {
-		t.Fatal("the failed turn was not reported")
-	}
-	detail, _ := body["errorDetail"].(string)
-	if strings.Contains(detail, testRunToken) || !strings.Contains(detail, "***") {
-		t.Errorf("errorDetail = %q, want the run token masked", detail)
-	}
-}
-
 func TestRunStage_ChatQueuesBehindStage(t *testing.T) {
 	workspaceBase, repo := stageTestWorkspace(t)
 	_, trackerURL := newChatTracker(t)
@@ -233,7 +192,7 @@ func TestRunStage_ChatQueuesBehindStage(t *testing.T) {
 	agent := &blockingAgent{entered: make(chan int64, 2), release: make(chan struct{})}
 	orchestrator := NewOrchestrator(cfg, agent, NewTrackerClient(cfg), NewState())
 
-	go orchestrator.runStage(Task{Repo: repo, IdTask: 100, IdRun: 200, IdUserAgent: 1, IdIssue: 300, Stage: StageDesign, AttemptNo: 1})
+	go orchestrator.runStage(Task{RunToken: testRunToken, Repo: repo, IdTask: 100, IdRun: 200, IdUserAgent: 1, IdIssue: 300, Stage: StageDesign, AttemptNo: 1})
 	select {
 	case id := <-agent.entered:
 		if id != 100 {
@@ -342,21 +301,12 @@ func TestAgentEnv_StripsTrackerAndGitTokens(t *testing.T) {
 	}
 }
 
-func TestTaskTokens_ChatNeverGetsTheAgentKeyOrTheGitToken(t *testing.T) {
+func TestTaskTokens_ChatNeverGetsTheGitToken(t *testing.T) {
 	chat := Task{Stage: StageChat, RunToken: testRunToken, Repo: AgentRunGitRepo{Token: "git-token"}}
-	if got := chat.MCPBearer("agent-key"); got != testRunToken {
-		t.Errorf("chat MCP bearer = %q, want the run token", got)
-	}
-	if got := (Task{Stage: StageChat}).MCPBearer("agent-key"); got != "" {
-		t.Errorf("chat without a run token fell back to %q", got)
-	}
 	if got := chat.AgentGitToken(); got != "" {
 		t.Errorf("chat agent git token = %q, want none", got)
 	}
 	issue := Task{Stage: StageImplementation, RunToken: testRunToken, Repo: AgentRunGitRepo{Token: "git-token"}}
-	if got := issue.MCPBearer("agent-key"); got != "agent-key" {
-		t.Errorf("issue MCP bearer = %q, want the agent key", got)
-	}
 	if got := issue.AgentGitToken(); got != "git-token" {
 		t.Errorf("issue agent git token = %q, want the run's token", got)
 	}
@@ -778,7 +728,7 @@ func TestRunStage_Chat_EmptyOriginRunsInScratchDirWithoutPush(t *testing.T) {
 }
 
 func TestRenderPrompt_ChatClaudeAllowsNoShell(t *testing.T) {
-	prompt, err := RenderPrompt(Task{IdTask: 77, Stage: StageChat, Chat: &ChatContext{Mode: ChatModeReply}, Vocab: ToolVocabClaudeCode})
+	prompt, err := RenderPrompt(Task{IdTask: 77, Stage: StageChat, Chat: &ChatContext{Mode: ChatModeReply}, Vocab: ToolVocabClaudeCodeChat})
 	if err != nil {
 		t.Fatalf("RenderPrompt: %v", err)
 	}

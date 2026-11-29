@@ -67,7 +67,7 @@ func (a *GooseAdapter) Run(ctx context.Context, task common.Task) (common.RunSta
 	// ${ENV} substitution, which goose doesn't apply to the extension uri).
 	// The config path is shared, which is safe only because the orchestrator
 	// runs one stage at a time.
-	if _, err := writeGooseConfig(gooseConfigDir(), mcpURL, task.MCPBearer(a.cfg.AgentApiKey), task.IdRun, repoPluginDirs(task.WorktreePath)); err != nil {
+	if _, err := writeGooseConfig(gooseConfigDir(), mcpURL, task.RunToken, task.IdRun, repoPluginDirs(task.WorktreePath)); err != nil {
 		return stats, fmt.Errorf("writing goose config: %w", err)
 	}
 
@@ -111,6 +111,7 @@ func (a *GooseAdapter) Run(ctx context.Context, task common.Task) (common.RunSta
 	common.StopGracefully(cmd, common.ProcessKillGrace)
 	cmd.Dir = task.WorktreePath
 	cmd.Env = childEnv(a.cfg.Goose, task.Model.Provider, task.Effort, task.AgentGitToken(), task.WorktreePath, stageMarker)
+	cmd.Env = append(cmd.Env, task.GitIdentityEnv()...)
 	// The prompt must never be an argument: the agent's own `pkill -f <word>` would match it and kill goose.
 	cmd.Stdin = strings.NewReader(prompt)
 

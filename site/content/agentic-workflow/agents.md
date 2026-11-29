@@ -17,7 +17,7 @@ approving stages.
 | Term                        | Meaning                                                                                                                         |
 | --------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
 | **Agent user**              | A non-human user account the agent acts as. Its writes are attributed to the agent (provenance).                                |
-| **Gateway → Tracker token** | The agent's API token; the gateway sends it as `GATEWAY_TO_TRACKER_TOKEN` on every tracker call.                                |
+| **Gateway → Tracker token** | The agent's API token; the gateway sends it as `GATEWAY_TO_TRACKER_TOKEN` on its own tracker calls.                            |
 | **Agent gateway**           | The agent's single gateway record (the gateway's URL). Holds the Tracker → Gateway token the tracker signs webhooks with.       |
 | **Agent run**               | One execution against one task: moves through stages, ends in a PR (or failure).                                                |
 | **Stage**                   | A phase of work: brainstorm → design → plan → implement. Some are skippable.                                                    |
@@ -43,7 +43,7 @@ Copy each immediately and set it in the gateway container's environment:
 
 | Token                       | Gateway env var                                                         |
 | --------------------------- | ----------------------------------------------------------------------- |
-| **Gateway → Tracker token** | `GATEWAY_TO_TRACKER_TOKEN` — the gateway sends it on every tracker call |
+| **Gateway → Tracker token** | `GATEWAY_TO_TRACKER_TOKEN` — the gateway sends it on its tracker calls  |
 | **Tracker → Gateway token** | `TRACKER_TO_GATEWAY_TOKEN` — the tracker signs each webhook with it     |
 
 Each token is shown **only once**; the dialog also records the agent's Gateway
@@ -441,8 +441,7 @@ stage is not stuck waiting behind work nobody will accept.
 If the **gateway** itself restarts (its subprocess dies with it), the affected run
 is failed and you resume it with **Continue** or **Restart**.
 
-Because a reconciled run already carries its pull request, **Restart is refused on
-a run that has a PR** — use **Continue** instead.
+**Restart is refused on a run that has a PR** — use **Continue** instead.
 
 ## Troubleshooting
 
@@ -454,7 +453,6 @@ a run that has a PR** — use **Continue** instead.
 | Agent can't push                                                  | The project's git integration token lacks write on the repo, see [token scopes](../using-the-tracker/git-integration.md#token-scopes)                          |
 | Run fails at the first stage with "no git integration"           | The project has no git integration; add one in **Project settings → Git integrations**                                                                       |
 | Nothing happens after assigning                                   | Gateway not running / not reachable at the configured Gateway URL                                                                                              |
-| Run briefly shows `failed` after a tracker restart, then recovers | Expected — the tracker reconciles the live gateway's completion automatically                                                                                  |
 | **Restart** is refused / shows "use Continue"                     | The run already has an open PR — use **Continue**                                                                                                              |
 
 See the [gateway verifying-a-deploy steps](./gateway.md#healthcheck-verifying-a-deploy)

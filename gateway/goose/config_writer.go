@@ -77,7 +77,7 @@ func gooseConfigDir() string {
 
 // writeGooseConfig writes <configDir>/config.yaml with the tracker streamable-
 // HTTP MCP server pointed at mcpURL and carrying the literal bearer token (the
-// agent key, or a chat turn's run token).
+// attempt's run token).
 // Called once per run (the URL differs by stage), overwriting any previous
 // config. Mode 0o600 since the file holds the bearer token. Every plugin in
 // disabledPluginDirs is turned off, otherwise goose enables it on discovery.

@@ -12,12 +12,13 @@ type StageExecutePayload struct {
 	MaxTurns      int              `json:"maxTurns"`
 	Effort        string           `json:"effort"`
 	ContextBundle *ContextBundle   `json:"contextBundle"`
-	// RunToken is the MCP token of this run; a chat turn's is scoped to its conversation.
+	// RunToken is the MCP token of this attempt; a chat turn's is scoped to its conversation.
 	RunToken string `json:"runToken"`
 }
 
 // List elements stay raw so one malformed entry is skipped instead of failing the whole stage.
 type ContextBundle struct {
+	Agent             *Agent                `json:"agent"`
 	Issue             *Issue                `json:"issue"`
 	ReviewThread      []json.RawMessage     `json:"reviewThread"`
 	ApprovedDesign    *Message              `json:"approvedDesign"`

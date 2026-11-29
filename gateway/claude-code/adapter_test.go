@@ -646,6 +646,9 @@ const testRunToken = "rdr_0123456789abcdef0123456789abcdef0123456789abcdef012345
 
 // writeRecordingStub writes a claude stub that copies its MCP config to
 // mcpCopy, its env to envFile and its args to argsFile, then submits the stage.
+// promptFileName is where the recording stub keeps the prompt, next to itself.
+const promptFileName = "prompt.txt"
+
 func writeRecordingStub(t *testing.T, dir string) (stub, mcpCopy, envFile, argsFile string) {
 	t.Helper()
 	stub = filepath.Join(dir, "claude-stub.sh")
@@ -656,7 +659,7 @@ func writeRecordingStub(t *testing.T, dir string) (stub, mcpCopy, envFile, argsF
 		`printf '%s\n' "$@" > ` + argsFile + "\n" +
 		"env > " + envFile + "\n" +
 		`while [ $# -gt 0 ]; do if [ "$1" = "--mcp-config" ]; then cp "$2" ` + mcpCopy + `; fi; shift; done` + "\n" +
-		"cat > /dev/null\n" +
+		"cat > " + filepath.Join(dir, promptFileName) + "\n" +
 		`echo '{"type":"assistant","message":{"content":[{"type":"tool_use","id":"t1","name":"mcp__tracker__complete_stage"}]}}'` + "\n" +
 		`echo '{"type":"result","subtype":"success","is_error":false}'` + "\n"
 	if err := os.WriteFile(stub, []byte(script), 0o755); err != nil {
@@ -735,7 +738,7 @@ func TestClaudeAdapter_TrackerMCPUsesStreamableHTTP(t *testing.T) {
 			t.Setenv("CLAUDE_CODE_BINARY", stub)
 			cfg := &common.Config{TrackerMCPUrl: "http://issue.proxy/mcp/sse", AgentApiKey: "deadbeef", ClaudeCode: &common.ClaudeCodeConfig{}}
 			task := common.Task{
-				IdRun: 7, IdTask: 1, Stage: tt.stage,
+				IdRun: 7, IdTask: 1, Stage: tt.stage, RunToken: testRunToken,
 				WorktreePath: t.TempDir(), Model: common.Model{Name: "opus"}, MaxTurns: 60,
 			}
 
@@ -749,8 +752,9 @@ func TestClaudeAdapter_TrackerMCPUsesStreamableHTTP(t *testing.T) {
 			}
 			var parsed struct {
 				McpServers map[string]struct {
-					Type string `json:"type"`
-					URL  string `json:"url"`
+					Type    string            `json:"type"`
+					URL     string            `json:"url"`
+					Headers map[string]string `json:"headers"`
 				} `json:"mcpServers"`
 			}
 			if err := json.Unmarshal(data, &parsed); err != nil {
@@ -762,6 +766,12 @@ func TestClaudeAdapter_TrackerMCPUsesStreamableHTTP(t *testing.T) {
 			}
 			if tracker.URL != tt.wantURL {
 				t.Errorf("url = %q, want %q", tracker.URL, tt.wantURL)
+			}
+			if got := tracker.Headers["Authorization"]; got != "Bearer "+testRunToken {
+				t.Errorf("Authorization = %q, want the run token", got)
+			}
+			if strings.Contains(string(data), "deadbeef") {
+				t.Error("the MCP config holds the agent key")
 			}
 		})
 	}
@@ -1227,5 +1237,75 @@ func TestClaudeAdapter_ThinkingMasksSecrets(t *testing.T) {
 	}
 	if strings.Contains(sent, testRunToken) {
 		t.Errorf("thinking sent to the tracker holds the run token\n%s", sent)
+	}
+}
+
+// Claude Code offers Grep and Glob only to a process without Bash, which is the chat.
+func TestClaudeAdapter_PromptNamesTheToolsOfItsStage(t *testing.T) {
+	cfg := &common.Config{TrackerMCPUrl: "http://issue.proxy/mcp/sse", AgentApiKey: "deadbeef", ClaudeCode: &common.ClaudeCodeConfig{}}
+	for _, tt := range []struct {
+		stage   string
+		want    string
+		notWant string
+	}{
+		{common.StageDesign, "`Bash` (read-only `rg`/`grep`)", "`Grep`"},
+		{common.StageChat, "`Grep`", "`rg`"},
+	} {
+		t.Run(tt.stage, func(t *testing.T) {
+			dir := t.TempDir()
+			stub, _, _, _ := writeRecordingStub(t, dir)
+			t.Setenv("CLAUDE_CODE_BINARY", stub)
+			task := common.Task{
+				IdRun: 7, IdTask: 1, Stage: tt.stage, WorktreePath: t.TempDir(), MaxTurns: 60,
+				RunToken: testRunToken, Chat: &common.ChatContext{Mode: common.ChatModeReply},
+				Model: common.Model{Name: "sonnet"},
+			}
+
+			if _, err := NewClaudeCodeAdapter(cfg, nil).Run(context.Background(), task); err != nil {
+				t.Fatalf("Run: %v", err)
+			}
+
+			prompt, err := os.ReadFile(filepath.Join(dir, promptFileName))
+			if err != nil {
+				t.Fatal(err)
+			}
+			_, allowed, _ := strings.Cut(string(prompt), "ALLOWED")
+			allowed, _, _ = strings.Cut(allowed, "\n")
+			if !strings.Contains(allowed, tt.want) || strings.Contains(allowed, tt.notWant) {
+				t.Errorf("ALLOWED must name %s and not %s: %q", tt.want, tt.notWant, allowed)
+			}
+		})
+	}
+}
+
+func TestClaudeAdapter_CommitsAsTheTrackerAgentWithoutAttribution(t *testing.T) {
+	stub, _, envFile, argsFile := writeRecordingStub(t, t.TempDir())
+	t.Setenv("CLAUDE_CODE_BINARY", stub)
+	t.Setenv("GIT_AUTHOR_NAME", "Inherited")
+	cfg := &common.Config{TrackerMCPUrl: "http://issue.proxy/mcp/sse", AgentApiKey: "deadbeef", ClaudeCode: &common.ClaudeCodeConfig{}}
+	task := common.Task{
+		IdRun: 7, IdTask: 1, Stage: common.StageImplementation, WorktreePath: t.TempDir(), MaxTurns: 60,
+		Model: common.Model{Name: "sonnet"}, AgentName: "Agent 010", AgentEmail: "agent-010@agents.local",
+	}
+
+	if _, err := NewClaudeCodeAdapter(cfg, nil).Run(context.Background(), task); err != nil {
+		t.Fatalf("Run: %v", err)
+	}
+
+	env, err := os.ReadFile(envFile)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{"GIT_AUTHOR_NAME=Agent 010\n", "GIT_AUTHOR_EMAIL=agent-010@agents.local\n", "GIT_COMMITTER_NAME=Agent 010\n", "GIT_COMMITTER_EMAIL=agent-010@agents.local\n"} {
+		if !strings.Contains(string(env), want) {
+			t.Errorf("agent env lacks %q", want)
+		}
+	}
+	args, err := os.ReadFile(argsFile)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := "--settings\n" + `{"attribution":{"commit":"","pr":""}}` + "\n"; !strings.Contains(string(args), want) {
+		t.Errorf("args lack %q\n--- args ---\n%s", want, args)
 	}
 }

@@ -211,13 +211,13 @@ func lastUserMessage(bundle map[string]any) string {
 	return ""
 }
 
-// completionTarget is the identity a stage completes under; a chat turn uses its run token.
+// completionTarget is the identity a stage completes under; its run token when the tracker sent one.
 func completionTarget(target *configuredAgent, payload map[string]any) *configuredAgent {
 	runToken, _ := payload["runToken"].(string)
 	if runToken == "" {
 		return target
 	}
-	chatTarget := *target
-	chatTarget.apiKey = runToken
-	return &chatTarget
+	runTarget := *target
+	runTarget.apiKey = runToken
+	return &runTarget
 }

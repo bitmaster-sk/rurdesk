@@ -75,6 +75,7 @@ func TestRunStage_RunsOneStageAtATime(t *testing.T) {
 			IdIssue:     int64(300 + i), // distinct issue → distinct branch
 			Stage:       StageDesign,
 			AttemptNo:   1,
+			RunToken:    testRunToken,
 		}
 		go orchestrator.runStage(task)
 	}
@@ -115,7 +116,7 @@ func TestRunStage_CancelledQueuedStageNeverRunsTheAgent(t *testing.T) {
 	agent := &blockingAgent{entered: make(chan int64, 2), release: make(chan struct{})}
 	orchestrator := NewOrchestrator(cfg, agent, NewTrackerClient(cfg), NewState())
 
-	go orchestrator.runStage(Task{Repo: repo, IdTask: 100, IdRun: 200, IdUserAgent: 1, IdIssue: 300, Stage: StageDesign, AttemptNo: 1})
+	go orchestrator.runStage(Task{RunToken: testRunToken, Repo: repo, IdTask: 100, IdRun: 200, IdUserAgent: 1, IdIssue: 300, Stage: StageDesign, AttemptNo: 1})
 	select {
 	case <-agent.entered:
 	case <-time.After(2 * time.Second):
@@ -124,7 +125,7 @@ func TestRunStage_CancelledQueuedStageNeverRunsTheAgent(t *testing.T) {
 
 	queuedDone := make(chan struct{})
 	go func() {
-		orchestrator.runStage(Task{Repo: repo, IdTask: 101, IdRun: 201, IdUserAgent: 1, IdIssue: 301, Stage: StageDesign, AttemptNo: 1})
+		orchestrator.runStage(Task{RunToken: testRunToken, Repo: repo, IdTask: 101, IdRun: 201, IdUserAgent: 1, IdIssue: 301, Stage: StageDesign, AttemptNo: 1})
 		close(queuedDone)
 	}()
 	deadline := time.Now().Add(2 * time.Second)
@@ -202,7 +203,7 @@ func TestRunStage_ReleasesTheSlotWhenTheTrackerNoLongerRunsTheTask(t *testing.T)
 	orchestrator := NewOrchestrator(cfg, agent, NewTrackerClient(cfg), NewState())
 	orchestrator.heartbeatLoop.interval = 20 * time.Millisecond
 
-	go orchestrator.runStage(Task{Repo: repo, IdTask: goneTask, IdRun: 200, IdUserAgent: 1, IdIssue: 300, Stage: StageDesign, AttemptNo: 1})
+	go orchestrator.runStage(Task{RunToken: testRunToken, Repo: repo, IdTask: goneTask, IdRun: 200, IdUserAgent: 1, IdIssue: 300, Stage: StageDesign, AttemptNo: 1})
 	select {
 	case id := <-agent.entered:
 		if id != goneTask {
@@ -211,7 +212,7 @@ func TestRunStage_ReleasesTheSlotWhenTheTrackerNoLongerRunsTheTask(t *testing.T)
 	case <-time.After(2 * time.Second):
 		t.Fatal("no agent.Run started within timeout")
 	}
-	go orchestrator.runStage(Task{Repo: repo, IdTask: queuedTask, IdRun: 201, IdUserAgent: 1, IdIssue: 301, Stage: StageDesign, AttemptNo: 1})
+	go orchestrator.runStage(Task{RunToken: testRunToken, Repo: repo, IdTask: queuedTask, IdRun: 201, IdUserAgent: 1, IdIssue: 301, Stage: StageDesign, AttemptNo: 1})
 
 	select {
 	case id := <-agent.entered:
@@ -252,13 +253,13 @@ func TestRunStage_QueuedStageSendsHeartbeats(t *testing.T) {
 	orchestrator := NewOrchestrator(cfg, agent, NewTrackerClient(cfg), NewState())
 	orchestrator.heartbeatLoop.interval = 20 * time.Millisecond
 
-	go orchestrator.runStage(Task{Repo: repo, IdTask: runningTask, IdRun: 200, IdUserAgent: 1, IdIssue: 300, Stage: StageDesign, AttemptNo: 1})
+	go orchestrator.runStage(Task{RunToken: testRunToken, Repo: repo, IdTask: runningTask, IdRun: 200, IdUserAgent: 1, IdIssue: 300, Stage: StageDesign, AttemptNo: 1})
 	select {
 	case <-agent.entered:
 	case <-time.After(2 * time.Second):
 		t.Fatal("no agent.Run started within timeout")
 	}
-	go orchestrator.runStage(Task{Repo: repo, IdTask: queuedTask, IdRun: 201, IdUserAgent: 1, IdIssue: 301, Stage: StageDesign, AttemptNo: 1})
+	go orchestrator.runStage(Task{RunToken: testRunToken, Repo: repo, IdTask: queuedTask, IdRun: 201, IdUserAgent: 1, IdIssue: 301, Stage: StageDesign, AttemptNo: 1})
 
 	select {
 	case <-queuedHeartbeat:
@@ -321,7 +322,7 @@ func TestRunStage_SendsStatsWhenOnlyCostIsSet(t *testing.T) {
 
 	done := make(chan struct{})
 	go func() {
-		orchestrator.runStage(Task{Repo: repo, IdTask: 100, IdRun: 200, IdUserAgent: 1, IdIssue: 300, Stage: StageDesign, AttemptNo: 1})
+		orchestrator.runStage(Task{RunToken: testRunToken, Repo: repo, IdTask: 100, IdRun: 200, IdUserAgent: 1, IdIssue: 300, Stage: StageDesign, AttemptNo: 1})
 		close(done)
 	}()
 	select {
@@ -379,7 +380,7 @@ func TestRunStage_KeepsAStageThatAlreadyCalledCompleteStage(t *testing.T) {
 
 	stageDone := make(chan struct{})
 	go func() {
-		orchestrator.runStage(Task{Repo: repo, IdTask: 100, IdRun: 200, IdUserAgent: 1, IdIssue: 300, Stage: StageDesign, AttemptNo: 1})
+		orchestrator.runStage(Task{RunToken: testRunToken, Repo: repo, IdTask: 100, IdRun: 200, IdUserAgent: 1, IdIssue: 300, Stage: StageDesign, AttemptNo: 1})
 		close(stageDone)
 	}()
 	select {
@@ -955,7 +956,7 @@ func TestRunStage_ReleaseNotesRunsInAScratchDirectoryWithoutARepo(t *testing.T) 
 	agent := &workspaceRecordingAgent{workspace: make(chan string, 1), entries: make(chan int, 1)}
 	orchestrator := NewOrchestrator(cfg, agent, NewTrackerClient(cfg), NewState())
 
-	orchestrator.runStage(Task{IdTask: 1, IdRun: 2, Stage: StageReleaseNotes, AttemptNo: 1})
+	orchestrator.runStage(Task{RunToken: testRunToken, IdTask: 1, IdRun: 2, Stage: StageReleaseNotes, AttemptNo: 1})
 
 	select {
 	case workspace := <-agent.workspace:
