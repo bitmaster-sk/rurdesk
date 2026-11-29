@@ -104,6 +104,10 @@ type Task struct {
 	// made for this attempt. The agent key never reaches the agent.
 	RunToken string
 
+	// AgentName and AgentEmail are the agent's identity in the tracker, which its commits carry.
+	AgentName  string
+	AgentEmail string
+
 	// Stage selects which instruction block the prompt template uses.
 	Stage string
 
@@ -232,6 +236,20 @@ func (t Task) AgentGitToken() string {
 		return ""
 	}
 	return t.Repo.Token
+}
+
+// GitIdentityEnv makes the agent's commits carry its tracker identity. Git puts it above any
+// git config, so the agent neither has to make an identity up nor picks up a leftover one.
+func (t Task) GitIdentityEnv() []string {
+	if t.AgentName == "" {
+		return nil
+	}
+	return []string{
+		"GIT_AUTHOR_NAME=" + t.AgentName,
+		"GIT_AUTHOR_EMAIL=" + t.AgentEmail,
+		"GIT_COMMITTER_NAME=" + t.AgentName,
+		"GIT_COMMITTER_EMAIL=" + t.AgentEmail,
+	}
 }
 
 func (t Task) ReportStageSubmitted() {

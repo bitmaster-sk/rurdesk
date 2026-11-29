@@ -890,3 +890,25 @@ func assertAgentEnvHasNoSecrets(t *testing.T, envFile string, secrets ...string)
 		}
 	}
 }
+
+func TestGooseAdapter_CommitsAsTheTrackerAgent(t *testing.T) {
+	stub, envFile := writeEnvRecordingStub(t)
+	t.Setenv("GOOSE_BINARY", stub)
+	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+	task := common.Task{
+		IdRun: 7, IdTask: 1, Stage: common.StageImplementation, WorktreePath: t.TempDir(),
+		AgentName: "Agent 003", AgentEmail: "agent-003@agents.local",
+	}
+
+	_, _ = newTestAdapter().Run(context.Background(), task)
+
+	env, err := os.ReadFile(envFile)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{"GIT_AUTHOR_NAME=Agent 003\n", "GIT_AUTHOR_EMAIL=agent-003@agents.local\n", "GIT_COMMITTER_NAME=Agent 003\n", "GIT_COMMITTER_EMAIL=agent-003@agents.local\n"} {
+		if !strings.Contains(string(env), want) {
+			t.Errorf("agent env lacks %q", want)
+		}
+	}
+}

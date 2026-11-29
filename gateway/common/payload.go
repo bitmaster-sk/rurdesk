@@ -48,6 +48,10 @@ func parseStageExecutePayload(event WebhookEvent) (Task, error) {
 	}
 
 	if bundle := payload.ContextBundle; bundle != nil {
+		if bundle.Agent != nil {
+			task.AgentName = bundle.Agent.Name
+			task.AgentEmail = bundle.Agent.Email
+		}
 		if bundle.Issue != nil {
 			task.IdIssuePublic = bundle.Issue.IdIssuePublic
 			task.IssueTitle = bundle.Issue.Title

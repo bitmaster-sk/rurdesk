@@ -30,6 +30,10 @@ const chatBuiltinTools = "Read,Grep,Glob,WebSearch,WebFetch"
 // chatDisallowedTools is the second fence behind the allow-list: no shell, file edits or subagents.
 const chatDisallowedTools = "Bash,Write,Edit,NotebookEdit,Task"
 
+// noAttributionSettings keeps the CLI from signing commits with a Co-Authored-By trailer. The
+// flag outranks the settings files, so a repository cannot turn it back on.
+const noAttributionSettings = `{"attribution":{"commit":"","pr":""}}`
+
 // ClaudeCodeAdapter implements common.Agent by driving the official Claude
 // Code CLI (`claude`, installed via npm) headlessly. It authenticates against
 // a Claude Console account, billed per token, via CLAUDE_CODE_OAUTH_TOKEN or a
@@ -106,6 +110,7 @@ func (a *ClaudeCodeAdapter) Run(ctx context.Context, task common.Task) (common.R
 		"--max-turns", fmt.Sprintf("%d", task.MaxTurns),
 		"--session-id", common.TaskSessionUUID(task),
 		"--mcp-config", mcpConfigPath,
+		"--settings", noAttributionSettings,
 		"--model", task.Model.Name,
 	}
 	if task.Effort != "" {
@@ -127,6 +132,7 @@ func (a *ClaudeCodeAdapter) Run(ctx context.Context, task common.Task) (common.R
 	common.StopGracefully(cmd, common.ProcessKillGrace)
 	cmd.Dir = task.WorktreePath
 	cmd.Env = childEnv(a.cfg.ClaudeCode.OAuthToken, task.AgentGitToken(), task.WorktreePath)
+	cmd.Env = append(cmd.Env, task.GitIdentityEnv()...)
 	// The prompt must never be an argument: the agent's own `pkill -f <word>` would match it and kill claude.
 	cmd.Stdin = strings.NewReader(prompt)
 

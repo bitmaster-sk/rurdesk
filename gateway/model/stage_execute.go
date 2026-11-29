@@ -18,6 +18,7 @@ type StageExecutePayload struct {
 
 // List elements stay raw so one malformed entry is skipped instead of failing the whole stage.
 type ContextBundle struct {
+	Agent             *Agent                `json:"agent"`
 	Issue             *Issue                `json:"issue"`
 	ReviewThread      []json.RawMessage     `json:"reviewThread"`
 	ApprovedDesign    *Message              `json:"approvedDesign"`

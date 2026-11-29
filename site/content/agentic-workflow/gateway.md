@@ -131,6 +131,9 @@ needs no repository.
   and `RURDESK_GIT_TOKEN` are removed from the agent's environment in every stage;
   an issue stage gets the git token of its own run explicitly. Credential helpers
   already in the clone's config are reset, so the gateway's helper is the only one.
+- **Commit author.** Commits carry the agent's name and email from the tracker,
+  as author and committer. They come before any git identity configured on the
+  gateway or in the clone.
 - **Chat.** [Agent chat](./agent-chat.md) uses the same clone for a detached,
   read-only worktree, see [The chat stage](#the-chat-stage).
 - **Masking.** The gateway replaces the token with `***` in everything it sends
@@ -603,6 +606,10 @@ the API's **summarised** thinking, not the raw chain of thought.
 example when a Claude Code version rejects it. Any other value stops the
 gateway at startup with an error. These flags are re-tested on every bump of
 the pinned CLI version.
+
+Claude Code adds no `Co-Authored-By` line to commits: the gateway passes empty
+`attribution` settings, which come before the settings files of the repository
+and the user.
 
 ### Claude Code in chat
 

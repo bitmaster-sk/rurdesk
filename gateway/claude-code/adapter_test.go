@@ -1236,3 +1236,35 @@ func TestClaudeAdapter_ThinkingMasksSecrets(t *testing.T) {
 		t.Errorf("thinking sent to the tracker holds the run token\n%s", sent)
 	}
 }
+
+func TestClaudeAdapter_CommitsAsTheTrackerAgentWithoutAttribution(t *testing.T) {
+	stub, _, envFile, argsFile := writeRecordingStub(t, t.TempDir())
+	t.Setenv("CLAUDE_CODE_BINARY", stub)
+	t.Setenv("GIT_AUTHOR_NAME", "Inherited")
+	cfg := &common.Config{TrackerMCPUrl: "http://issue.proxy/mcp/sse", AgentApiKey: "deadbeef", ClaudeCode: &common.ClaudeCodeConfig{}}
+	task := common.Task{
+		IdRun: 7, IdTask: 1, Stage: common.StageImplementation, WorktreePath: t.TempDir(), MaxTurns: 60,
+		Model: common.Model{Name: "sonnet"}, AgentName: "Agent 010", AgentEmail: "agent-010@agents.local",
+	}
+
+	if _, err := NewClaudeCodeAdapter(cfg, nil).Run(context.Background(), task); err != nil {
+		t.Fatalf("Run: %v", err)
+	}
+
+	env, err := os.ReadFile(envFile)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{"GIT_AUTHOR_NAME=Agent 010\n", "GIT_AUTHOR_EMAIL=agent-010@agents.local\n", "GIT_COMMITTER_NAME=Agent 010\n", "GIT_COMMITTER_EMAIL=agent-010@agents.local\n"} {
+		if !strings.Contains(string(env), want) {
+			t.Errorf("agent env lacks %q", want)
+		}
+	}
+	args, err := os.ReadFile(argsFile)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := "--settings\n" + `{"attribution":{"commit":"","pr":""}}` + "\n"; !strings.Contains(string(args), want) {
+		t.Errorf("args lack %q\n--- args ---\n%s", want, args)
+	}
+}
