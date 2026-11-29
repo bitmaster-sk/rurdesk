@@ -786,6 +786,39 @@ func TestGooseConfig_ChatUsesRunTokenAndURL(t *testing.T) {
 	assertAgentEnvHasNoSecrets(t, envFile, "deadbeef", "webhook-secret-hex", "inherited-git-token", "run-git-token")
 }
 
+func TestGooseConfig_IssueStageUsesRunToken(t *testing.T) {
+	tests := []struct {
+		stage   string
+		wantURL string
+	}{
+		{common.StageImplementation, "http://issue.proxy/mcp/http"},
+		{common.StageDesign, "http://issue.proxy/mcp/plan/http"},
+		{common.StageReleaseNotes, "http://issue.proxy/mcp/plan/http"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.stage, func(t *testing.T) {
+			stub, _ := writeEnvRecordingStub(t)
+			t.Setenv("GOOSE_BINARY", stub)
+			configHome := t.TempDir()
+			t.Setenv("XDG_CONFIG_HOME", configHome)
+
+			_, _ = newTestAdapter().Run(context.Background(),
+				common.Task{IdRun: 7, IdTask: 31, Stage: tt.stage, WorktreePath: t.TempDir(), RunToken: testRunToken, Release: &common.ReleaseContext{Name: "v1"}})
+
+			config, err := os.ReadFile(filepath.Join(configHome, "goose", "config.yaml"))
+			if err != nil {
+				t.Fatalf("reading goose config: %v", err)
+			}
+			if !strings.Contains(string(config), "uri: "+tt.wantURL+"\n") {
+				t.Errorf("goose config lacks %s\n%s", tt.wantURL, config)
+			}
+			if !strings.Contains(string(config), "Authorization: Bearer "+testRunToken+"\n") || strings.Contains(string(config), "deadbeef") {
+				t.Errorf("goose config does not authenticate with the run token only\n%s", config)
+			}
+		})
+	}
+}
+
 func TestGooseAdapter_ChatPassesTheModelAndEffort(t *testing.T) {
 	dir := t.TempDir()
 	argsFile := filepath.Join(dir, "args.txt")

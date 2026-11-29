@@ -105,7 +105,7 @@ func resumeTestOrchestrator(t *testing.T, agent Agent) (*Orchestrator, *complete
 }
 
 func resumeTestTask(repo AgentRunGitRepo, idTask int64, attemptNo int) Task {
-	return Task{Repo: repo, IdTask: idTask, IdRun: 200, IdUserAgent: 1, IdIssue: 300, Stage: StageImplementation, AttemptNo: attemptNo}
+	return Task{RunToken: testRunToken, Repo: repo, IdTask: idTask, IdRun: 200, IdUserAgent: 1, IdIssue: 300, Stage: StageImplementation, AttemptNo: attemptNo}
 }
 
 func runWorktreePath(t *testing.T, orchestrator *Orchestrator, repo AgentRunGitRepo, idRun int64) string {
@@ -207,7 +207,7 @@ func TestRunStage_ReleaseNotesRemovesScratchDirOnFailure(t *testing.T) {
 	agent := &failingWorkspaceAgent{workspace: make(chan string, 1)}
 	orchestrator := NewOrchestrator(cfg, agent, NewTrackerClient(cfg), NewState())
 
-	orchestrator.runStage(Task{IdTask: 1, IdRun: 2, Stage: StageReleaseNotes, AttemptNo: 1})
+	orchestrator.runStage(Task{RunToken: testRunToken, IdTask: 1, IdRun: 2, Stage: StageReleaseNotes, AttemptNo: 1})
 
 	workspace := <-agent.workspace
 	if _, err := os.Stat(workspace); !os.IsNotExist(err) {

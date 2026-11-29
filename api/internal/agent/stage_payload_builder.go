@@ -13,7 +13,8 @@ import (
 
 // stagePayload builds the stage_execute payload of an issue or release notes stage around its
 // context bundle.
-func (c *runCommon) stagePayload(ctx context.Context, run *model.AgentRun, task *model.AgentTask, bundle map[string]any, repo *model.AgentRunGitRepo, prBranch string) (map[string]any, error) {
+func (c *runCommon) stagePayload(ctx context.Context, dispatch *Dispatch, bundle map[string]any, repo *model.AgentRunGitRepo, prBranch string) (map[string]any, error) {
+	run, task := dispatch.Run, dispatch.Task
 	payload := map[string]any{
 		"idTask":        task.IdTask,
 		"stage":         task.Stage,
@@ -22,6 +23,7 @@ func (c *runCommon) stagePayload(ctx context.Context, run *model.AgentRun, task 
 		"contextBundle": bundle,
 		"prBranch":      prBranch,
 		"repo":          repo,
+		"runToken":      dispatch.RunToken,
 	}
 	if constants.IsSkillStage(task.Stage) {
 		taskConfig, err := c.resolveAgentTaskConfig(ctx, run, task)

@@ -88,11 +88,11 @@ func (d *Dispatcher) Request(ctx context.Context, opts RequestOpts) (*Response, 
 	recorder := httptest.NewRecorder()
 	d.engine.ServeHTTP(recorder, req)
 
-	return mapResponse(recorder, opts.ToolName)
+	return mapResponse(recorder)
 }
 
 // The caller should close the SSE session in this case.
-func mapResponse(recorder *httptest.ResponseRecorder, _ string) (*Response, error) {
+func mapResponse(recorder *httptest.ResponseRecorder) (*Response, error) {
 	result := recorder.Result()
 	defer result.Body.Close()
 
@@ -122,13 +122,17 @@ func mapResponse(recorder *httptest.ResponseRecorder, _ string) (*Response, erro
 		}, nil
 
 	case http.StatusUnauthorized:
+		msg := "authentication failed"
+		if reason := extractMessage(rawBody); reason != "" {
+			msg = fmt.Sprintf("authentication failed: %s", reason)
+		}
 		return &Response{
 			StatusCode:   status,
 			Body:         body,
 			Headers:      result.Header,
 			IsError:      true,
 			IsAuthError:  true,
-			ErrorMessage: "authentication failed",
+			ErrorMessage: msg,
 		}, nil
 
 	case http.StatusForbidden:

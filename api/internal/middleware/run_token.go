@@ -5,10 +5,13 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/bitmaster-sk/rurdesk/api/internal/errs"
 	"github.com/bitmaster-sk/rurdesk/api/internal/extctx"
 	"github.com/bitmaster-sk/rurdesk/api/internal/model"
 	"github.com/gin-gonic/gin"
 )
+
+// The routes below bound a run token without the agent's own access, i.e. a chat turn's.
 
 // runTokenProjectRoute roots the per-project routes, whose project role checks the run scope
 // restricts to the run's projects.
@@ -16,6 +19,9 @@ const runTokenProjectRoute = "/api/private/project/:idProject"
 
 // runTokenCompleteRoute is the only write a run token makes: completing its task.
 const runTokenCompleteRoute = "/api/private/agent/task/:idTask/complete"
+
+// runTokenWebsocketRoute is refused to every run token: an open socket would outlive it.
+const runTokenWebsocketRoute = "/api/private/ws"
 
 // runTokenMessageRoute lists messages; a run token reads project and issue comments only, not
 // direct or team messages.
@@ -33,7 +39,8 @@ var runTokenReadRoutes = map[string]bool{
 	"/api/private/custom-field": true,
 }
 
-// authenticateRunToken admits a run token on the allowed routes only and puts its scope on the request context.
+// authenticateRunToken puts the run token's scope on the request context. A token without the
+// agent's own access is admitted on the allowed routes only.
 func authenticateRunToken(c *gin.Context, runTokenAuth RunTokenAuthenticator, bearer string) {
 	user, scope, err := runTokenAuth.LookupRunToken(c.Request.Context(), bearer)
 	if err != nil {
@@ -41,10 +48,14 @@ func authenticateRunToken(c *gin.Context, runTokenAuth RunTokenAuthenticator, be
 		return
 	}
 	if user == nil || scope == nil {
-		c.AbortWithStatus(http.StatusUnauthorized)
+		// Not AbortWithStatus: it writes the headers, and ErrorRenderer then adds no body.
+		_ = c.Error(errs.ErrRunTokenInvalid)
+		c.Status(errs.ErrRunTokenInvalid.HttpStatus())
+		c.Abort()
 		return
 	}
-	if !isRunTokenRouteAllowed(c.Request, c.FullPath()) {
+	route := c.FullPath()
+	if route == runTokenWebsocketRoute || (!scope.HasAgentAccess && !isRunTokenRouteAllowed(c.Request, route)) {
 		c.AbortWithStatus(http.StatusForbidden)
 		return
 	}

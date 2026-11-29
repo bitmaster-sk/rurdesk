@@ -1,7 +1,5 @@
 package constants
 
-import "time"
-
 // Authors and kinds of agent.conversation_message rows.
 const (
 	ConversationAuthorUser   = "user"
@@ -41,9 +39,6 @@ var ChatMessageKinds = []string{ChatMessageKindReply, ChatMessageKindTaskDraft}
 
 // ChatTurnMaxRestarts is how many gateway restarts in a row one turn survives before it ends with an error.
 const ChatTurnMaxRestarts = 3
-
-// RunTokenLifetime bounds a run token even when its turn never ends cleanly.
-const RunTokenLifetime = 6 * time.Hour
 
 // ChatHistoryMaxBytes caps the conversation history sent with a turn, far below
 // the gateway's 1 MiB webhook limit.

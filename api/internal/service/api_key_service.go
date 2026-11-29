@@ -36,6 +36,7 @@ var ErrApiKeyLimitReached = errors.New("user api key limit reached")
 
 type ApiKeyService struct {
 	apiKeyRepo *repository.ApiKeyRepository
+	runRepo    *repository.AgentRunRepository
 	lockRepo   *repository.AdvisoryLockRepository
 	cache      *redis.Client
 	pool       *pgxpool.Pool
@@ -45,12 +46,14 @@ type ApiKeyService struct {
 
 func NewApiKeyService(
 	apiKeyRepo *repository.ApiKeyRepository,
+	runRepo *repository.AgentRunRepository,
 	lockRepo *repository.AdvisoryLockRepository,
 	cache *redis.Client,
 	pool *pgxpool.Pool,
 ) *ApiKeyService {
 	svc := &ApiKeyService{
 		apiKeyRepo: apiKeyRepo,
+		runRepo:    runRepo,
 		lockRepo:   lockRepo,
 		cache:      cache,
 		pool:       pool,
@@ -183,7 +186,16 @@ func (s *ApiKeyService) rotate(ctx context.Context, idUser, idApiKey int64, isAg
 	if err != nil {
 		return nil, fmt.Errorf("generating api key: %w", err)
 	}
-	oldHash, key, err := s.apiKeyRepo.UpdateApiKeyHash(ctx, idUser, idApiKey, isAgent, HashApiKey(rawKey))
+	var oldHash string
+	var key *model.ApiKey
+	err = extctx.RunInTx(ctx, s.pool, func(ctx context.Context) error {
+		var err error
+		oldHash, key, err = s.apiKeyRepo.UpdateApiKeyHash(ctx, idUser, idApiKey, isAgent, HashApiKey(rawKey))
+		if err != nil {
+			return err
+		}
+		return s.expireRunTokens(ctx, idUser, isAgent)
+	})
 	if err != nil {
 		return nil, err
 	}
@@ -194,12 +206,28 @@ func (s *ApiKeyService) rotate(ctx context.Context, idUser, idApiKey int64, isAg
 }
 
 func (s *ApiKeyService) revoke(ctx context.Context, idUser, idApiKey int64, isAgent bool) error {
-	keyHash, err := s.apiKeyRepo.DeleteApiKey(ctx, idUser, idApiKey, isAgent)
+	var keyHash string
+	err := extctx.RunInTx(ctx, s.pool, func(ctx context.Context) error {
+		var err error
+		keyHash, err = s.apiKeyRepo.DeleteApiKey(ctx, idUser, idApiKey, isAgent)
+		if err != nil {
+			return err
+		}
+		return s.expireRunTokens(ctx, idUser, isAgent)
+	})
 	if err != nil {
 		return fmt.Errorf("revoking api key: %w", err)
 	}
 	_ = s.cache.Del(ctx, apiKeyCachePrefix+keyHash).Err()
 	return nil
+}
+
+// expireRunTokens cuts off the running agent together with its replaced or revoked key.
+func (s *ApiKeyService) expireRunTokens(ctx context.Context, idUser int64, isAgent bool) error {
+	if !isAgent {
+		return nil
+	}
+	return s.runRepo.ExpireRunTokensOfAgent(ctx, idUser)
 }
 
 // KeyHashesByUser exposes the stored hashes of a user's keys for cache purging on

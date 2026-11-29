@@ -37,7 +37,7 @@ func (r *ReleaseNotesRun) Payload(ctx context.Context, dispatch *Dispatch) (map[
 		return nil, nil, fmt.Errorf("context bundle build error: loading release: %w", err)
 	}
 	bundle["release"] = release
-	payload, err := r.stagePayload(ctx, run, task, bundle, nil, "")
+	payload, err := r.stagePayload(ctx, dispatch, bundle, nil, "")
 	return payload, wikiReads, err
 }
 
@@ -70,6 +70,10 @@ func (r *ReleaseNotesRun) Complete(ctx context.Context, run *model.AgentRun, tas
 		r.broadcastRun(context.Background(), updated)
 	}
 	return res, nil
+}
+
+func (r *ReleaseNotesRun) Scope(_ context.Context, run *model.AgentRun) (*extctx.RunScope, error) {
+	return agentScope(run), nil
 }
 
 func (r *ReleaseNotesRun) Interrupt(ctx context.Context, run *model.AgentRun, task *model.AgentTask, reason InterruptReason, detail string) error {

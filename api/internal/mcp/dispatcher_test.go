@@ -117,6 +117,29 @@ func TestDispatcher_401_AuthenticationFailed(t *testing.T) {
 	assert.Equal(t, "authentication failed", resp.ErrorMessage)
 }
 
+func TestDispatcher_401_PassesTheReasonOn(t *testing.T) {
+	engine := newTestEngine(http.StatusUnauthorized, `{"code":"RUN_TOKEN_INVALID","message":"stop now"}`, nil)
+	d := mcp.NewDispatcher(engine)
+
+	resp, err := d.Request(context.Background(), mcp.RequestOpts{Method: "GET", Path: "/test", Bearer: "Bearer rdr_x", ToolName: "t"})
+
+	require.NoError(t, err)
+	assert.True(t, resp.IsError)
+	assert.True(t, resp.IsAuthError)
+	assert.Equal(t, "authentication failed: stop now", resp.ErrorMessage)
+}
+
+func TestDispatcher_401_DoesNotGuessTheReasonFromTheToken(t *testing.T) {
+	engine := newTestEngine(http.StatusUnauthorized, "", nil)
+	d := mcp.NewDispatcher(engine)
+
+	resp, err := d.Request(context.Background(), mcp.RequestOpts{Method: "GET", Path: "/test", Bearer: "Bearer rdr_x", ToolName: "t"})
+
+	require.NoError(t, err)
+	assert.True(t, resp.IsAuthError)
+	assert.Equal(t, "authentication failed", resp.ErrorMessage)
+}
+
 func TestDispatcher_403_Forbidden(t *testing.T) {
 	engine := newTestEngine(http.StatusForbidden, "", nil)
 	d := mcp.NewDispatcher(engine)

@@ -218,6 +218,7 @@ func TestStreamAggregator_TracksCompleteStageCall(t *testing.T) {
 	}{
 		{"accepted", []string{textLine("here is the design"), toolLine("tracker__complete_stage"), toolResponseLine("c1", false)}, true},
 		{"rejected by the tracker", []string{toolLine("tracker__complete_stage"), toolResponseLine("c1", true)}, false},
+		{"submitted again after it was accepted", []string{toolLine("tracker__complete_stage"), toolResponseLine("c1", false), toolLine("tracker__complete_stage"), toolResponseLine("c1", true)}, true},
 		{"no response yet", []string{toolLine("tracker__complete_stage")}, false},
 		{"response to another tool", []string{toolLine("tracker__complete_stage"), toolResponseLine("other", false)}, false},
 		{"never called", []string{textLine("here is the design"), toolLine("edit"), toolLine("shell")}, false},

@@ -519,7 +519,7 @@ func GetMCPServer() *mcp.MCPServer {
 func GetApiKeyService() *service.ApiKeyService {
 	instance, _ := di.GetWithNew("api-key-service", func() (any, error) {
 		cache := mustCache()
-		return service.NewApiKeyService(GetApiKeyRepository(), GetAdvisoryLockRepository(), cache, mustDb()), nil
+		return service.NewApiKeyService(GetApiKeyRepository(), GetAgentRunRepository(), GetAdvisoryLockRepository(), cache, mustDb()), nil
 	})
 	return instance.(*service.ApiKeyService)
 }
@@ -762,9 +762,8 @@ func GetRunTokenAuth() *agent.RunTokenAuth {
 	instance, _ := di.GetWithNew("run-token-auth", func() (any, error) {
 		return agent.NewRunTokenAuth(
 			GetAgentRunRepository(),
-			GetAgentConversationRepository(),
 			GetUserRepository(),
-			GetAgentConversationService(),
+			GetRunKinds(),
 		), nil
 	})
 	return instance.(*agent.RunTokenAuth)

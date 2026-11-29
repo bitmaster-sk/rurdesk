@@ -68,7 +68,7 @@ func (r *IssueRun) Payload(ctx context.Context, dispatch *Dispatch) (map[string]
 	if err != nil {
 		log.Warn().Err(err).Int64("idRun", run.IdRun).Str("prBranch", prBranch).Msg("resolving the issue's open PR branch")
 	}
-	payload, err := r.stagePayload(ctx, run, task, bundle, repo, prBranch)
+	payload, err := r.stagePayload(ctx, dispatch, bundle, repo, prBranch)
 	return payload, wikiReads, err
 }
 
@@ -196,6 +196,10 @@ func (r *IssueRun) Complete(ctx context.Context, run *model.AgentRun, task *mode
 	// issue so the detail page updates live.
 	BroadcastIssueUpdate(context.Background(), r.notifier, r.issueRepo, r.projectRepo, *run.IdIssue)
 	return res, nil
+}
+
+func (r *IssueRun) Scope(_ context.Context, run *model.AgentRun) (*extctx.RunScope, error) {
+	return agentScope(run), nil
 }
 
 func (r *IssueRun) Interrupt(ctx context.Context, run *model.AgentRun, task *model.AgentTask, reason InterruptReason, detail string) error {

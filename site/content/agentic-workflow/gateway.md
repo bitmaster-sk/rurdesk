@@ -44,7 +44,7 @@ The gateway refuses to start without all four:
 | Var                        | Purpose                                                                                                                                                                                                                                                                                |
 | -------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `TRACKER_URL`              | Base URL of the tracker, e.g. `http://rurdesk:1000`. The fixed paths are appended in code: `/mcp/http` for the agent's MCP client (non-implementation stages get the restricted `/mcp/plan/http` subset automatically), `/mcp/chat/http` for chat stages, and `/api/private` for REST calls (status, heartbeats, recovery). The agent reaches the tracker at this URL, so it must work from inside the gateway container. |
-| `GATEWAY_TO_TRACKER_TOKEN` | The agent's API token, sent as Bearer on every tracker request and embedded in the agent's MCP config. **Issued from the tracker admin UI** (agent credentials).                                                                                                                       |
+| `GATEWAY_TO_TRACKER_TOKEN` | The agent's API token, sent as Bearer on the gateway's own tracker requests (status, heartbeats, stats). The agent process never gets it: its MCP client uses a [run token](#the-run-token). **Issued from the tracker admin UI** (agent credentials).                                                                                                                       |
 | `TRACKER_TO_GATEWAY_TOKEN` | Hex-encoded 32-byte HMAC token shared with the tracker. Verifies the `X-Tracker-Signature` on incoming `POST /event`. **Shown once when you register the agent's gateway** (see [Agents](./agents.md)).                                                                                |
 | `MODELS`                   | The models this gateway allows, separated by commas. See [Models](#models).                                                                                                                                                                                                            |
 
@@ -242,19 +242,40 @@ warning, stops relaying for that stage, and the run continues untouched.
 Both agents stream their thinking. Claude Code has a setting for it, see
 [Claude Code settings](#claude-code-settings).
 
+## The run token
+
+The agent's MCP client does not use the agent's API token. The tracker makes a
+short-lived **run token** (`rdr_…`) for every stage attempt and sends it with
+`stage_execute`; the gateway writes it into the agent's MCP config. Nothing has
+to be configured.
+
+- **Lifetime.** The token works while its attempt runs. It stops working as soon
+  as the attempt completes, fails, is cancelled or is interrupted, when the agent's
+  API token is regenerated or revoked, and after **24 hours** at the latest. A revision, an answer or **Continue** starts a new
+  attempt with a new token, however long the run waited.
+- **Permissions.** In an issue or release notes run the agent reaches with it what
+  it reaches with its API token. A chat turn is limited, see
+  [The chat stage](#the-chat-stage). A run token completes only tasks of its own
+  run, cannot manage API keys and cannot open the WebSocket.
+- **After the attempt.** Further MCP calls are refused with a message that tells
+  the agent to stop.
+- **Missing token.** A stage that arrives without one fails with
+  `tracker_missing_run_token`. **Update the tracker before its gateways**: a new
+  gateway does not work with a tracker that sends no run token, while an older
+  gateway keeps working with a new tracker.
+- **Limits.** The token limits how long leaked credentials work, not what the
+  agent may do while it runs. The agent runs as the same system user as the
+  gateway, so an agent with a shell can still reach the gateway's own secrets.
+
 ## The chat stage
 
 An [agent chat](./agent-chat.md) message arrives as a `stage_execute` for the
 `chat` stage. It differs from an issue stage:
 
-- **Endpoint and token.** The agent's MCP client uses `/mcp/chat/http` with a
-  **run token** (`rdr_…`). The token is scoped to one
-  conversation, can only read (a fixed GET allowlist, no writes, no code and no
-  global lists such as `get_my_issues` or `list_track_records`) and **expires at
-  the end of each turn**, whether it completes, fails or is restarted. Even a
-  turn that never ends cleanly cannot keep it longer than **6 hours** (a hard
-  cap set when the turn starts). A stage without a token fails with
-  `tracker_missing_run_token`.
+- **Endpoint and token.** The agent's MCP client uses `/mcp/chat/http`. Its
+  [run token](#the-run-token) is scoped to one
+  conversation and can only read (a fixed GET allowlist, no writes, no code and no
+  global lists such as `get_my_issues` or `list_track_records`).
 - **Agent tools.** Which tools the agent keeps in chat, and whether it leaves a
   transcript, depends on the agent: see [Goose in chat](#goose-in-chat) and
   [Claude Code in chat](#claude-code-in-chat).

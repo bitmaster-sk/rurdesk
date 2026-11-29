@@ -398,6 +398,27 @@ func (r *ChatRun) SendFeedback(context.Context, *model.AgentRun, int64) (*model.
 	return nil, errs.ErrRunNotAwaitingFeedback
 }
 
+// Scope is read-only and covers the projects the conversation may read. A run without its
+// conversation, or whose owner is gone or disabled, has none.
+func (r *ChatRun) Scope(ctx context.Context, run *model.AgentRun) (*extctx.RunScope, error) {
+	conversation, err := r.conversationRepo.LoadConversationByRun(ctx, run.IdRun)
+	if err != nil {
+		return nil, fmt.Errorf("loading conversation of run %d: %w", run.IdRun, err)
+	}
+	if conversation == nil || conversation.IdUserAgent != run.IdUserAgent {
+		return nil, nil
+	}
+	owner, err := loadActiveUser(ctx, r.userRepo, conversation.IdUser)
+	if err != nil || owner == nil {
+		return nil, err
+	}
+	idsProject, err := r.conversations.LoadReadableProjects(ctx, conversation)
+	if err != nil {
+		return nil, fmt.Errorf("resolving projects of conversation %d: %w", conversation.IdConversation, err)
+	}
+	return &extctx.RunScope{IdRun: run.IdRun, IdsProject: idsProject, MaxRole: model.RoleViewer}, nil
+}
+
 // Audience is the conversation owner alone; nobody when the conversation is gone.
 func (r *ChatRun) Audience(ctx context.Context, run *model.AgentRun) ([]int64, error) {
 	conversation, err := r.conversationRepo.LoadConversationByRun(ctx, run.IdRun)

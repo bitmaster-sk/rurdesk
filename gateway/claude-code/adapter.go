@@ -77,7 +77,7 @@ func (a *ClaudeCodeAdapter) Run(ctx context.Context, task common.Task) (common.R
 	defer os.RemoveAll(mcpConfigDir)
 
 	mcpURL := common.ToStreamableHTTP(common.MCPURLForStage(a.cfg.TrackerMCPUrl, task.Stage))
-	mcpConfigPath, err := writeMCPSettings(mcpConfigDir, mcpURL, task.MCPBearer(a.cfg.AgentApiKey), task.IdRun)
+	mcpConfigPath, err := writeMCPSettings(mcpConfigDir, mcpURL, task.RunToken, task.IdRun)
 	if err != nil {
 		return stats, fmt.Errorf("writing claude MCP settings: %w", err)
 	}
@@ -618,8 +618,8 @@ type mcpServer struct {
 }
 
 // writeMCPSettings writes <dir>/mcp.json with the "tracker" MCP server entry
-// (stage-scoped streamable-HTTP endpoint, the agent key — or a chat turn's run token — as
-// an Authorization: Bearer header; the tracker API strips the prefix and matches
+// (stage-scoped streamable-HTTP endpoint, the attempt's run token as an
+// Authorization: Bearer header; the tracker API strips the prefix and matches
 // by shape) and returns its path for --mcp-config.
 //
 // dir MUST be outside the worktree: the file holds the agent's bearer token in

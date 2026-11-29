@@ -11,12 +11,13 @@ import (
 const RunTokenPrefix = "rdr_"
 
 // RunScope bounds a request made with a run token: the agent reaches only IdsProject, with
-// at most MaxRole there. It lives on the request context and is never written into the agent's
-// cached roles.
+// at most MaxRole there, or everything it reaches with its own key when HasAgentAccess is set.
+// It lives on the request context and is never written into the agent's cached roles.
 type RunScope struct {
-	IdRun      int64
-	IdsProject []int64
-	MaxRole    model.Role
+	IdRun          int64
+	HasAgentAccess bool
+	IdsProject     []int64
+	MaxRole        model.Role
 }
 
 type runScopeKey struct{}

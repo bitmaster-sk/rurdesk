@@ -100,8 +100,8 @@ type Task struct {
 
 	// Chat is set on a chat turn only.
 	Chat *ChatContext
-	// RunToken is the short-lived MCP token of this run; a chat turn's is scoped
-	// to its conversation and replaces the agent key.
+	// RunToken is the short-lived token the agent's MCP client authenticates with,
+	// made for this attempt. The agent key never reaches the agent.
 	RunToken string
 
 	// Stage selects which instruction block the prompt template uses.
@@ -223,15 +223,6 @@ type RunStats struct {
 type Agent interface {
 	Run(ctx context.Context, task Task) (RunStats, error)
 	Cancel(ctx context.Context, runID RunID) error
-}
-
-// MCPBearer is the token the agent's MCP client authenticates with. A chat turn
-// uses its run token and never falls back to the agent key.
-func (t Task) MCPBearer(agentKey string) string {
-	if t.Stage == StageChat {
-		return t.RunToken
-	}
-	return agentKey
 }
 
 // AgentGitToken is the git token the agent process gets: none in a chat, which

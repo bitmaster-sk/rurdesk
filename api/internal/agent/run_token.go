@@ -11,7 +11,6 @@ import (
 	"github.com/bitmaster-sk/rurdesk/api/internal/extctx"
 	"github.com/bitmaster-sk/rurdesk/api/internal/model"
 	"github.com/bitmaster-sk/rurdesk/api/internal/repository"
-	"github.com/bitmaster-sk/rurdesk/api/internal/service"
 	"github.com/jackc/pgx/v5"
 )
 
@@ -30,30 +29,27 @@ func HashRunToken(raw string) []byte {
 	return sum[:]
 }
 
-// RunTokenAuth resolves a run token to the agent and the projects its turn may read.
+// RunTokenAuth resolves a run token to the agent and the scope its run's kind gives it.
 type RunTokenAuth struct {
-	runRepo          *repository.AgentRunRepository
-	conversationRepo *repository.AgentConversationRepository
-	userRepo         *repository.UserRepository
-	conversationSvc  *service.AgentConversationService
+	runRepo  *repository.AgentRunRepository
+	userRepo *repository.UserRepository
+	kinds    *RunKinds
 }
 
 func NewRunTokenAuth(
 	runRepo *repository.AgentRunRepository,
-	conversationRepo *repository.AgentConversationRepository,
 	userRepo *repository.UserRepository,
-	conversationSvc *service.AgentConversationService,
+	kinds *RunKinds,
 ) *RunTokenAuth {
 	return &RunTokenAuth{
-		runRepo:          runRepo,
-		conversationRepo: conversationRepo,
-		userRepo:         userRepo,
-		conversationSvc:  conversationSvc,
+		runRepo:  runRepo,
+		userRepo: userRepo,
+		kinds:    kinds,
 	}
 }
 
 // LookupRunToken returns nil, nil, nil when the token does not authenticate (unknown, expired,
-// no active task, or an agent or owner that can no longer act). The scope is recomputed on every request.
+// no active task, an agent that can no longer act, or no scope).
 func (a *RunTokenAuth) LookupRunToken(ctx context.Context, rawToken string) (*model.User, *extctx.RunScope, error) {
 	run, err := a.runRepo.LoadByRunTokenHash(ctx, HashRunToken(rawToken))
 	if err != nil {
@@ -62,38 +58,22 @@ func (a *RunTokenAuth) LookupRunToken(ctx context.Context, rawToken string) (*mo
 	if run == nil {
 		return nil, nil, nil
 	}
-	conversation, err := a.conversationRepo.LoadConversationByRun(ctx, run.IdRun)
-	if err != nil {
-		return nil, nil, fmt.Errorf("loading conversation of run %d: %w", run.IdRun, err)
-	}
-	if conversation == nil || conversation.IdUserAgent != run.IdUserAgent {
-		return nil, nil, nil
-	}
-
-	agentUser, err := a.loadActiveUser(ctx, run.IdUserAgent)
+	agentUser, err := loadActiveUser(ctx, a.userRepo, run.IdUserAgent)
 	if err != nil || agentUser == nil || !agentUser.IsAgent {
 		return nil, nil, err
 	}
-	owner, err := a.loadActiveUser(ctx, conversation.IdUser)
-	if err != nil || owner == nil {
+	// Like an API key, a run token never carries admin rights.
+	agentUser.IsAdmin = false
+	scope, err := a.kinds.For(run).Scope(ctx, run)
+	if err != nil || scope == nil {
 		return nil, nil, err
 	}
-
-	idsProject, err := a.conversationSvc.LoadReadableProjects(ctx, conversation)
-	if err != nil {
-		return nil, nil, fmt.Errorf("resolving projects of conversation %d: %w", conversation.IdConversation, err)
-	}
-	// A chat turn only reads.
-	return agentUser, &extctx.RunScope{
-		IdRun:      run.IdRun,
-		IdsProject: idsProject,
-		MaxRole:    model.RoleViewer,
-	}, nil
+	return agentUser, scope, nil
 }
 
 // loadActiveUser returns nil for a missing or disabled user.
-func (a *RunTokenAuth) loadActiveUser(ctx context.Context, idUser int64) (*model.User, error) {
-	user, err := a.userRepo.LoadUser(ctx, idUser)
+func loadActiveUser(ctx context.Context, userRepo *repository.UserRepository, idUser int64) (*model.User, error) {
+	user, err := userRepo.LoadUser(ctx, idUser)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, nil
 	}

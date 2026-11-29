@@ -5,6 +5,7 @@ import (
 	"fmt"
 
 	"github.com/bitmaster-sk/rurdesk/api/internal/constants"
+	"github.com/bitmaster-sk/rurdesk/api/internal/extctx"
 	"github.com/bitmaster-sk/rurdesk/api/internal/githost"
 	"github.com/bitmaster-sk/rurdesk/api/internal/model"
 )
@@ -34,6 +35,9 @@ type RunKind interface {
 	// ApplyPrStatus acts on the polled status of the PR of a run in pr_open. Returns the issue whose
 	// MR badge shows the PR, or nil when no badge does.
 	ApplyPrStatus(ctx context.Context, run *model.AgentRun, status *githost.Status) (*model.Issue, error)
+	// Scope returns what the run token of the run reaches, recomputed on every request; nil when the
+	// token does not authenticate.
+	Scope(ctx context.Context, run *model.AgentRun) (*extctx.RunScope, error)
 	// Audience returns the users notified about the run.
 	Audience(ctx context.Context, run *model.AgentRun) ([]int64, error)
 	// SendFeedback hands a run waiting for a person the comments its agent has not seen: a new

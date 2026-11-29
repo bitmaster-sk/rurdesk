@@ -735,7 +735,7 @@ func TestClaudeAdapter_TrackerMCPUsesStreamableHTTP(t *testing.T) {
 			t.Setenv("CLAUDE_CODE_BINARY", stub)
 			cfg := &common.Config{TrackerMCPUrl: "http://issue.proxy/mcp/sse", AgentApiKey: "deadbeef", ClaudeCode: &common.ClaudeCodeConfig{}}
 			task := common.Task{
-				IdRun: 7, IdTask: 1, Stage: tt.stage,
+				IdRun: 7, IdTask: 1, Stage: tt.stage, RunToken: testRunToken,
 				WorktreePath: t.TempDir(), Model: common.Model{Name: "opus"}, MaxTurns: 60,
 			}
 
@@ -749,8 +749,9 @@ func TestClaudeAdapter_TrackerMCPUsesStreamableHTTP(t *testing.T) {
 			}
 			var parsed struct {
 				McpServers map[string]struct {
-					Type string `json:"type"`
-					URL  string `json:"url"`
+					Type    string            `json:"type"`
+					URL     string            `json:"url"`
+					Headers map[string]string `json:"headers"`
 				} `json:"mcpServers"`
 			}
 			if err := json.Unmarshal(data, &parsed); err != nil {
@@ -762,6 +763,12 @@ func TestClaudeAdapter_TrackerMCPUsesStreamableHTTP(t *testing.T) {
 			}
 			if tracker.URL != tt.wantURL {
 				t.Errorf("url = %q, want %q", tracker.URL, tt.wantURL)
+			}
+			if got := tracker.Headers["Authorization"]; got != "Bearer "+testRunToken {
+				t.Errorf("Authorization = %q, want the run token", got)
+			}
+			if strings.Contains(string(data), "deadbeef") {
+				t.Error("the MCP config holds the agent key")
 			}
 		})
 	}

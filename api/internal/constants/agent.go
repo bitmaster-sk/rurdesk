@@ -198,6 +198,9 @@ var RecoverableFailReasonList = []string{FailReasonCrashRecovery, FailReasonGate
 
 const AgentRunHeader = "X-Rurdesk-Run"
 
+// RunTokenLifetime bounds a run token even when its attempt never ends cleanly.
+const RunTokenLifetime = 24 * time.Hour
+
 // States of an agent shown to a user who waits for it.
 const (
 	AgentStatusIdle   = "idle"
