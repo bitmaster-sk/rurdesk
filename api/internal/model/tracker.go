@@ -40,6 +40,16 @@ type Track struct {
 	StartAt       *time.Time `json:"startAt" db:"start_at"`
 	EndAt         *time.Time `json:"endAt" db:"end_at"`
 	Note          *string    `json:"note" db:"note"`
+	// Author is filled by the SELECTs only; rows returned by InsertTrack carry nil.
+	Author *TrackAuthor `json:"author" db:"author"`
+}
+
+type TrackAuthor struct {
+	IdUser         int64   `json:"idUser"`
+	Name           string  `json:"name"`
+	ColorAvatarBg  string  `json:"colorAvatarBg"`
+	AvatarInitials *string `json:"avatarInitials"`
+	IsActive       bool    `json:"isActive"`
 }
 
 func (t *Tracker) ToTrack() *Track {

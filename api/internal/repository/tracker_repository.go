@@ -12,6 +12,21 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
+const selectTrack = `
+	SELECT t.id_track, t.id_user, t.id_issue, iss.id_issue_public, iss.id_project,
+	       iss.title AS issue_title, t.tracked, t.start_at, t.end_at, t.note,
+	       json_build_object(
+	           'idUser', usr.id_user,
+	           'name', usr.name,
+	           'colorAvatarBg', usr.color_avatar_bg,
+	           'avatarInitials', usr.avatar_initials,
+	           'isActive', usr.is_active
+	       ) AS author
+	FROM issues.track t
+	INNER JOIN issues.issue iss ON iss.id_issue = t.id_issue
+	INNER JOIN users.user usr ON usr.id_user = t.id_user
+`
+
 type TrackerRepository struct {
 	pool *pgxpool.Pool
 }
@@ -100,13 +115,8 @@ func (r *TrackerRepository) LoadTracks(ctx context.Context, filter model.TracksF
 	var sb strings.Builder
 	args := []any{}
 
-	sb.WriteString(`
-		SELECT t.id_track, t.id_user, t.id_issue, iss.id_issue_public, iss.id_project,
-		       iss.title AS issue_title, t.tracked, t.start_at, t.end_at, t.note
-		FROM issues.track t
-		INNER JOIN issues.issue iss ON iss.id_issue = t.id_issue
-		WHERE 1=1
-	`)
+	sb.WriteString(selectTrack)
+	sb.WriteString(" WHERE 1=1")
 
 	if filter.IdIssue != nil {
 		fmt.Fprintf(&sb, " AND iss.id_issue = $%d", len(args)+1)
@@ -142,13 +152,7 @@ func (r *TrackerRepository) LoadTracks(ctx context.Context, filter model.TracksF
 
 func (r *TrackerRepository) LoadTrack(ctx context.Context, idTrack int64) (*model.Track, error) {
 	db := extctx.GetDb(ctx, r.pool)
-	rows, err := db.Query(ctx, `
-		SELECT t.id_track, t.id_user, t.id_issue, iss.id_issue_public, iss.id_project,
-		       iss.title AS issue_title, t.tracked, t.start_at, t.end_at, t.note
-		FROM issues.track t
-		INNER JOIN issues.issue iss ON iss.id_issue = t.id_issue
-		WHERE t.id_track = $1
-	`, idTrack)
+	rows, err := db.Query(ctx, selectTrack+" WHERE t.id_track = $1", idTrack)
 	if err != nil {
 		return nil, fmt.Errorf("querying track: %w", err)
 	}

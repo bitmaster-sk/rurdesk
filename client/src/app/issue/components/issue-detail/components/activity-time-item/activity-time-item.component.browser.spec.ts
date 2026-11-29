@@ -7,7 +7,7 @@ import { of } from 'rxjs';
 import en from 'src/assets/i18n/en.json';
 import { User } from 'src/app/auth/model/user.model';
 import { AuthStore } from 'src/app/auth/store/auth.store';
-import { Track } from 'src/app/shared/tracker/model/track.model';
+import { Track, TrackAuthor } from 'src/app/shared/tracker/model/track.model';
 import { TrackerService } from 'src/app/shared/tracker/tracker.service';
 import { AvatarStub, TablerIconStub } from 'src/testing/stubs';
 import { ActivityTimeItemComponent } from './activity-time-item.component';
@@ -108,12 +108,13 @@ describe('ActivityTimeItemComponent editing (browser)', () => {
         translate.use('en');
     });
 
-    function render(): {
+    function render(user?: TrackAuthor): {
         fixture: ComponentFixture<ActivityTimeItemComponent>;
         el: HTMLElement;
     } {
         const fixture = TestBed.createComponent(ActivityTimeItemComponent);
         fixture.componentRef.setInput('track', track());
+        fixture.componentRef.setInput('user', user);
         fixture.detectChanges();
         return { fixture, el: fixture.nativeElement as HTMLElement };
     }
@@ -124,6 +125,29 @@ describe('ActivityTimeItemComponent editing (browser)', () => {
         page.fixture.detectChanges();
         return page;
     }
+
+    it('shows the name of the author and greys the avatar of a deactivated one', () => {
+        const page = render({
+            idUser: 99,
+            name: 'Kimi',
+            colorAvatarBg: '#123456',
+            avatarInitials: 'KI',
+            isActive: false
+        });
+
+        expect(page.el.querySelector('.username')?.textContent?.trim()).toBe('Kimi');
+        const avatar = page.fixture.debugElement.query(By.directive(AvatarStub));
+        expect((avatar.componentInstance as AvatarStub).disabled()).toBe(true);
+    });
+
+    it('shows a translated text when the author is not known', () => {
+        const page = render();
+
+        expect(page.el.querySelector('.username')?.textContent?.trim()).toBe(
+            en.TRACK.UNKNOWN_AUTHOR
+        );
+        expect(page.fixture.debugElement.query(By.directive(AvatarStub))).toBeNull();
+    });
 
     it('reveals the edit form on the edit button click', () => {
         const page = render();
