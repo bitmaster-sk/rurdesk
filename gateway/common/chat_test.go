@@ -728,7 +728,7 @@ func TestRunStage_Chat_EmptyOriginRunsInScratchDirWithoutPush(t *testing.T) {
 }
 
 func TestRenderPrompt_ChatClaudeAllowsNoShell(t *testing.T) {
-	prompt, err := RenderPrompt(Task{IdTask: 77, Stage: StageChat, Chat: &ChatContext{Mode: ChatModeReply}, Vocab: ToolVocabClaudeCode})
+	prompt, err := RenderPrompt(Task{IdTask: 77, Stage: StageChat, Chat: &ChatContext{Mode: ChatModeReply}, Vocab: ToolVocabClaudeCodeChat})
 	if err != nil {
 		t.Fatalf("RenderPrompt: %v", err)
 	}

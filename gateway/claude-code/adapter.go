@@ -67,6 +67,9 @@ func NewClaudeCodeAdapter(cfg *common.Config, thinkingSender common.ThinkingSend
 func (a *ClaudeCodeAdapter) Run(ctx context.Context, task common.Task) (common.RunStats, error) {
 	stats := common.RunStats{}
 	task.Vocab = common.ToolVocabClaudeCode
+	if task.Stage == common.StageChat {
+		task.Vocab = common.ToolVocabClaudeCodeChat
+	}
 	prompt, err := common.RenderPrompt(task)
 	if err != nil {
 		return stats, fmt.Errorf("rendering prompt: %w", err)

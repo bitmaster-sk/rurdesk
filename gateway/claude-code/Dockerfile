@@ -12,7 +12,8 @@ RUN apt-get update && apt-get install -y --no-install-recommends git curl ca-cer
 # Pin the claude CLI version so a surprise upstream release can't flip flags
 # under us. Bump deliberately after testing the new release locally, including the flags live
 # thinking depends on (--include-partial-messages, --thinking-display summarized) and the chat
-# restrictions (--tools Read,Grep,Glob,WebSearch,WebFetch, --no-session-persistence).
+# restrictions (--tools Read,Grep,Glob,WebSearch,WebFetch, --no-session-persistence), which built-in
+# tools a stage gets (ToolVocabClaudeCode) and the attribution setting.
 RUN npm install -g @anthropic-ai/claude-code@2.1.332
 
 COPY --from=gateway-builder /gateway /usr/local/bin/gateway

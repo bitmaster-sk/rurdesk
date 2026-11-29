@@ -611,6 +611,9 @@ Claude Code adds no `Co-Authored-By` line to commits: the gateway passes empty
 `attribution` settings, which come before the settings files of the repository
 and the user.
 
+While the agent has `Bash`, Claude Code offers no `Grep` and `Glob`, so in the
+stages the agent searches with `rg`, which the image holds.
+
 ### Claude Code in chat
 
 In the [chat stage](#the-chat-stage) the agent is read-only:
