@@ -339,6 +339,12 @@ describe('ProjectSwitcherComponent', () => {
 
         afterEach(() => page.viewport(1280, 800));
 
+        it('is finger-sized in the menu', async () => {
+            const { element } = await setup('/project/1/view');
+
+            expect(trigger(element).getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
+        });
+
         it('opens a finger-sized sheet without calling the keyboard up', async () => {
             const { element } = await setup('/project/1/view');
 

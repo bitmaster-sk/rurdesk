@@ -1,9 +1,10 @@
-import { Component, input, signal } from '@angular/core';
+import { Component, input, output, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Router, RouterLink, RouterOutlet, provideRouter } from '@angular/router';
 import { TranslateModule } from '@ngx-translate/core';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { page } from 'vitest/browser';
+import { NotificationStore } from 'src/app/notification/store/notification.store';
 import { UiToastService } from 'src/app/ui/service/ui-toast.service';
 import { UiToastModule } from 'src/app/ui/ui-toast.module';
 import { applyTouchQueries } from 'src/testing/touch';
@@ -38,7 +39,9 @@ class LicenseBannerStub {}
     template: '<nav data-testid="side-menu" style="width: 12rem; height: 100%"></nav>',
     standalone: false
 })
-class SideMenuStub {}
+class SideMenuStub {
+    public readonly dismissed = output<void>();
+}
 
 @Component({
     selector: 'app-mobile-top-bar',
@@ -87,7 +90,8 @@ describe('ShellLayoutComponent', () => {
                 {
                     provide: UnreadBadgeStore,
                     useValue: { messages: signal(''), agentChat: signal('') }
-                }
+                },
+                { provide: NotificationStore, useValue: { unreadCount: signal(0) } }
             ]
         }).compileComponents();
         fixture = TestBed.createComponent(HostComponent);

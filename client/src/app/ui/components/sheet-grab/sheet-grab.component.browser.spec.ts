@@ -1,5 +1,5 @@
-import { Component } from '@angular/core';
-import { TestBed } from '@angular/core/testing';
+import { Component, signal } from '@angular/core';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { page } from 'vitest/browser';
 import { dragSheet, releaseSheet, sheetPane } from 'src/testing/sheet';
@@ -11,15 +11,19 @@ import 'src/styles.scss';
     standalone: false,
     template: `
         <div class="ui-sheet-pane">
-            <ui-sheet-grab (dismissed)="dismissed = dismissed + 1" />
+            @if (hasGrab()) {
+                <ui-sheet-grab (dismissed)="dismissed = dismissed + 1" />
+            }
         </div>
     `
 })
 class HostComponent {
+    public readonly hasGrab = signal(true);
     public dismissed = 0;
 }
 
 describe('UiSheetGrabComponent', () => {
+    let fixture: ComponentFixture<HostComponent>;
     let host: HostComponent;
 
     beforeEach(async () => {
@@ -28,7 +32,7 @@ describe('UiSheetGrabComponent', () => {
             declarations: [HostComponent],
             imports: [UiModule]
         }).compileComponents();
-        const fixture = TestBed.createComponent(HostComponent);
+        fixture = TestBed.createComponent(HostComponent);
         fixture.detectChanges();
         host = fixture.componentInstance;
     });
@@ -69,6 +73,17 @@ describe('UiSheetGrabComponent', () => {
 
         expect(host.dismissed).toBe(0);
         expect(sheetPane()!.style.transform).toBe('');
+    });
+
+    it('puts the sheet back when the handle goes away in the middle of a drag', () => {
+        dragSheet(200);
+
+        host.hasGrab.set(false);
+        fixture.detectChanges();
+
+        expect(host.dismissed).toBe(0);
+        expect(sheetPane()!.style.transform).toBe('');
+        expect(sheetPane()!.style.transition).toBe('');
     });
 
     it('shows on a phone only', async () => {

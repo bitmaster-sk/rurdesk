@@ -565,6 +565,7 @@
         "MESSAGES": "Messages",
         "SEARCH": "Search",
         "MORE": "More",
+        "UNREAD_NOTIFICATIONS": "unread notifications: {{count}}",
         "BOTTOM_BAR": "Main navigation",
         "COLLAPSE_MENU": "Collapse menu",
         "EXPAND_MENU": "Expand menu",

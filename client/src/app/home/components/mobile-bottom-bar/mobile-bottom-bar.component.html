@@ -48,15 +48,24 @@
         }
     </a>
     <button
+        #moreButton
         type="button"
         class="tab"
         data-testid="tab-more"
         aria-haspopup="dialog"
+        [attr.aria-expanded]="isMenuOpen()"
         [class.tab--active]="tab() === MobileTab.More"
         [attr.aria-current]="tab() === MobileTab.More ? 'page' : null"
         (click)="more.emit()"
     >
         <tabler-icon icon="menu-2" [size]="22" />
         <span class="label">{{ 'HOME.MORE' | translate }}</span>
+        @if (unreadNotifications(); as count) {
+            <span class="dot" data-testid="tab-more-dot">
+                <span class="sr-only">
+                    {{ 'HOME.UNREAD_NOTIFICATIONS' | translate: { count } }}
+                </span>
+            </span>
+        }
     </button>
 </nav>

@@ -258,7 +258,7 @@
 }
 
 // Fingers need 44px.
-@media (min-width: 769px) and (pointer: coarse) {
+@media (max-width: 768px), (pointer: coarse) {
     .switcher {
         min-height: 44px;
     }

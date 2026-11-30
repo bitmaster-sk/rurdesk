@@ -9,12 +9,17 @@
         <app-mobile-top-bar class="shrink-0" [titleKey]="location().titleKey" />
     }
     <div class="flex flex-row w-full grow shrink min-h-0 overflow-hidden">
-        <app-side-menu></app-side-menu>
+        <app-side-menu (dismissed)="onMenuDismissed()"></app-side-menu>
         <div class="relative grow shrink min-h-0 min-w-0 overflow-hidden">
             <router-outlet></router-outlet>
         </div>
     </div>
     @if (isPhone()) {
-        <app-mobile-bottom-bar class="shrink-0" [location]="location()" />
+        <app-mobile-bottom-bar
+            class="shrink-0"
+            [location]="location()"
+            [isMenuOpen]="mobileMenu.isOpen()"
+            (more)="mobileMenu.open()"
+        />
     }
 </div>

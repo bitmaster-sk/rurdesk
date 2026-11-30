@@ -413,7 +413,7 @@
 }
 
 // Fingers need 44px inside the border; the toolbar variant keeps its size.
-@media (min-width: 769px) and (pointer: coarse) {
+@media (max-width: 768px), (pointer: coarse) {
     :host(.tracker-control--side),
     :host(.tracker-control--rail) {
         .tracker-ctl {
@@ -423,6 +423,20 @@
         .ctl-quick {
             justify-content: center;
             min-width: 44px;
+        }
+
+        .ctl-clock {
+            gap: var(--ui-space);
+        }
+
+        .tt-dot {
+            width: 22px;
+            height: 22px;
+        }
+
+        .tt-dot::before {
+            width: 18px;
+            height: 18px;
         }
     }
 }

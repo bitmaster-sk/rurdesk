@@ -1,75 +1,112 @@
 @let rail = isCollapsed();
+@let sheet = isSheetOpen();
+@if (sheet) {
+    <div
+        class="sheet-backdrop ui-sheet-backdrop"
+        data-testid="side-menu-backdrop"
+        (click)="onDismiss()"
+    ></div>
+}
+<!-- Escape in an overlay above the sheet does not come through here. -->
 <div
+    #menu
     class="home-left-menu grow-0 shrink-0 flex flex-col justify-between"
     data-testid="project-left-menu"
     [class.home-left-menu--collapsed]="rail"
+    [class.ui-sheet-pane]="sheet"
+    [attr.role]="sheet ? 'dialog' : null"
+    [attr.aria-modal]="sheet ? 'true' : null"
+    [attr.aria-label]="sheet ? ('HOME.MORE' | translate) : null"
+    [attr.tabindex]="sheet ? -1 : null"
+    (keydown.escape)="onDismiss()"
 >
+    @if (isPhone()) {
+        <ui-sheet-grab (dismissed)="onDismiss()" />
+    }
     <div class="top menu-panel">
         <div class="menu-head">
-            <div class="brand">
-                <svg
-                    class="shrink-0"
-                    width="24"
-                    height="24"
-                    viewBox="0 0 64 64"
-                    fill="none"
-                    xmlns="http://www.w3.org/2000/svg"
-                    aria-hidden="true"
-                >
-                    <line
-                        x1="32"
-                        y1="18"
-                        x2="32"
-                        y2="11"
-                        stroke="currentColor"
-                        stroke-width="5"
-                        stroke-linecap="round"
-                    />
-                    <circle cx="32" cy="8.5" r="4" fill="#b85814" />
-                    <rect
-                        x="13"
-                        y="21"
-                        width="38"
-                        height="33"
-                        rx="10"
+            @if (isPhone()) {
+                <ul class="navigation">
+                    <li class="menu-item">
+                        <div class="menu-item-border"></div>
+                        <button
+                            type="button"
+                            class="link"
+                            data-testid="side-menu-search"
+                            (click)="onSearch()"
+                        >
+                            <tabler-icon icon="search" [size]="16" class="icon" />
+                            <span class="text">{{ 'HOME.SEARCH' | translate }}</span>
+                        </button>
+                    </li>
+                </ul>
+            } @else {
+                <div class="brand">
+                    <svg
+                        class="shrink-0"
+                        width="24"
+                        height="24"
+                        viewBox="0 0 64 64"
                         fill="none"
-                        stroke="currentColor"
-                        stroke-width="5"
-                    />
-                    <rect x="20" y="35" width="9" height="5" rx="2.5" fill="currentColor" />
-                    <circle cx="41" cy="37.5" r="8.5" fill="#b85814" opacity="0.25" />
-                    <circle cx="41" cy="37.5" r="4.5" fill="#b85814" />
-                </svg>
-                <span class="brand-name">rurdesk</span>
-                <button
-                    type="button"
-                    class="brand-search"
-                    data-testid="side-menu-search"
-                    [attr.aria-label]="'HOME.SEARCH' | translate"
-                    [uiTooltipPosition]="rail ? 'right' : 'bottom'"
-                    [uiTooltip]="('HOME.SEARCH' | translate) + ' (⌘K)'"
-                    (click)="onSearch()"
-                >
-                    <tabler-icon icon="search" [size]="16" />
-                </button>
-                @let toggleLabel = (rail ? 'HOME.EXPAND_MENU' : 'HOME.COLLAPSE_MENU') | translate;
-                <button
-                    type="button"
-                    class="brand-toggle"
-                    data-testid="side-menu-toggle"
-                    [attr.aria-label]="toggleLabel"
-                    [uiTooltipPosition]="rail ? 'right' : 'bottom'"
-                    [uiTooltip]="toggleLabel + ' ([)'"
-                    (click)="onToggle()"
-                >
-                    <tabler-icon
-                        [icon]="
-                            rail ? 'layout-sidebar-left-expand' : 'layout-sidebar-left-collapse'
-                        "
-                        [size]="16"
-                    />
-                </button>
-            </div>
+                        xmlns="http://www.w3.org/2000/svg"
+                        aria-hidden="true"
+                    >
+                        <line
+                            x1="32"
+                            y1="18"
+                            x2="32"
+                            y2="11"
+                            stroke="currentColor"
+                            stroke-width="5"
+                            stroke-linecap="round"
+                        />
+                        <circle cx="32" cy="8.5" r="4" fill="#b85814" />
+                        <rect
+                            x="13"
+                            y="21"
+                            width="38"
+                            height="33"
+                            rx="10"
+                            fill="none"
+                            stroke="currentColor"
+                            stroke-width="5"
+                        />
+                        <rect x="20" y="35" width="9" height="5" rx="2.5" fill="currentColor" />
+                        <circle cx="41" cy="37.5" r="8.5" fill="#b85814" opacity="0.25" />
+                        <circle cx="41" cy="37.5" r="4.5" fill="#b85814" />
+                    </svg>
+                    <span class="brand-name">rurdesk</span>
+                    <button
+                        type="button"
+                        class="brand-search"
+                        data-testid="side-menu-search"
+                        [attr.aria-label]="'HOME.SEARCH' | translate"
+                        [uiTooltipPosition]="rail ? 'right' : 'bottom'"
+                        [uiTooltip]="('HOME.SEARCH' | translate) + ' (⌘K)'"
+                        (click)="onSearch()"
+                    >
+                        <tabler-icon icon="search" [size]="16" />
+                    </button>
+                    @let toggleLabel =
+                        (rail ? 'HOME.EXPAND_MENU' : 'HOME.COLLAPSE_MENU') | translate;
+                    <button
+                        type="button"
+                        class="brand-toggle"
+                        data-testid="side-menu-toggle"
+                        [attr.aria-label]="toggleLabel"
+                        [uiTooltipPosition]="rail ? 'right' : 'bottom'"
+                        [uiTooltip]="toggleLabel + ' ([)'"
+                        (click)="onToggle()"
+                    >
+                        <tabler-icon
+                            [icon]="
+                                rail ? 'layout-sidebar-left-expand' : 'layout-sidebar-left-collapse'
+                            "
+                            [size]="16"
+                        />
+                    </button>
+                </div>
+            }
             @if (idProject()) {
                 <app-project-switcher
                     [variant]="rail ? ProjectSwitcherVariant.Rail : ProjectSwitcherVariant.Side"
@@ -210,7 +247,7 @@
                         data-testid="sidebar-notifications"
                         aria-haspopup="dialog"
                         [attr.aria-expanded]="notifications.isOpen()"
-                        (click)="notifications.toggle(notificationsRow)"
+                        (click)="onNotifications(notifications, notificationsRow)"
                     >
                         <tabler-icon icon="bell" [size]="16" class="icon" />
                         <span class="text">{{ 'NOTIFICATION.TITLE' | translate }}</span>
@@ -260,4 +297,4 @@
         </div>
     </div>
 </div>
-<app-notification-menu #notifications />
+<app-notification-menu #notifications (closed)="onNotificationsClosed()" />

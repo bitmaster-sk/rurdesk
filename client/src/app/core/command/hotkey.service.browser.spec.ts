@@ -94,6 +94,21 @@ describe('HotkeyService', () => {
         service.registerSelectionHandler(null);
     });
 
+    it('ignores list keys while the menu of a phone is open', () => {
+        const service = TestBed.inject(HotkeyService);
+        const clear = vi.fn(() => true);
+        service.registerSelectionHandler({ edit: () => true, clear });
+        const menu = document.createElement('div');
+        menu.setAttribute('aria-modal', 'true');
+        document.body.appendChild(menu);
+
+        menu.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+        menu.remove();
+
+        expect(clear).not.toHaveBeenCalled();
+        service.registerSelectionHandler(null);
+    });
+
     it('routes left/right to moveAcross only when the list supports it', () => {
         const service = TestBed.inject(HotkeyService);
         const move = vi.fn();

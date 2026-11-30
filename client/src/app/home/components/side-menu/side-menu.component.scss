@@ -285,3 +285,45 @@ ul {
         width: 62px;
     }
 }
+
+// On a phone the menu is a sheet over the page; the overlays opened from it lie above it.
+@media (max-width: 768px) {
+    .sheet-backdrop {
+        position: fixed;
+        inset: 0;
+        z-index: 10000;
+    }
+
+    .home-left-menu {
+        display: none;
+    }
+
+    .home-left-menu.ui-sheet-pane {
+        position: fixed;
+        inset: auto 0 0;
+        z-index: 10000;
+        display: flex;
+        max-height: 88dvh;
+        border-right: 0;
+        outline: 0;
+        background-color: var(--ui-color-canvas);
+
+        // All of it scrolls together.
+        .menu-panel {
+            overflow-y: auto;
+            overscroll-behavior: contain;
+        }
+
+        .menu-panel > * {
+            flex-shrink: 0;
+        }
+
+        .menu-head {
+            padding-top: 0;
+        }
+
+        .navigation .menu-item .link {
+            min-height: 44px;
+        }
+    }
+}

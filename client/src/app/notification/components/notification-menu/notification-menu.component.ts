@@ -1,4 +1,11 @@
-import { ChangeDetectionStrategy, Component, computed, inject, viewChild } from '@angular/core';
+import {
+    ChangeDetectionStrategy,
+    Component,
+    computed,
+    inject,
+    output,
+    viewChild
+} from '@angular/core';
 import { UiPopoverComponent } from '../../../ui/components/popover/popover.component';
 import { NotificationStore } from '../../store/notification.store';
 
@@ -11,6 +18,8 @@ import { NotificationStore } from '../../store/notification.store';
     changeDetection: ChangeDetectionStrategy.OnPush
 })
 export class NotificationMenuComponent {
+    public readonly closed = output<void>();
+
     private readonly store = inject(NotificationStore);
 
     // Not required: the side menu reads isOpen before this component's view query resolves.

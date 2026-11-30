@@ -28,29 +28,30 @@ export class UiSheetGrabComponent implements OnDestroy {
     public readonly dismissed = output<void>();
 
     private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
-    private drag: AbortController | null = null;
+    private endDrag: ((isDismissed: boolean) => void) | null = null;
 
     public ngOnDestroy(): void {
-        this.drag?.abort();
+        // The sheet may outlive its handle.
+        this.endDrag?.(false);
     }
 
     protected onPointerDown(event: PointerEvent): void {
         const pane = this.host.nativeElement.closest<HTMLElement>('.ui-sheet-pane');
-        if (!pane || this.drag || !event.isPrimary || event.button !== 0) {
+        if (!pane || this.endDrag || !event.isPrimary || event.button !== 0) {
             return;
         }
         const drag = new AbortController();
-        this.drag = drag;
         let distance = 0;
         const end = (isDismissed: boolean): void => {
             drag.abort();
-            this.drag = null;
+            this.endDrag = null;
             pane.style.transition = '';
             pane.style.transform = '';
             if (isDismissed) {
                 this.dismissed.emit();
             }
         };
+        this.endDrag = end;
 
         pane.style.transition = 'none';
         // The finger leaves the handle while it drags.

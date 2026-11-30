@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 import { IssueViewMode } from 'src/app/issue/constants/issue-view-modes.enum';
 import { IssueLastViewStorage } from 'src/app/issue/util/issue-last-view.storage';
+import { NotificationStore } from 'src/app/notification/store/notification.store';
 import { TablerIconStub } from 'src/testing/stubs';
 import { MobileLocation } from '../../entity/mobile-location';
 import { ProjectContextStore } from '../../store/project-context.store';
@@ -26,6 +27,7 @@ class LabelLoader implements TranslateLoader {
                 WIKI: 'Wiki',
                 MESSAGES: 'Messages',
                 MORE: 'More',
+                UNREAD_NOTIFICATIONS: 'unread notifications: {{count}}',
                 BOTTOM_BAR: 'Main navigation'
             },
             AGENT_CHAT: { MENU_LABEL: 'Agent chat' }
@@ -50,8 +52,14 @@ describe('MobileBottomBarComponent', () => {
         {
             idProject = 4,
             messages = '',
-            agentChat = ''
-        }: { idProject?: number | null; messages?: string; agentChat?: string } = {}
+            agentChat = '',
+            notifications = 0
+        }: {
+            idProject?: number | null;
+            messages?: string;
+            agentChat?: string;
+            notifications?: number;
+        } = {}
     ): Promise<HTMLElement> {
         await TestBed.configureTestingModule({
             declarations: [MobileBottomBarComponent],
@@ -69,6 +77,10 @@ describe('MobileBottomBarComponent', () => {
                 {
                     provide: UnreadBadgeStore,
                     useValue: { messages: signal(messages), agentChat: signal(agentChat) }
+                },
+                {
+                    provide: NotificationStore,
+                    useValue: { unreadCount: signal(notifications) }
                 }
             ]
         }).compileComponents();
@@ -180,5 +192,34 @@ describe('MobileBottomBarComponent', () => {
 
         expect(onMore).toHaveBeenCalledTimes(1);
         expect(tabs(element)[4].getAttribute('aria-haspopup')).toBe('dialog');
+    });
+
+    it('says whether the menu is open', async () => {
+        const element = await render('/project/4/view');
+        expect(tabs(element)[4].getAttribute('aria-expanded')).toBe('false');
+
+        fixture.componentRef.setInput('isMenuOpen', true);
+        await fixture.whenStable();
+
+        expect(tabs(element)[4].getAttribute('aria-expanded')).toBe('true');
+    });
+
+    it('marks More with a dot while there are unread notifications', async () => {
+        const read = await render('/project/4/view');
+        expect(read.querySelector('[data-testid="tab-more-dot"]')).toBeNull();
+        TestBed.resetTestingModule();
+
+        const element = await render('/project/4/view', { notifications: 3 });
+        const dot = element.querySelector('[data-testid="tab-more-dot"]')!.getBoundingClientRect();
+        const tab = tabs(element)[4].getBoundingClientRect();
+
+        expect([dot.width, dot.height]).toEqual([9, 9]);
+        expect(dot.right).toBeLessThanOrEqual(tab.right);
+        expect(dot.top).toBeGreaterThanOrEqual(tab.top);
+        await expect
+            .element(
+                page.getByRole('button', { name: 'More unread notifications: 3', exact: true })
+            )
+            .toBeVisible();
     });
 });

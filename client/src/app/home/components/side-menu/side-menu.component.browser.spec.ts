@@ -1,5 +1,5 @@
 import { NgTemplateOutlet } from '@angular/common';
-import { Component, input, signal } from '@angular/core';
+import { Component, input, output, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { Router, RouterLink, RouterLinkActive, RouterOutlet, provideRouter } from '@angular/router';
 import { TranslateLoader, TranslateModule } from '@ngx-translate/core';
@@ -12,6 +12,7 @@ import { Message } from 'src/app/message/model/message.model';
 import { MessageUnreadStore } from 'src/app/message/store/message-unread.store';
 import { HotkeyService, RailToggleHandler } from 'src/app/core/command/hotkey.service';
 import { TrackerControlVariant } from 'src/app/shared/tracker/constants/tracker-control-variant.enum';
+import { UiSheetGrabComponent } from 'src/app/ui/components/sheet-grab/sheet-grab.component';
 import { UiTooltipComponent } from 'src/app/ui/components/tooltip/tooltip.component';
 import { UiTooltipDirective } from 'src/app/ui/directives/tooltip.directive';
 import { TablerIconStub } from 'src/testing/stubs';
@@ -37,6 +38,7 @@ const toggleNotifications = vi.fn();
 class NotificationMenuStub {
     public readonly badge = signal('');
     public readonly isOpen = signal(false);
+    public readonly closed = output<void>();
     public toggle(origin: HTMLElement): void {
         toggleNotifications(origin);
     }
@@ -93,6 +95,7 @@ async function render(
             NotificationMenuStub,
             TrackerControlStub,
             UserMenuStub,
+            UiSheetGrabComponent,
             UiTooltipDirective,
             UiTooltipComponent
         ],

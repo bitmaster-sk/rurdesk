@@ -25,7 +25,7 @@ export interface RailToggleHandler {
 }
 
 const BLOCKING_OVERLAY =
-    '.cdk-overlay-container [aria-modal="true"], .cdk-overlay-container .ui-popover, .cdk-overlay-container .ui-menu';
+    '[aria-modal="true"], .cdk-overlay-container .ui-popover, .cdk-overlay-container .ui-menu';
 
 @Injectable({ providedIn: 'root' })
 export class HotkeyService {

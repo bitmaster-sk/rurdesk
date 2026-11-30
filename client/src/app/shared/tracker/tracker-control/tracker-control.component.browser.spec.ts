@@ -377,6 +377,35 @@ describe('TrackerControlComponent in the side menu (browser)', () => {
         }
     });
 
+    it('is finger-sized in the menu of a phone', async () => {
+        await page.viewport(390, 844);
+        const element = await render(TrackerControlVariant.Side);
+        tracker$.next(runningFor(60));
+        await vi.waitFor(() => expect(byTestId(element, 'tracker-control-clock')).not.toBeNull());
+
+        const clock = byTestId(element, 'tracker-control-clock')!.getBoundingClientRect();
+        const pause = byTestId(element, 'tracker-control-pause')!.getBoundingClientRect();
+        expect(clock.height).toBeGreaterThanOrEqual(44);
+        expect(pause.width).toBeGreaterThanOrEqual(44);
+        expect(pause.height).toBeGreaterThanOrEqual(44);
+    });
+
+    it('has an icon as big as in the bar in the menu of a phone, its pulse clear of the time', async () => {
+        await page.viewport(390, 844);
+        const element = await render(TrackerControlVariant.Side);
+        tracker$.next(runningFor(60));
+        await vi.waitFor(() => expect(byTestId(element, 'tracker-control-clock')).not.toBeNull());
+
+        const icon = element.querySelector('.tt-dot')!;
+        const drawing = getComputedStyle(icon, '::before');
+        expect([drawing.width, drawing.height]).toEqual(['18px', '18px']);
+        // The pulse reaches 4px around the icon.
+        expect(
+            element.querySelector('.ctl-digits')!.getBoundingClientRect().left -
+                icon.getBoundingClientRect().right
+        ).toBeGreaterThan(4);
+    });
+
     describe('in the bar of a phone', () => {
         beforeEach(() => page.viewport(390, 844));
 
