@@ -1,4 +1,10 @@
-<div class="h-full flex flex-row">
+<div
+    class="h-full flex flex-row"
+    uiListDetail
+    [isDetail]="!isOnList()"
+    [listLabel]="'HOME.MESSAGES' | translate"
+    [listLink]="['/message/list']"
+>
     <ui-side-panel
         [title]="'HOME.MESSAGES' | translate"
         [hideLabel]="'HOME.HIDE_PANEL' | translate"
@@ -43,11 +49,29 @@
         }
     </ui-side-panel>
 
-    <div class="flex-auto flex flex-col min-w-0 overflow-hidden p-2">
+    <div class="flex-auto flex flex-col min-w-0 overflow-hidden">
         <div class="channel-header">
             <ui-side-panel-show [label]="'HOME.SHOW_PANEL' | translate" />
+            @if (isPhone()) { @if (currentConversation(); as current) {
+            <app-avatar
+                [name]="current.name"
+                [bgColor]="current.color"
+                [manualInitials]="current.initials"
+                [disabled]="current.isDisabled ?? false"
+                [height]="2.25"
+                [width]="2.25"
+                [radius]="1.125"
+            ></app-avatar>
+            <div class="channel-header-heading">
+                <div class="channel-header-name">{{ current.name }}</div>
+                <div class="channel-header-kind" data-testid="message-header-kind">
+                    {{ current.kindKey | translate }}
+                </div>
+            </div>
+            } } @else {
             <tabler-icon icon="messages" [size]="16" class="channel-header-icon" />
-            <span class="channel-header-name">{{ currentConversationName() }}</span>
+            <span class="channel-header-name">{{ currentConversation()?.name }}</span>
+            }
         </div>
 
         <div class="flex-auto overflow-y-auto py-2" #msgList>

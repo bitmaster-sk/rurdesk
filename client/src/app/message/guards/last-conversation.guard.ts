@@ -4,18 +4,23 @@ import { Observable } from 'rxjs';
 import { map } from 'rxjs/operators';
 import { ProjectContextStore } from 'src/app/home/store/project-context.store';
 import { ProjectApi } from 'src/app/project/api/project.api.service';
+import { UiViewportService } from 'src/app/ui/service/ui-viewport.service';
 import { MessageRecipientType } from '../constant/message-recipient-type.enum';
 
 const LAST_CONVERSATION_KEY = 'message.lastConversation';
+const LIST_URL = '/message/list';
 const CONVERSATION_URL = /^\/message\/\d+\/\d+\/view$/;
 
 export abstract class LastConversationGuard {
     /**
-     * `/message` alone opens a chat: the one opened last, else the chat of the side menu's project,
+     * `/message` alone opens the list on a phone and a chat otherwise: the one opened last, else the chat of the side menu's project,
      * else the first project chat, else My page.
      */
     public static readonly canActivate: CanActivateFn = (): UrlTree | Observable<UrlTree> => {
         const router = inject(Router);
+        if (inject(UiViewportService).isPhone()) {
+            return router.parseUrl(LIST_URL);
+        }
         const saved = LastConversationGuard.read();
         if (saved !== null) {
             return router.parseUrl(saved);
@@ -36,6 +41,10 @@ export abstract class LastConversationGuard {
                 )
             );
     };
+
+    /** The list alone is a page of a phone; elsewhere it stands beside a chat. */
+    public static readonly canActivateList: CanActivateFn = (): boolean | UrlTree =>
+        inject(UiViewportService).isPhone() || inject(Router).parseUrl('/message');
 
     /** Remembers the chat the user opened, for the next `/message`. */
     public static save(url: string): void {

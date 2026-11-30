@@ -12,7 +12,7 @@ import {
     viewChildren
 } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
-import { ActivatedRoute } from '@angular/router';
+import { ActivatedRoute, Router } from '@angular/router';
 import { combineLatest, of, Subject, Subscription } from 'rxjs';
 import { catchError, debounceTime, filter, map, switchMap, tap } from 'rxjs/operators';
 import { User } from 'src/app/auth/model/user.model';
@@ -20,6 +20,7 @@ import { AuthStore } from 'src/app/auth/store/auth.store';
 import { Project } from 'src/app/project/model/project.model';
 import { ProjectMemberStore } from 'src/app/project/project-member.store';
 import { ProjectApi } from 'src/app/project/api/project.api.service';
+import { Abbreviation } from 'src/app/shared/abbreviation/abbreviation';
 import { AttachmentScope } from 'src/app/shared/attachment/entity/attachment-scope.entity';
 import { Notice } from 'src/app/shared/notice/model/notice.model';
 import { NoticeAction } from 'src/app/shared/notice/constant/notice-action.enum';
@@ -27,6 +28,7 @@ import { NoticeService } from 'src/app/shared/notice/notice.service';
 import { Team } from 'src/app/team/model/team.model';
 import { TeamMemberStore } from 'src/app/team/team-member.store';
 import { TeamApi } from 'src/app/team/api/team.api.service';
+import { UiViewportService } from 'src/app/ui/service/ui-viewport.service';
 import { UserApi } from 'src/app/user/api/user.api.service';
 import { LinkScope } from 'src/app/link/service/link-scope.service';
 import { MessageRecipientType } from '../../constant/message-recipient-type.enum';
@@ -49,6 +51,8 @@ import { LastConversationGuard } from '../../guards/last-conversation.guard';
 })
 export class MessagePage implements OnInit, OnDestroy {
     private readonly route = inject(ActivatedRoute);
+    private readonly router = inject(Router);
+    protected readonly isPhone = inject(UiViewportService).isPhone;
     private readonly messageApi = inject(MessageApi);
     private readonly unreadStore = inject(MessageUnreadStore);
     private readonly projectApi = inject(ProjectApi);
@@ -63,6 +67,8 @@ export class MessagePage implements OnInit, OnDestroy {
     private readonly msgList = viewChild<ElementRef<HTMLElement>>('msgList');
     private readonly msgListItems = viewChildren('msgListItems');
 
+    /** The list of a phone, with no chat open. */
+    protected readonly isOnList = signal(false);
     private readonly allGroups = signal<ConversationGroup[]>([]);
     protected readonly isLoadingChats = signal(true);
     protected readonly filter = signal('');
@@ -82,7 +88,11 @@ export class MessagePage implements OnInit, OnDestroy {
             .filter(group => group.conversations.length > 0);
     });
     protected readonly messages = signal<Message[]>([]);
-    protected readonly currentConversationName = signal<string>('');
+    protected readonly currentConversation = computed(() =>
+        this.allGroups()
+            .flatMap(group => group.conversations)
+            .find(conversation => this.isOpen(conversation))
+    );
     protected readonly idMessageEdit = signal<number | null>(null);
     protected readonly currentUserId = this.authStore.getUser().idUser;
 
@@ -149,12 +159,19 @@ export class MessagePage implements OnInit, OnDestroy {
         }
     });
 
+    private readonly openLastEffect = effect(() => {
+        if (this.isOnList() && !this.isPhone()) {
+            void this.router.navigateByUrl('/message', { replaceUrl: true });
+        }
+    });
+
     public ngOnInit(): void {
         // messages
         this.subscriptions.add(
             this.route.paramMap
                 .pipe(
                     tap(params => {
+                        this.isOnList.set(!params.get('idRecipient'));
                         const recipientId = Number(params.get('idRecipient'));
                         const recipientType = this.toRecipientType(
                             Number(params.get('idMessageRecipientType'))
@@ -171,6 +188,9 @@ export class MessagePage implements OnInit, OnDestroy {
                         }
                     }),
                     switchMap(params => {
+                        if (this.isOnList()) {
+                            return of<Message[]>([]);
+                        }
                         const idRecipient = Number(params.get('idRecipient'));
                         const idType = Number(params.get('idMessageRecipientType'));
                         const url = `/message/${idRecipient}/${idType}/view`;
@@ -192,7 +212,6 @@ export class MessagePage implements OnInit, OnDestroy {
                 .subscribe(messages => {
                     this.messages.set(messages.reverse());
                     this.emitSetAsRead();
-                    this.findCurrentConversationName();
                 })
         );
 
@@ -210,7 +229,6 @@ export class MessagePage implements OnInit, OnDestroy {
                         this.allGroups.set(conversationGroups);
                         this.allUsers.set(users);
                         this.isLoadingChats.set(false);
-                        this.findCurrentConversationName();
                     },
                     error: () => this.isLoadingChats.set(false)
                 })
@@ -345,22 +363,6 @@ export class MessagePage implements OnInit, OnDestroy {
         });
     }
 
-    private findCurrentConversationName(): void {
-        const idRecipient = this.idActiveRecipient();
-        const idMessageRecipientType = this.idActiveRecipientType();
-        for (const group of this.allGroups()) {
-            const found = group.conversations.find(
-                c =>
-                    c.idRecipient === idRecipient &&
-                    c.idMessageRecipientType === idMessageRecipientType
-            );
-            if (found) {
-                this.currentConversationName.set(found.name);
-                return;
-            }
-        }
-    }
-
     private emitSetAsRead(): void {
         const idMessageRecipientType = this.idActiveRecipientType();
         if (idMessageRecipientType === null) {
@@ -391,6 +393,9 @@ export class MessagePage implements OnInit, OnDestroy {
                     idCreator: null,
                     idMessageRecipientType: MessageRecipientType.project,
                     name: p.name,
+                    kindKey: 'MESSAGE.KIND.PROJECT',
+                    color: p.color,
+                    initials: Abbreviation.of(p.name),
                     url: ['/message', p.idProject, MessageRecipientType.project, 'view'],
                     unreadKey: MessageKeyConverter.toUnreadKey(
                         p.idProject,
@@ -407,6 +412,9 @@ export class MessagePage implements OnInit, OnDestroy {
                     idCreator: null,
                     idMessageRecipientType: MessageRecipientType.team,
                     name: t.name,
+                    kindKey: 'MESSAGE.KIND.TEAM',
+                    color: t.color,
+                    initials: Abbreviation.of(t.name),
                     url: ['/message', t.idTeam, MessageRecipientType.team, 'view'],
                     unreadKey: MessageKeyConverter.toUnreadKey(
                         t.idTeam,
@@ -426,6 +434,9 @@ export class MessagePage implements OnInit, OnDestroy {
                         idCreator: u.idUser,
                         idMessageRecipientType: MessageRecipientType.user,
                         name: u.name,
+                        kindKey: 'MESSAGE.KIND.DIRECT',
+                        color: u.colorAvatarBg,
+                        initials: u.avatarInitials ?? null,
                         url: ['/message', u.idUser, MessageRecipientType.user, 'view'],
                         unreadKey: MessageKeyConverter.toUnreadKey(
                             currentUserId,
