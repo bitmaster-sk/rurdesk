@@ -38,6 +38,8 @@
 
 // Centred on the first line of the label.
 .ui-side-panel-row-icon {
+    position: relative;
+    display: flex;
     flex-shrink: 0;
     margin-top: 2px;
     color: var(--ui-color-muted-fg);
@@ -81,7 +83,11 @@
     font-weight: bold;
 }
 
+// Over the top right corner of the icon, mostly outside it, and takes no room of its own.
 .ui-side-panel-dot {
+    position: absolute;
+    top: -3px;
+    right: -4px;
     width: 8px;
     height: 8px;
     border-radius: 50%;
