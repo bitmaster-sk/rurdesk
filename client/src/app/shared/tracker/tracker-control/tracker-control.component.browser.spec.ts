@@ -189,7 +189,7 @@ describe('TrackerControlComponent in the side menu (browser)', () => {
     });
 
     afterEach(async () => {
-        await page.viewport(414, 896);
+        await page.viewport(1280, 800);
     });
 
     async function render(variant = TrackerControlVariant.Side): Promise<HTMLElement> {

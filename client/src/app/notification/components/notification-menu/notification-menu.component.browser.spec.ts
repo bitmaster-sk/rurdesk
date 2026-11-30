@@ -65,7 +65,7 @@ async function openPanel(menuWidth: string): Promise<DOMRect> {
 }
 
 describe('NotificationMenuComponent (browser)', () => {
-    afterEach(() => page.viewport(414, 896));
+    afterEach(() => page.viewport(1280, 800));
 
     it('shows no count at 0 and caps it at 99+', async () => {
         expect(await badge(0)).toBe('');

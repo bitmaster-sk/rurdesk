@@ -287,7 +287,7 @@ describe('ProjectSwitcherComponent', () => {
             expect(box.right).toBeLessThanOrEqual(width);
             expect(box.bottom).toBeLessThanOrEqual(height);
         } finally {
-            await page.viewport(414, 896);
+            await page.viewport(1280, 800);
         }
     });
 
@@ -300,7 +300,7 @@ describe('ProjectSwitcherComponent', () => {
             expect(trigger(element).getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
         } finally {
             restore();
-            await page.viewport(414, 896);
+            await page.viewport(1280, 800);
         }
     });
 });
