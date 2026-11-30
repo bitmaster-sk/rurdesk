@@ -1,4 +1,11 @@
-<div class="wiki-shell" [class.wiki-shell--overlay]="layout.isOverlay()">
+<div
+    class="wiki-shell"
+    uiListDetail
+    [class.wiki-shell--overlay]="layout.isOverlay()"
+    [isDetail]="!isOnList()"
+    [listLabel]="'HOME.WIKI' | translate"
+    [listLink]="['/project', idProject(), 'wiki']"
+>
     @if (layout.isOverlay() && !layout.isHidden()) {
     <div
         class="wiki-shell__backdrop"

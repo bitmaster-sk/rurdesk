@@ -7,7 +7,13 @@
         (cdkDropListDropped)="onDrop($event, idParent)"
     >
         @for (entry of entries; track entry.node.idPage) {
-            <div class="wiki-tree__item" cdkDrag [cdkDragData]="entry">
+            <!-- A finger scrolls the list; it moves a page after a long press. -->
+            <div
+                class="wiki-tree__item"
+                cdkDrag
+                [cdkDragData]="entry"
+                [cdkDragStartDelay]="{ touch: 300, mouse: 0 }"
+            >
                 <a
                     uiSidePanelRow
                     data-testid="wiki-tree-node"

@@ -26,14 +26,6 @@
     }
 }
 
-@media (max-width: 40rem) {
-    .wiki-shell--overlay .wiki-nav {
-        width: 100%;
-        border-right: none;
-        box-shadow: none;
-    }
-}
-
 // Search results keep their snippet, so they are richer than a panel row.
 .wiki-nav {
     &__searching {

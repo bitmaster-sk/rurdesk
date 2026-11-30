@@ -22,10 +22,6 @@
     min-width: 0;
 }
 
-.chat-header-back {
-    display: none;
-}
-
 .chat-header-title {
     flex: 1 1 0;
     min-width: 0;
@@ -36,6 +32,32 @@
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
+
+    @media (max-width: 768px) {
+        font-size: var(--font-size-m);
+    }
+}
+
+// On a phone: the title above the agent and its status.
+.chat-header-heading {
+    flex: 1 1 0;
+    min-width: 0;
+}
+
+.chat-header-sub {
+    display: flex;
+    align-items: center;
+    gap: var(--ui-space);
+    min-width: 0;
+
+    .chat-header-agent-name {
+        flex: 0 1 auto;
+        max-width: 50%;
+        overflow: hidden;
+        color: var(--ui-color-text-muted);
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
 }
 
 .chat-header-actions {
@@ -52,6 +74,12 @@
         background: color-mix(in srgb, var(--ui-red-500) 12%, transparent);
         color: var(--ui-red-600);
     }
+}
+
+// Delete, the last row of the menu, is the danger action. The menu is in an overlay, outside this
+// component's view.
+::ng-deep .chat-header-menu li:last-child .ui-menu-item {
+    color: var(--ui-color-danger);
 }
 
 // One line: agent and status, usage, then the model; the groups are told apart by hairlines.
@@ -281,40 +309,13 @@ app-chat-model-settings {
         gap: var(--ui-space-s);
     }
 
-    // Pulled left so the arrow lines up with the agent avatar: half of the 44px target
-    // around the 18px icon, plus the 3px inside the icon before its stroke.
-    .chat-header-back {
-        display: inline-flex;
-        margin-inline-start: -16px;
-    }
+    // The room around the dots overlaps the padding of the header.
+    .chat-header-actions {
+        margin: 0 -12px 0 -8px;
 
-    .chat-touch ::ng-deep .ui-button {
-        min-width: 44px;
-        height: 44px;
-    }
-
-    // The hairlines only separate groups that share a line.
-    .chat-header-meta > * + *::before {
-        display: none;
-    }
-
-    // One line: agent, status and usage; what does not fit is cut, never wrapped.
-    .chat-header-meta {
-        flex-wrap: nowrap;
-        column-gap: var(--ui-space);
-        min-width: 0;
-    }
-
-    .chat-header-agent {
-        flex: 0 1 auto;
-        min-width: 0;
-    }
-
-    .chat-header-agent-name {
-        min-width: 0;
-        overflow: hidden;
-        text-overflow: ellipsis;
-        white-space: nowrap;
+        .ui-side-panel-button {
+            color: var(--ui-surface-700);
+        }
     }
 
     .chat-header-status {
@@ -332,12 +333,7 @@ app-chat-model-settings {
     }
 
     .chat-header-usage {
-        flex: 0 0 auto;
         gap: var(--ui-space-s);
-    }
-
-    .chat-header-tokens {
-        white-space: nowrap;
     }
 
     .chat-header-usage .chat-header-tokens + .chat-header-tokens::before {

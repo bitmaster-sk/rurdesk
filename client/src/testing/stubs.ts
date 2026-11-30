@@ -6,11 +6,13 @@ import {
     forwardRef,
     input,
     output,
+    signal,
     TemplateRef
 } from '@angular/core';
 import { User } from 'src/app/auth/model/user.model';
 import { IssueType } from 'src/app/issue-type/model/issue-type.model';
 import { IssueState } from 'src/app/state/model/issue-state.model';
+import { UiMenuItem } from 'src/app/ui/components/menu/menu-item.model';
 import { ControlValueAccessor, NG_VALUE_ACCESSOR } from '@angular/forms';
 
 /**
@@ -158,7 +160,15 @@ export class UiDialogStub {
     public readonly visibleChange = output<boolean>();
 }
 
-@Directive({ selector: '[uiConfirm]', standalone: true })
+@Component({ selector: 'ui-menu', template: '', standalone: true })
+export class UiMenuStub {
+    public readonly model = input<UiMenuItem[]>([]);
+    public readonly panelClass = input<string>('');
+    public readonly isOpen = signal(false).asReadonly();
+    public toggle(_target: HTMLElement | Event): void {}
+}
+
+@Directive({ selector: '[uiConfirm]', standalone: true, exportAs: 'uiConfirm' })
 export class UiConfirmStub {
     public readonly confirmText = input<string>();
     public readonly acceptLabel = input<string>();

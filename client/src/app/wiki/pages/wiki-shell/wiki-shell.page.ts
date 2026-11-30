@@ -95,6 +95,10 @@ export class WikiShellPage {
         );
     });
 
+    /** Nothing is open: on a phone the tree stands alone. */
+    protected readonly isOnList = computed(() =>
+        /^\/project\/\d+\/wiki\/?(?:[?#]|$)/.test(this.url())
+    );
     protected readonly isOnProposals = computed(() =>
         /\/wiki\/proposals(?:[/?#]|$)/.test(this.url())
     );

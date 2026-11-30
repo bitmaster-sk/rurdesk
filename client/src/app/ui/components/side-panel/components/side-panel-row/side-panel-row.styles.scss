@@ -103,3 +103,10 @@
 .ui-side-panel-mark {
     color: var(--ui-green-700);
 }
+
+@media (max-width: 768px), (pointer: coarse) {
+    .ui-side-panel-row {
+        min-height: 44px;
+        padding-block: 12px;
+    }
+}

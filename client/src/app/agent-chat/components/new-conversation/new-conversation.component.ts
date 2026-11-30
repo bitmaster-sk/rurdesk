@@ -55,8 +55,6 @@ export class NewConversationComponent {
     public readonly idProject = input<number | null>(null);
 
     public readonly created = output<AgentConversation>();
-    /** Leaves the form for the list; only offered where the two are not side by side. */
-    public readonly back = output<void>();
     /** The projects the server refused to attach: the agent or the owner is not a member. */
     public readonly attachRefused = output<Project[]>();
     /** The projects whose attach failed for any other reason. */

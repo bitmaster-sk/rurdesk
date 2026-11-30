@@ -1,17 +1,6 @@
 <form class="new-conversation" [formGroup]="form" (ngSubmit)="onStart()">
     <div class="new-conversation-head">
         <ui-side-panel-show [label]="'HOME.SHOW_PANEL' | translate" />
-        <ui-button
-            class="new-conversation-back chat-touch"
-            variant="text"
-            severity="secondary"
-            data-testid="new-conversation-back"
-            [isIconOnly]="true"
-            [ariaLabel]="'AGENT_CHAT.BACK' | translate"
-            (click)="back.emit()"
-        >
-            <tabler-icon icon="arrow-left" [size]="18" />
-        </ui-button>
         <h1 class="m-0 text-lg font-semibold">{{ 'AGENT_CHAT.NEW' | translate }}</h1>
     </div>
     <div class="ui-field m-0">

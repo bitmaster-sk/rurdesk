@@ -8,10 +8,6 @@
     height: 100%;
 }
 
-.agent-chat-list {
-    flex: 0 0 auto;
-}
-
 .agent-chat-placeholder-head {
     display: flex;
     padding: var(--ui-space) var(--ui-space-l) 0;
@@ -123,23 +119,7 @@ app-chat-thinking-pill[messageMeta] {
     margin-block: calc(-1 * var(--ui-space-xs) - 2px);
 }
 
-// Below the breakpoint the list and the open conversation (or the new
-// conversation form) take turns; the route decides which one shows.
 @media (max-width: 40rem) {
-    .agent-chat-list {
-        flex: 1 1 auto;
-    }
-
-    // The list is never hidden here, so there is nothing to show again.
-    :host ::ng-deep [data-testid='side-panel-show'] {
-        display: none;
-    }
-
-    .agent-chat.has-pane .agent-chat-list,
-    .agent-chat:not(.has-pane) .agent-chat-main {
-        display: none;
-    }
-
     .agent-chat-composer {
         padding: var(--ui-space) var(--ui-space) var(--ui-space-l);
     }

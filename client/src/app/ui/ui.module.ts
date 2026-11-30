@@ -90,6 +90,7 @@ import { UiInputDirective } from './directives/input.directive';
 import { UiTextareaDirective } from './directives/textarea.directive';
 import { UiToggleDirective } from './directives/toggle.directive';
 import { UiTooltipDirective } from './directives/tooltip.directive';
+import { UiListDetailDirective } from './components/side-panel/list-detail.directive';
 import { UiSidePanelComponent } from './components/side-panel/side-panel.component';
 import { UiSidePanelItemComponent } from './components/side-panel/components/side-panel-item/side-panel-item.component';
 import { UiSidePanelRowComponent } from './components/side-panel/components/side-panel-row/side-panel-row.component';
@@ -137,6 +138,7 @@ import { UiSidePanelShowComponent } from './components/side-panel/components/sid
         UiColorDirective,
         UiToggleDirective,
         UiDatepickerDirective,
+        UiListDetailDirective,
         UiSidePanelComponent,
         UiSidePanelSectionComponent,
         UiSidePanelRowComponent,
@@ -188,6 +190,7 @@ import { UiSidePanelShowComponent } from './components/side-panel/components/sid
         UiColorDirective,
         UiToggleDirective,
         UiDatepickerDirective,
+        UiListDetailDirective,
         UiSidePanelComponent,
         UiSidePanelSectionComponent,
         UiSidePanelRowComponent,

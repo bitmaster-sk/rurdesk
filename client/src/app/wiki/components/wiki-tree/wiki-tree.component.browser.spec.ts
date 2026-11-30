@@ -3,7 +3,8 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { RouterLink, provideRouter } from '@angular/router';
 import { TranslateLoader, TranslateModule } from '@ngx-translate/core';
 import { Observable, of } from 'rxjs';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
+import { page } from 'vitest/browser';
 import { TablerIconStub, UiTooltipStub } from 'src/testing/stubs';
 import { UiSidePanelRowComponent } from 'src/app/ui/components/side-panel/components/side-panel-row/side-panel-row.component';
 import { WikiAgentAccess } from '../../constants/wiki-agent-access.enum';
@@ -11,6 +12,8 @@ import { WikiSpaceKind } from '../../constants/wiki-space-kind.enum';
 import { WikiTreeConverter } from '../../converter/wiki-tree.converter';
 import { WikiTreeNode } from '../../model/wiki-tree.model';
 import { WikiTreeComponent } from './wiki-tree.component';
+// The panel's styles are global (ui.styles.scss) and not loaded by the test setup.
+import 'src/app/ui/components/side-panel/side-panel.styles.scss';
 
 class EmptyLoader implements TranslateLoader {
     public getTranslation(): Observable<Record<string, string>> {
@@ -115,5 +118,61 @@ describe('WikiTreeComponent', () => {
         );
         chevron?.click();
         expect(toggled).toEqual([1]);
+    });
+
+    describe('under a finger', () => {
+        const touch = (element: Element, type: string, pageY: number): void => {
+            const point = new Touch({ identifier: 1, target: element, pageX: 20, pageY });
+            element.dispatchEvent(
+                new TouchEvent(type, {
+                    bubbles: true,
+                    cancelable: true,
+                    touches: type === 'touchend' ? [] : [point],
+                    targetTouches: type === 'touchend' ? [] : [point],
+                    changedTouches: [point]
+                })
+            );
+        };
+
+        /** A finger held on the first row for `holdMs`, then moved; whether the row goes with it. */
+        async function drag(holdMs: number): Promise<boolean> {
+            const { fixture } = await setup([]);
+            fixture.componentRef.setInput('canEdit', true);
+            fixture.detectChanges();
+            await fixture.whenStable();
+            const row = (fixture.nativeElement as HTMLElement).querySelector('.wiki-tree__item')!;
+            touch(row, 'touchstart', 10);
+            await new Promise(resolve => setTimeout(resolve, holdMs));
+            touch(row, 'touchmove', 30);
+            const isDragged = document.querySelector('.cdk-drag-preview') !== null;
+            touch(row, 'touchend', 30);
+            return isDragged;
+        }
+
+        it('scrolls the tree instead of moving a page', async () => {
+            expect(await drag(0)).toBe(false);
+        });
+
+        it('moves a page after a long press', async () => {
+            expect(await drag(400)).toBe(true);
+        });
+    });
+
+    describe('on a phone', () => {
+        afterEach(() => page.viewport(1280, 800));
+
+        it('has a chevron of 44px that does not make the row taller', async () => {
+            await page.viewport(390, 844);
+            const { fixture } = await setup([]);
+            const element = fixture.nativeElement as HTMLElement;
+            const chevron = element.querySelector('.wiki-tree__chevron')!.getBoundingClientRect();
+            const icons = [...element.querySelectorAll('.ui-side-panel-row-icon')];
+
+            expect(chevron.width).toBeGreaterThanOrEqual(44);
+            expect(chevron.height).toBeGreaterThanOrEqual(44);
+            expect(chevron.right).toBeLessThanOrEqual(icons[0].getBoundingClientRect().left);
+            expect(element.querySelector('a')!.getBoundingClientRect().height).toBe(44);
+            expect(new Set(icons.map(icon => icon.getBoundingClientRect().left)).size).toBe(1);
+        });
     });
 });

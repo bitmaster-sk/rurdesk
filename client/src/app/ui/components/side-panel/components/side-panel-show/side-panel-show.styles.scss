@@ -5,3 +5,9 @@
 .ui-side-panel-show {
     display: contents;
 }
+
+// The room around the chevron overlaps the padding and the gap of the header.
+.ui-list-detail-back.ui-side-panel-button {
+    margin: 0 -8px 0 -12px;
+    color: var(--ui-surface-700);
+}
