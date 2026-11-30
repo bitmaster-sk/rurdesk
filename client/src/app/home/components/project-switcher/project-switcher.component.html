@@ -32,7 +32,13 @@
 </button>
 
 <ui-popover #popover panelClass="project-switcher-panel" maxHeight="70vh" (closed)="onClosed()">
-    <div class="picker" role="dialog" [attr.aria-label]="'PROJECT.SWITCHER.LABEL' | translate">
+    <div
+        #picker
+        class="picker"
+        role="dialog"
+        tabindex="-1"
+        [attr.aria-label]="'PROJECT.SWITCHER.LABEL' | translate"
+    >
         <div class="picker__search">
             <tabler-icon icon="search" [size]="16" />
             <input

@@ -8,6 +8,7 @@ import { page } from 'vitest/browser';
 import { User } from 'src/app/auth/model/user.model';
 import { AuthStore } from 'src/app/auth/store/auth.store';
 import { UiModule } from 'src/app/ui/ui.module';
+import { settledSheet, sheetPane } from 'src/testing/sheet';
 import { TablerIconStub } from 'src/testing/stubs';
 import { applyTouchStyles } from 'src/testing/touch';
 import { TrackApi } from '../api/track.api.service';
@@ -268,8 +269,6 @@ describe('TrackerControlComponent in the side menu (browser)', () => {
     });
 
     it('opens the details beside the menu, not over it', async () => {
-        // Desktop width: the details panel is wider than the default phone viewport leaves.
-        await page.viewport(1280, 800);
         const element = await render();
         tracker$.next(runningFor(60));
         await vi.waitFor(() => expect(byTestId(element, 'tracker-control-clock')).not.toBeNull());
@@ -332,4 +331,49 @@ describe('TrackerControlComponent in the side menu (browser)', () => {
             }
         }
     );
+
+    const detailControls = (): HTMLElement[] => [
+        ...document.querySelectorAll<HTMLElement>(
+            '.tracker-panel button, .tracker-panel input, .tracker-panel a'
+        )
+    ];
+
+    async function openDetails(): Promise<void> {
+        const element = await render();
+        tracker$.next(runningFor(60));
+        await vi.waitFor(() => expect(byTestId(element, 'tracker-control-clock')).not.toBeNull());
+        byTestId(element, 'tracker-control-clock')!.click();
+        await vi.waitFor(() => expect(detailControls().length).toBeGreaterThanOrEqual(5));
+    }
+
+    it('has finger-sized details on a touch tablet', async () => {
+        await page.viewport(820, 1180);
+        await openDetails();
+        const restore = applyTouchStyles();
+        try {
+            for (const control of detailControls()) {
+                const box = control.getBoundingClientRect();
+                expect(box.height, control.outerHTML).toBeGreaterThanOrEqual(44);
+            }
+        } finally {
+            restore();
+        }
+    });
+
+    it.each([390, 320])('opens finger-sized details as a sheet on a %i px phone', async width => {
+        await page.viewport(width, 844);
+        await openDetails();
+
+        const box = await settledSheet();
+
+        expect([box.left, box.width, box.bottom]).toEqual([0, width, 844]);
+        const popover = sheetPane()!.querySelector('.ui-popover')!;
+        expect(popover.scrollWidth).toBeLessThanOrEqual(popover.clientWidth);
+        for (const control of detailControls()) {
+            const controlBox = control.getBoundingClientRect();
+            expect(controlBox.height, control.outerHTML).toBeGreaterThanOrEqual(44);
+            expect(controlBox.left, control.outerHTML).toBeGreaterThanOrEqual(0);
+            expect(controlBox.right, control.outerHTML).toBeLessThanOrEqual(width);
+        }
+    });
 });

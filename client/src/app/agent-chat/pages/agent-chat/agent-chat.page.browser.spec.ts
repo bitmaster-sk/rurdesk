@@ -37,6 +37,7 @@ import {
 import { ProjectContextStore } from 'src/app/home/store/project-context.store';
 import { UiConfirmPopupComponent } from 'src/app/ui/components/confirm-popup/confirm-popup.component';
 import { UiMenuComponent } from 'src/app/ui/components/menu/menu.component';
+import { UiSheetGrabComponent } from 'src/app/ui/components/sheet-grab/sheet-grab.component';
 import { UiSidePanelComponent } from 'src/app/ui/components/side-panel/side-panel.component';
 import { UiSidePanelItemComponent } from 'src/app/ui/components/side-panel/components/side-panel-item/side-panel-item.component';
 import { UiSidePanelRowComponent } from 'src/app/ui/components/side-panel/components/side-panel-row/side-panel-row.component';
@@ -172,6 +173,7 @@ const LIST_DECLARATIONS = [
     UiSidePanelItemComponent,
     UiSidePanelShowComponent,
     UiMenuComponent,
+    UiSheetGrabComponent,
     UiConfirmDirective,
     UiConfirmPopupComponent
 ];

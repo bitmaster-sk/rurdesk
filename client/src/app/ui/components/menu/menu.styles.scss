@@ -107,6 +107,13 @@
     margin-left: auto;
 }
 
+// Fingers need 44px.
+@media (max-width: 768px), (pointer: coarse) {
+    .ui-menu-item {
+        min-height: 44px;
+    }
+}
+
 // panelClass="user-menu" (side menu user row) — wider panel (parity with the old .user-menu).
 .ui-menu.user-menu {
     min-width: 15rem;

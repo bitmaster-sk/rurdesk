@@ -134,3 +134,9 @@ ui-day-select {
     border: 0;
     box-shadow: none;
 }
+
+@media (max-width: 768px), (pointer: coarse) {
+    .ui-day-select__preset {
+        min-height: 44px;
+    }
+}

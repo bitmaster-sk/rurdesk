@@ -96,6 +96,7 @@
     flex-direction: column;
     width: 18rem;
     max-height: inherit;
+    outline: 0;
 }
 
 .picker__search {
@@ -191,5 +192,33 @@
 @media (min-width: 769px) and (pointer: coarse) {
     .switcher {
         min-height: 44px;
+    }
+}
+
+@media (max-width: 768px), (pointer: coarse) {
+    .picker__search input,
+    .picker__option,
+    .picker__new {
+        min-height: 44px;
+    }
+}
+
+// The sheet limits the height; only the projects scroll in it.
+@media (max-width: 768px) {
+    ::ng-deep .project-switcher-panel.ui-popover {
+        display: flex;
+        flex-direction: column;
+        overflow: hidden;
+    }
+
+    .picker {
+        flex: 1 1 auto;
+        width: 100%;
+        min-height: 0;
+        max-height: none;
+    }
+
+    .picker__search kbd {
+        display: none;
     }
 }

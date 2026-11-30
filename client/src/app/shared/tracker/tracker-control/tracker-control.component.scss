@@ -391,3 +391,31 @@
         }
     }
 }
+
+@media (max-width: 768px), (pointer: coarse) {
+    .tp-title {
+        display: flex;
+        align-items: center;
+        min-height: 44px;
+    }
+
+    .tp-note input {
+        min-height: 44px;
+    }
+
+    .tp-action,
+    .tp-submit {
+        height: 44px;
+    }
+}
+
+@media (max-width: 768px) {
+    .tracker-panel {
+        min-width: 0;
+    }
+
+    .tp-body,
+    .tp-actions {
+        flex-wrap: wrap;
+    }
+}

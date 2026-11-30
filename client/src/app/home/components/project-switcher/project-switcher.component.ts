@@ -20,6 +20,7 @@ import { Color } from 'src/app/shared/color/color';
 import { I18nService } from 'src/app/shared/i18n/i18n.service';
 import { WindowService } from 'src/app/shared/window/window.service';
 import { UiPopoverComponent } from 'src/app/ui/components/popover/popover.component';
+import { UiViewportService } from 'src/app/ui/service/ui-viewport.service';
 import { ProjectContextStore } from '../../store/project-context.store';
 import { ProjectSwitchTarget } from './project-switch-target';
 
@@ -49,9 +50,11 @@ export class ProjectSwitcherComponent implements OnInit, OnDestroy {
     private readonly hotkeys = inject(HotkeyService);
     private readonly projectContext = inject(ProjectContextStore);
     private readonly sWindow = inject(WindowService);
+    private readonly viewport = inject(UiViewportService);
 
     private readonly trigger = viewChild.required<ElementRef<HTMLButtonElement>>('trigger');
     private readonly popover = viewChild.required<UiPopoverComponent>('popover');
+    private readonly picker = viewChild.required<ElementRef<HTMLElement>>('picker');
     private readonly search = viewChild.required<ElementRef<HTMLInputElement>>('search');
 
     protected readonly baseId = `project-switcher-${ProjectSwitcherComponent.nextId++}`;
@@ -90,7 +93,9 @@ export class ProjectSwitcherComponent implements OnInit, OnDestroy {
         this.activeIndex.set(0);
         this.popover().show(this.trigger().nativeElement);
         this.isOpen.set(true);
-        this.search().nativeElement.focus();
+        // On a phone the search box would call the keyboard up over the projects.
+        const focused = this.viewport.isPhone() ? this.picker() : this.search();
+        focused.nativeElement.focus();
     }
 
     protected onTriggerClick(): void {

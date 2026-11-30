@@ -65,6 +65,7 @@ import { UiLoaderComponent } from './components/loader/loader.component';
 import { UiMessageComponent } from './components/message/message.component';
 import { UiPopoverComponent } from './components/popover/popover.component';
 import { UiSaveStatusChipComponent } from './components/save-status/save-status-chip.component';
+import { UiSheetGrabComponent } from './components/sheet-grab/sheet-grab.component';
 import { UiSplitPaneComponent } from './components/split-pane/split-pane.component';
 import { UiStepperComponent } from './components/stepper/stepper.component';
 import { UiSaveStatusDirective } from './directives/save-status.directive';
@@ -117,6 +118,7 @@ import { UiSidePanelShowComponent } from './components/side-panel/components/sid
         UiToggleButtonComponent,
         UiPopoverComponent,
         UiMenuComponent,
+        UiSheetGrabComponent,
         UiTooltipComponent,
         UiDialogComponent,
         UiLightboxComponent,
@@ -170,6 +172,7 @@ import { UiSidePanelShowComponent } from './components/side-panel/components/sid
         UiToggleButtonComponent,
         UiPopoverComponent,
         UiMenuComponent,
+        UiSheetGrabComponent,
         UiDialogComponent,
         UiLightboxComponent,
         UiSplitPaneComponent,

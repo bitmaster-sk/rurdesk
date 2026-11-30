@@ -1,0 +1,70 @@
+// Bottom sheet on a phone: the pane of a menu or popover and its drag handle.
+// ViewEncapsulation.None → plain global selectors, @used by src/app/ui/ui.styles.scss.
+.ui-sheet-backdrop {
+    background: var(--ui-dialog-backdrop);
+}
+
+// The overlay pane itself, so it outweighs the single class of the CDK styles.
+.ui-sheet-pane.ui-sheet-pane {
+    flex-direction: column;
+    overflow: hidden;
+    padding-bottom: env(safe-area-inset-bottom);
+    border-radius: 14px 14px 0 0;
+    background: var(--ui-surface-0);
+    transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+    animation: ui-sheet-in 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+
+    @media (prefers-reduced-motion: reduce) {
+        transition: none;
+        animation: none;
+    }
+}
+
+@keyframes ui-sheet-in {
+    from {
+        transform: translateY(100%);
+    }
+}
+
+.ui-sheet-grab {
+    display: none;
+}
+
+@media (max-width: 768px) {
+    .ui-sheet-grab {
+        position: relative;
+        display: block;
+        flex-shrink: 0;
+        height: 28px;
+        cursor: grab;
+        touch-action: none;
+
+        &::before {
+            content: '';
+            position: absolute;
+            top: 10px;
+            left: 50%;
+            width: 36px;
+            height: 4px;
+            margin-left: -18px;
+            border-radius: 99px;
+            background: var(--ui-surface-400);
+        }
+    }
+}
+
+// The sheet is the surface; what it holds only fills it and scrolls.
+.ui-sheet-pane > .ui-menu.ui-menu,
+.ui-sheet-pane > .ui-popover.ui-popover {
+    flex: 1 1 auto;
+    width: 100%;
+    min-width: 0;
+    max-width: none;
+    min-height: 0;
+    max-height: none;
+    border: 0;
+    border-radius: 0;
+    outline: 0;
+    box-shadow: none;
+    overscroll-behavior: contain;
+}

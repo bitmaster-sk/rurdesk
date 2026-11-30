@@ -3,9 +3,15 @@ import { TestBed } from '@angular/core/testing';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { Router, provideRouter } from '@angular/router';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
+import { page, userEvent } from 'vitest/browser';
+import { applyReducedMotionStyles } from 'src/testing/media';
+import { dragSheet, releaseSheet, settledSheet, sheetBackdrop, sheetPane } from 'src/testing/sheet';
+import { applyTouchStyles } from 'src/testing/touch';
 import { UiModule } from '../../ui.module';
 import { UiOverlayPlacement } from '../../util/ui-overlay-position';
 import { UiMenuItem } from './menu-item.model';
+// The sheet is styled globally.
+import 'src/styles.scss';
 
 /** Minimal static catalogue so `| translate` resolves keys in tests. */
 const TRANSLATIONS: Record<string, string> = {
@@ -279,5 +285,142 @@ describe('UiMenuComponent (browser)', () => {
                 ])
         );
         expect(items().length).toBe(2);
+    });
+
+    it('stays anchored above a phone', async () => {
+        await open();
+
+        expect(sheetPane()).toBeNull();
+        expect(sheetBackdrop()).toBeNull();
+    });
+
+    it('has finger-sized rows on a touch screen of any width', async () => {
+        await open();
+        expect(items()[0].getBoundingClientRect().height).toBeLessThan(44);
+
+        const restore = applyTouchStyles();
+        try {
+            expect(items()[0].getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
+        } finally {
+            restore();
+        }
+    });
+
+    describe('on a phone', () => {
+        beforeEach(() => page.viewport(390, 844));
+
+        afterEach(() => page.viewport(1280, 800));
+
+        it('covers the width at the bottom with finger-sized rows', async () => {
+            await open();
+            const box = await settledSheet();
+
+            expect([box.left, box.width, box.bottom]).toEqual([0, 390, 844]);
+            expect(panel()!.getBoundingClientRect().width).toBe(390);
+            for (const row of items()) {
+                expect(row.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
+            }
+        });
+
+        it('scrolls a long list inside 80% of the screen', async () => {
+            await open(
+                h =>
+                    (h.model = Array.from({ length: 40 }, (_, i) => ({
+                        label: `Row ${i}`,
+                        command: () => {}
+                    })))
+            );
+            const box = await settledSheet();
+
+            expect(box.height).toBeLessThanOrEqual(844 * 0.8 + 1);
+            expect(box.bottom).toBe(844);
+            expect(panel()!.scrollHeight).toBeGreaterThan(panel()!.clientHeight);
+            items()[39].scrollIntoView();
+            expect(items()[39].getBoundingClientRect().bottom).toBeLessThanOrEqual(844);
+        });
+
+        it('closes on a tap beside it and gives the focus back', async () => {
+            const fixture = await open();
+            await settledSheet();
+
+            await userEvent.click(sheetBackdrop()!, { position: { x: 100, y: 50 } });
+
+            expect(panel()).toBeNull();
+            expect(sheetBackdrop()).toBeNull();
+            expect(document.activeElement).toBe(trigger(fixture.nativeElement));
+        });
+
+        it('closes on Escape and gives the focus back', async () => {
+            const fixture = await open();
+
+            key('Escape');
+
+            expect(panel()).toBeNull();
+            expect(document.activeElement).toBe(trigger(fixture.nativeElement));
+        });
+
+        it('closes when dragged down, not on a short drag', async () => {
+            const fixture = await open();
+
+            dragSheet(40);
+            releaseSheet();
+            expect(panel()).not.toBeNull();
+
+            dragSheet(120);
+            releaseSheet();
+            expect(panel()).toBeNull();
+            expect(document.activeElement).toBe(trigger(fixture.nativeElement));
+        });
+
+        it('keeps the arrows, Home and End', async () => {
+            await open();
+            expect(document.activeElement).toBe(items()[0]);
+
+            key('ArrowDown');
+            expect(document.activeElement).toBe(items()[1]);
+            key('ArrowDown');
+            expect(document.activeElement).toBe(items()[0]);
+            key('End');
+            expect(document.activeElement).toBe(items()[1]);
+            key('Home');
+            expect(document.activeElement).toBe(items()[0]);
+        });
+
+        it('runs the command of a tapped row and closes', async () => {
+            const fixture = await open();
+            await settledSheet();
+
+            await userEvent.click(items()[1]);
+
+            expect(fixture.componentInstance.lastCommand).toBe('Delete');
+            expect(panel()).toBeNull();
+        });
+
+        it('does not animate for people who reduce motion', async () => {
+            await open();
+            expect(getComputedStyle(sheetPane()!).animationDuration).not.toBe('0s');
+
+            const restore = applyReducedMotionStyles();
+            try {
+                expect(getComputedStyle(sheetPane()!).animationDuration).toBe('0s');
+                expect(getComputedStyle(sheetPane()!).transitionDuration).toBe('0s');
+            } finally {
+                restore();
+            }
+        });
+
+        it.each([
+            ['phone to desktop', 390, 1280],
+            ['desktop to phone', 1280, 390]
+        ])('closes when the device turns from %s', async (_, from, to) => {
+            await page.viewport(from, 844);
+            const fixture = await open();
+            fixture.autoDetectChanges();
+
+            await page.viewport(to, 844);
+
+            await vi.waitFor(() => expect(panel()).toBeNull());
+            expect(sheetBackdrop()).toBeNull();
+        });
     });
 });

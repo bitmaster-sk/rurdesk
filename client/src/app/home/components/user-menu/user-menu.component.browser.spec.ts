@@ -10,6 +10,7 @@ import { User } from 'src/app/auth/model/user.model';
 import { AuthStore } from 'src/app/auth/store/auth.store';
 import { CommandPaletteService } from 'src/app/core/command/command-palette.service';
 import { UiMenuComponent } from 'src/app/ui/components/menu/menu.component';
+import { UiSheetGrabComponent } from 'src/app/ui/components/sheet-grab/sheet-grab.component';
 import { UiTooltipComponent } from 'src/app/ui/components/tooltip/tooltip.component';
 import { UiTooltipDirective } from 'src/app/ui/directives/tooltip.directive';
 import { AvatarStub, TablerIconStub } from 'src/testing/stubs';
@@ -43,7 +44,13 @@ const openHelp = vi.fn();
 
 async function render(user: User, isRail = false): Promise<HTMLElement> {
     await TestBed.configureTestingModule({
-        declarations: [UserMenuComponent, UiMenuComponent, UiTooltipDirective, UiTooltipComponent],
+        declarations: [
+            UserMenuComponent,
+            UiMenuComponent,
+            UiSheetGrabComponent,
+            UiTooltipDirective,
+            UiTooltipComponent
+        ],
         imports: [
             TranslateModule.forRoot({
                 loader: { provide: TranslateLoader, useClass: LabelLoader },

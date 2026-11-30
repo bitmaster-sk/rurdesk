@@ -2,8 +2,13 @@ import { Component } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import { TranslateModule } from '@ngx-translate/core';
+import { page } from 'vitest/browser';
+import { settledSheet, sheetPane } from 'src/testing/sheet';
 import { UiModule } from '../../ui.module';
 import { UiDateRangeValue } from './date-range-select.component';
+// The sheet and the calendar are styled globally.
+import 'flatpickr/dist/flatpickr.css';
+import 'src/styles.scss';
 
 @Component({
     template: `
@@ -306,4 +311,32 @@ describe('UiDateRangeSelectComponent (browser)', () => {
 
         expect(spy).not.toHaveBeenCalled();
     });
+
+    it.each([390, 360, 320])(
+        'opens as a sheet without a sideways scroll on a %i px phone',
+        async width => {
+            await page.viewport(width, 844);
+            try {
+                const ui = render();
+                ui.open();
+                const custom = ui.presetRows().at(-1)!;
+                custom.click();
+                ui.fixture.detectChanges();
+                await ui.waitFor(() => ui.calendar());
+                const box = await settledSheet();
+
+                expect([box.left, box.width, box.bottom]).toEqual([0, width, 844]);
+                const popover = sheetPane()!.querySelector('.ui-popover')!;
+                expect(popover.scrollWidth).toBeLessThanOrEqual(popover.clientWidth);
+                const calendar = ui.calendar()!.getBoundingClientRect();
+                expect(calendar.width).toBeGreaterThan(250);
+                expect(calendar.right).toBeLessThanOrEqual(width);
+                for (const preset of ui.presetRows()) {
+                    expect(preset.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
+                }
+            } finally {
+                await page.viewport(1280, 800);
+            }
+        }
+    );
 });

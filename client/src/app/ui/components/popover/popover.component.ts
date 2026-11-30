@@ -1,4 +1,5 @@
-import { Overlay, OverlayRef } from '@angular/cdk/overlay';
+import { ConfigurableFocusTrap, ConfigurableFocusTrapFactory } from '@angular/cdk/a11y';
+import { Overlay, OverlayConfig, OverlayRef } from '@angular/cdk/overlay';
 import { TemplatePortal } from '@angular/cdk/portal';
 import {
     ChangeDetectionStrategy,
@@ -7,13 +8,18 @@ import {
     TemplateRef,
     ViewContainerRef,
     ViewEncapsulation,
+    effect,
     inject,
     input,
     output,
     signal,
+    untracked,
     viewChild
 } from '@angular/core';
+import { UiViewportService } from '../../service/ui-viewport.service';
 import { UiOverlayPlacement, UiOverlayPosition } from '../../util/ui-overlay-position';
+import { UiRestoreFocus } from '../../util/ui-restore-focus';
+import { UiSheet } from '../../util/ui-sheet';
 
 /**
  * Content-projecting overlay panel. Toggled imperatively from a parent via a
@@ -21,7 +27,8 @@ import { UiOverlayPlacement, UiOverlayPosition } from '../../util/ui-overlay-pos
  *
  * The projected content is rendered inside a body-level CDK overlay via a
  * `TemplatePortal` over an `<ng-content>`-in-`<ng-template>` (same seam as
- * `ui-select`'s panel). No arrow.
+ * `ui-select`'s panel). No arrow. On a phone it opens as a bottom sheet that keeps
+ * the focus inside and gives it back on close.
  */
 @Component({
     selector: 'ui-popover',
@@ -33,7 +40,10 @@ import { UiOverlayPlacement, UiOverlayPosition } from '../../util/ui-overlay-pos
             <!-- stopPropagation is intentionally NOT here: a nested ui-select's
                  own panel guards its clicks (§3b). This wrapper stays a plain
                  dismissible surface. -->
-            <div class="ui-popover" [class]="panelClass()">
+            @if (isSheet() && dismissable()) {
+                <ui-sheet-grab (dismissed)="hide()" />
+            }
+            <div class="ui-popover" [class]="panelClass()" [attr.tabindex]="isSheet() ? -1 : null">
                 <ng-content />
             </div>
         </ng-template>
@@ -43,11 +53,12 @@ export class UiPopoverComponent implements OnDestroy {
     /** Extra class on both the overlay pane and the inner surface, so existing
      *  content-targeting CSS (e.g. `.notif-overlay-panel .ui-popover`) still hits. */
     public readonly panelClass = input<string>('');
-    /** When false, outside clicks / Escape do NOT close (parity with a pinned popover). */
+    /** When false, outside clicks / Escape / dragging down do NOT close (parity with a pinned popover). */
     public readonly dismissable = input(true);
     /** `right` opens beside the trigger instead of under it. */
     public readonly placement = input<UiOverlayPlacement>('below');
 
+    /** Anchored only; a sheet has its own limit. */
     public readonly maxHeight = input<number | string | null>(null);
     public readonly growAfterOpen = input(false);
 
@@ -56,11 +67,18 @@ export class UiPopoverComponent implements OnDestroy {
 
     private readonly overlay = inject(Overlay);
     private readonly vcr = inject(ViewContainerRef);
+    private readonly viewport = inject(UiViewportService);
+    private readonly focusTrapFactory = inject(ConfigurableFocusTrapFactory);
     private readonly tpl = viewChild.required<TemplateRef<unknown>>('tpl');
 
     private readonly _isOpen = signal(false);
     public readonly isOpen = this._isOpen.asReadonly();
+    /** How the popover opened; it closes when the device turns to the other kind. */
+    protected readonly isSheet = signal(false);
     private overlayRef: OverlayRef | null = null;
+    private focusTrap: ConfigurableFocusTrap | null = null;
+    /** Where focus returns when a sheet closes. */
+    private restoreFocusEl: HTMLElement | null = null;
     /** Anchor element; excluded from outside-dismiss so its own toggle handler
      *  (not the CDK outside-click) governs closing — otherwise a click on the
      *  trigger would dismiss here and then immediately re-open via toggle(). */
@@ -81,6 +99,17 @@ export class UiPopoverComponent implements OnDestroy {
     /** One-shot `pointerdown` capture listener that clears `suppressOutsideDismiss`.
      *  Stored so `disposeOverlay()` can remove it on close (no listener leak). */
     private clearSuppressListener: (() => void) | null = null;
+
+    public constructor() {
+        effect(() => {
+            const isPhone = this.viewport.isPhone();
+            untracked(() => {
+                if (this.isOpen() && isPhone !== this.isSheet()) {
+                    this.hide();
+                }
+            });
+        });
+    }
 
     public ngOnDestroy(): void {
         this.disposeOverlay();
@@ -113,6 +142,8 @@ export class UiPopoverComponent implements OnDestroy {
         }
         this.originEl = origin;
         this.dismissExcludeEl = excludeEl ?? null;
+        this.restoreFocusEl = UiRestoreFocus.target(excludeEl ?? origin);
+        this.isSheet.set(this.viewport.isPhone());
 
         if (suppressUntilNextPointerDown) {
             this.suppressOutsideDismiss = true;
@@ -125,23 +156,16 @@ export class UiPopoverComponent implements OnDestroy {
             document.addEventListener('pointerdown', clear, true);
         }
 
-        const positionStrategy = this.overlay
-            .position()
-            .flexibleConnectedTo(origin)
-            .withViewportMargin(8)
-            .withFlexibleDimensions(false)
-            .withGrowAfterOpen(this.growAfterOpen())
-            .withPush(true)
-            .withPositions(UiOverlayPosition.of(this.placement()));
-
-        this.overlayRef = this.overlay.create({
-            positionStrategy,
-            scrollStrategy: this.overlay.scrollStrategies.reposition(),
-            hasBackdrop: false,
-            maxHeight: this.maxHeight() ?? undefined,
-            panelClass: this.panelClass() ? this.panelClass() : undefined
-        });
+        this.overlayRef = this.overlay.create(
+            this.isSheet() ? UiSheet.config(this.overlay) : this.anchoredConfig(origin)
+        );
+        if (this.panelClass()) {
+            this.overlayRef.addPanelClass(this.panelClass());
+        }
         this.overlayRef.attach(new TemplatePortal(this.tpl(), this.vcr));
+        if (this.isSheet()) {
+            this.holdFocus(this.overlayRef.overlayElement);
+        }
         this.overlayRef.outsidePointerEvents().subscribe(event => {
             if (this.suppressOutsideDismiss) return;
             const target = event.target as Node | null;
@@ -165,8 +189,10 @@ export class UiPopoverComponent implements OnDestroy {
         if (!this.overlayRef) {
             return;
         }
+        const restoreEl = this.isSheet() && this.hasFocus() ? this.restoreFocusEl : null;
         this.disposeOverlay();
         this._isOpen.set(false);
+        restoreEl?.focus();
         this.closed.emit();
     }
 
@@ -177,7 +203,40 @@ export class UiPopoverComponent implements OnDestroy {
         this.overlayRef?.updatePosition();
     }
 
+    private anchoredConfig(origin: HTMLElement): OverlayConfig {
+        return {
+            positionStrategy: this.overlay
+                .position()
+                .flexibleConnectedTo(origin)
+                .withViewportMargin(8)
+                .withFlexibleDimensions(false)
+                .withGrowAfterOpen(this.growAfterOpen())
+                .withPush(true)
+                .withPositions(UiOverlayPosition.of(this.placement())),
+            scrollStrategy: this.overlay.scrollStrategies.reposition(),
+            hasBackdrop: false,
+            maxHeight: this.maxHeight() ?? undefined
+        };
+    }
+
+    private holdFocus(pane: HTMLElement): void {
+        this.focusTrap = this.focusTrapFactory.create(pane);
+        pane.querySelector<HTMLElement>('.ui-popover')?.focus({ preventScroll: true });
+    }
+
+    /** Whether closing would lose the focus; something opened from the sheet may have taken it. */
+    private hasFocus(): boolean {
+        const active = document.activeElement;
+        return (
+            !active ||
+            active === document.body ||
+            !!this.overlayRef?.overlayElement.contains(active)
+        );
+    }
+
     private disposeOverlay(): void {
+        this.focusTrap?.destroy();
+        this.focusTrap = null;
         if (this.clearSuppressListener) {
             document.removeEventListener('pointerdown', this.clearSuppressListener, true);
             this.clearSuppressListener = null;
@@ -187,5 +246,6 @@ export class UiPopoverComponent implements OnDestroy {
         this.overlayRef = null;
         this.originEl = null;
         this.dismissExcludeEl = null;
+        this.restoreFocusEl = null;
     }
 }
