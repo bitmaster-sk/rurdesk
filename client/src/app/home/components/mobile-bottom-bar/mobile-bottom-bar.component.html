@@ -1,0 +1,62 @@
+<nav class="tabs" [attr.aria-label]="'HOME.BOTTOM_BAR' | translate">
+    @if (idProject(); as idProject) {
+        <a
+            class="tab"
+            data-testid="tab-tasks"
+            [routerLink]="tasksLink()"
+            [class.tab--active]="tab() === MobileTab.Tasks"
+            [attr.aria-current]="tab() === MobileTab.Tasks ? 'page' : null"
+        >
+            <tabler-icon icon="table" [size]="22" />
+            <span class="label">{{ 'HOME.TASKS' | translate }}</span>
+        </a>
+        <a
+            class="tab"
+            data-testid="tab-wiki"
+            [routerLink]="['/project', idProject, 'wiki']"
+            [class.tab--active]="tab() === MobileTab.Wiki"
+            [attr.aria-current]="tab() === MobileTab.Wiki ? 'page' : null"
+        >
+            <tabler-icon icon="book-2" [size]="22" />
+            <span class="label">{{ 'HOME.WIKI' | translate }}</span>
+        </a>
+    }
+    <a
+        class="tab"
+        data-testid="tab-messages"
+        routerLink="/message"
+        [class.tab--active]="tab() === MobileTab.Messages"
+        [attr.aria-current]="tab() === MobileTab.Messages ? 'page' : null"
+    >
+        <tabler-icon icon="message" [size]="22" />
+        <span class="label">{{ 'HOME.MESSAGES' | translate }}</span>
+        @if (messagesBadge(); as badge) {
+            <span class="count">{{ badge }}</span>
+        }
+    </a>
+    <a
+        class="tab"
+        data-testid="tab-agent-chat"
+        routerLink="/agent-chat"
+        [class.tab--active]="tab() === MobileTab.AgentChat"
+        [attr.aria-current]="tab() === MobileTab.AgentChat ? 'page' : null"
+    >
+        <tabler-icon icon="robot" [size]="22" />
+        <span class="label">{{ 'AGENT_CHAT.MENU_LABEL' | translate }}</span>
+        @if (agentChatBadge(); as badge) {
+            <span class="count">{{ badge }}</span>
+        }
+    </a>
+    <button
+        type="button"
+        class="tab"
+        data-testid="tab-more"
+        aria-haspopup="dialog"
+        [class.tab--active]="tab() === MobileTab.More"
+        [attr.aria-current]="tab() === MobileTab.More ? 'page' : null"
+        (click)="more.emit()"
+    >
+        <tabler-icon icon="menu-2" [size]="22" />
+        <span class="label">{{ 'HOME.MORE' | translate }}</span>
+    </button>
+</nav>

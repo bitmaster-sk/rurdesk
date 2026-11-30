@@ -9,6 +9,8 @@ import { LicenseBannerComponent } from './components/license-banner/license-bann
 import { ShellLayoutComponent } from './layouts/shell-layout/shell-layout.component';
 import { SideMenuComponent } from './components/side-menu/side-menu.component';
 import { ProjectSwitcherComponent } from './components/project-switcher/project-switcher.component';
+import { MobileTopBarComponent } from './components/mobile-top-bar/mobile-top-bar.component';
+import { MobileBottomBarComponent } from './components/mobile-bottom-bar/mobile-bottom-bar.component';
 import { UserMenuComponent } from './components/user-menu/user-menu.component';
 import {
     TablerIconComponent,
@@ -34,6 +36,7 @@ import {
     IconSelector,
     IconCheck,
     IconBell,
+    IconMenu2,
     IconMessage,
     IconRobot,
     IconKeyboard,
@@ -48,6 +51,8 @@ import {
         ShellLayoutComponent,
         SideMenuComponent,
         ProjectSwitcherComponent,
+        MobileTopBarComponent,
+        MobileBottomBarComponent,
         UserMenuComponent
     ],
     imports: [
@@ -82,6 +87,7 @@ import {
             IconSelector,
             IconCheck,
             IconBell,
+            IconMenu2,
             IconMessage,
             IconRobot,
             IconKeyboard,

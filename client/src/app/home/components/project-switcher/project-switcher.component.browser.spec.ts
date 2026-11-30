@@ -16,6 +16,7 @@ import { UiTooltipDirective } from 'src/app/ui/directives/tooltip.directive';
 import { settledSheet } from 'src/testing/sheet';
 import { TablerIconStub } from 'src/testing/stubs';
 import { applyTouchStyles } from 'src/testing/touch';
+import { ProjectSwitcherVariant } from '../../constants/project-switcher-variant.enum';
 import { ProjectContextStore } from '../../store/project-context.store';
 import { ProjectSwitcherComponent } from './project-switcher.component';
 // The sheet is styled globally.
@@ -111,7 +112,10 @@ async function setup(
     const router = TestBed.inject(Router);
     await router.navigateByUrl(url);
     const fixture = TestBed.createComponent(ProjectSwitcherComponent);
-    fixture.componentRef.setInput('isRail', isRail);
+    fixture.componentRef.setInput(
+        'variant',
+        isRail ? ProjectSwitcherVariant.Rail : ProjectSwitcherVariant.Side
+    );
     // As wide as the side menu, folded or not.
     (fixture.nativeElement as HTMLElement).style.width = isRail ? '3.25rem' : '12rem';
     fixture.autoDetectChanges();

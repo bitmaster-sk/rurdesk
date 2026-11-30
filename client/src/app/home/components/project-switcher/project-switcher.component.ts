@@ -21,6 +21,7 @@ import { I18nService } from 'src/app/shared/i18n/i18n.service';
 import { WindowService } from 'src/app/shared/window/window.service';
 import { UiPopoverComponent } from 'src/app/ui/components/popover/popover.component';
 import { UiViewportService } from 'src/app/ui/service/ui-viewport.service';
+import { ProjectSwitcherVariant } from '../../constants/project-switcher-variant.enum';
 import { ProjectContextStore } from '../../store/project-context.store';
 import { ProjectSwitchTarget } from './project-switch-target';
 
@@ -29,7 +30,7 @@ interface ProjectGroup {
     projects: Project[];
 }
 
-/** Project picker in the side menu header: recent projects, all projects, search, new project. */
+/** Project picker in the side menu or the bar of a phone: recent projects, all projects, search, new project. */
 @Component({
     selector: 'app-project-switcher',
     templateUrl: './project-switcher.component.html',
@@ -37,13 +38,21 @@ interface ProjectGroup {
     providers: [WindowService],
     standalone: false,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    host: { '[class.project-switcher--rail]': 'isRail()' }
+    host: {
+        '[class.project-switcher--rail]': 'isRail()',
+        '[class.project-switcher--bar]': 'isBar()'
+    }
 })
 export class ProjectSwitcherComponent implements OnInit, OnDestroy {
     private static nextId = 0;
 
+    public readonly variant = input(ProjectSwitcherVariant.Side);
+
     /** In the folded side menu only the project tile shows; the tooltip names the project. */
-    public readonly isRail = input(false);
+    protected readonly isRail = computed(() => this.variant() === ProjectSwitcherVariant.Rail);
+
+    /** In the bar of a phone only the name shows. */
+    protected readonly isBar = computed(() => this.variant() === ProjectSwitcherVariant.Bar);
 
     private readonly router = inject(Router);
     private readonly i18n = inject(I18nService);
@@ -78,11 +87,16 @@ export class ProjectSwitcherComponent implements OnInit, OnDestroy {
     });
 
     public ngOnInit(): void {
-        this.hotkeys.registerProjectPicker({ open: () => this.open() });
+        // The side menu holds a switcher on a phone too; only that one answers the shortcut.
+        if (!this.isBar()) {
+            this.hotkeys.registerProjectPicker({ open: () => this.open() });
+        }
     }
 
     public ngOnDestroy(): void {
-        this.hotkeys.registerProjectPicker(null);
+        if (!this.isBar()) {
+            this.hotkeys.registerProjectPicker(null);
+        }
     }
 
     public open(): void {

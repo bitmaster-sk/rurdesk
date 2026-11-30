@@ -376,4 +376,69 @@ describe('TrackerControlComponent in the side menu (browser)', () => {
             expect(controlBox.right, control.outerHTML).toBeLessThanOrEqual(width);
         }
     });
+
+    describe('in the bar of a phone', () => {
+        beforeEach(() => page.viewport(390, 844));
+
+        it('is one finger-sized pulsing icon without the time', async () => {
+            const element = await render(TrackerControlVariant.Mini);
+            expect(byTestId(element, 'tracker-control')).toBeNull();
+
+            tracker$.next(runningFor(60));
+            await vi.waitFor(() => expect(byTestId(element, 'tracker-control')).not.toBeNull());
+
+            expect(element.querySelectorAll('button, a').length).toBe(1);
+            expect(element.querySelector('.ctl-digits')!.getBoundingClientRect().width).toBe(0);
+            const control = byTestId(element, 'tracker-control')!.getBoundingClientRect();
+            expect([control.width, control.height]).toEqual([32, 32]);
+            expect(getComputedStyle(byTestId(element, 'tracker-control')!).borderWidth).toBe('0px');
+            const icon = element.querySelector('.tt-dot')!;
+            const iconBox = icon.getBoundingClientRect();
+            expect(iconBox.left + iconBox.width / 2).toBeCloseTo(control.left + 16, 0);
+            expect(iconBox.top + iconBox.height / 2).toBeCloseTo(control.top + 16, 0);
+            expect(getComputedStyle(icon).animationName).not.toBe('none');
+
+            // Away from the edge of the screen, where the bar gives the touch area its room.
+            Object.assign((element.firstElementChild as HTMLElement).style, { margin: '40px' });
+            const clock = byTestId(element, 'tracker-control-clock')!;
+            const moved = byTestId(element, 'tracker-control')!.getBoundingClientRect();
+            const [x, y] = [moved.left + 16, moved.top + 16];
+            for (const [dx, dy] of [
+                [0, 0],
+                [-21, 0],
+                [21, 0],
+                [0, -21],
+                [0, 21]
+            ]) {
+                expect(clock.contains(document.elementFromPoint(x + dx, y + dy))).toBe(true);
+            }
+        });
+
+        it('stays while paused, in grey', async () => {
+            const element = await render(TrackerControlVariant.Mini);
+            tracker$.next(runningFor(60));
+            await vi.waitFor(() => expect(byTestId(element, 'tracker-control')).not.toBeNull());
+            const running = getComputedStyle(byTestId(element, 'tracker-control')!).color;
+
+            tracker$.next({ ...runningFor(60), pausedAt: new Date() });
+
+            await vi.waitFor(() =>
+                expect(getComputedStyle(byTestId(element, 'tracker-control')!).color).not.toBe(
+                    running
+                )
+            );
+            expect(getComputedStyle(element.querySelector('.tt-dot')!).animationName).toBe('none');
+        });
+
+        it('opens the details as a sheet', async () => {
+            const element = await render(TrackerControlVariant.Mini);
+            tracker$.next(runningFor(60));
+            await vi.waitFor(() => expect(byTestId(element, 'tracker-control')).not.toBeNull());
+
+            byTestId(element, 'tracker-control-clock')!.click();
+
+            expect((await settledSheet()).bottom).toBe(844);
+            expect(document.querySelector('.tracker-panel')).not.toBeNull();
+        });
+    });
 });

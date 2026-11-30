@@ -71,7 +71,9 @@
                 </button>
             </div>
             @if (idProject()) {
-                <app-project-switcher [isRail]="rail" />
+                <app-project-switcher
+                    [variant]="rail ? ProjectSwitcherVariant.Rail : ProjectSwitcherVariant.Side"
+                />
             }
         </div>
         @if (idProject(); as idProject) {

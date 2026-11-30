@@ -1,5 +1,7 @@
 :host {
     display: block;
     height: 100vh;
+    // Without the address bar of a phone.
+    height: 100dvh;
     overflow: hidden;
 }

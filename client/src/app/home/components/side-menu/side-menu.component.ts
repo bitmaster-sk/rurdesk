@@ -1,22 +1,14 @@
-import {
-    ChangeDetectionStrategy,
-    Component,
-    OnDestroy,
-    OnInit,
-    computed,
-    inject
-} from '@angular/core';
-import { toSignal } from '@angular/core/rxjs-interop';
+import { ChangeDetectionStrategy, Component, OnDestroy, OnInit, inject } from '@angular/core';
 import { Router, isActive } from '@angular/router';
 import { AgentConversationUnreadStore } from 'src/app/agent-chat/store/agent-conversation-unread.store';
 import { CommandPaletteService } from 'src/app/core/command/command-palette.service';
 import { HotkeyService } from 'src/app/core/command/hotkey.service';
-import { MessageFormatter } from 'src/app/message/formatter/message.formatter';
-import { Message } from 'src/app/message/model/message.model';
 import { MessageUnreadStore } from 'src/app/message/store/message-unread.store';
 import { TrackerControlVariant } from 'src/app/shared/tracker/constants/tracker-control-variant.enum';
+import { ProjectSwitcherVariant } from '../../constants/project-switcher-variant.enum';
 import { ProjectContextStore } from '../../store/project-context.store';
 import { SideMenuStore } from '../../store/side-menu.store';
+import { UnreadBadgeStore } from '../../store/unread-badge.store';
 
 @Component({
     selector: 'app-side-menu',
@@ -33,8 +25,10 @@ export class SideMenuComponent implements OnInit, OnDestroy {
     private readonly sideMenuStore = inject(SideMenuStore);
     private readonly messageUnread = inject(MessageUnreadStore);
     private readonly agentChatUnread = inject(AgentConversationUnreadStore);
+    private readonly unreadBadges = inject(UnreadBadgeStore);
 
     protected readonly TrackerControlVariant = TrackerControlVariant;
+    protected readonly ProjectSwitcherVariant = ProjectSwitcherVariant;
 
     protected readonly idProject = this.projectContext.idProject;
     protected readonly canUpdateProject = this.projectContext.canUpdateProject;
@@ -44,21 +38,8 @@ export class SideMenuComponent implements OnInit, OnDestroy {
 
     protected readonly isCollapsed = this.sideMenuStore.isCollapsed;
 
-    private readonly unreadMessages = toSignal(this.messageUnread.unread$, {
-        initialValue: new Map<string, Message[]>()
-    });
-
-    /** Unread messages over all chats. */
-    protected readonly messagesBadge = computed(() => {
-        let count = 0;
-        this.unreadMessages().forEach(messages => (count += messages.length));
-        return MessageFormatter.formatUnreadBadgeText(count) ?? '';
-    });
-
-    /** Conversations with an agent reply not read yet. */
-    protected readonly agentChatBadge = computed(
-        () => MessageFormatter.formatUnreadBadgeText(this.agentChatUnread.count()) ?? ''
-    );
+    protected readonly messagesBadge = this.unreadBadges.messages;
+    protected readonly agentChatBadge = this.unreadBadges.agentChat;
 
     public ngOnInit(): void {
         this.messageUnread.load();

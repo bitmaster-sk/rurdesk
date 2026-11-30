@@ -16,6 +16,7 @@ import { UiTooltipComponent } from 'src/app/ui/components/tooltip/tooltip.compon
 import { UiTooltipDirective } from 'src/app/ui/directives/tooltip.directive';
 import { TablerIconStub } from 'src/testing/stubs';
 import { applyTouchQueries, applyTouchStyles } from 'src/testing/touch';
+import { ProjectSwitcherVariant } from '../../constants/project-switcher-variant.enum';
 import { ProjectContextStore } from '../../store/project-context.store';
 import { SideMenuComponent } from './side-menu.component';
 // The spacing tokens the row and overlay geometry depend on live in the global styles.
@@ -26,7 +27,7 @@ class PageStub {}
 
 @Component({ selector: 'app-project-switcher', template: '', standalone: false })
 class ProjectSwitcherStub {
-    public readonly isRail = input(false);
+    public readonly variant = input<ProjectSwitcherVariant>();
 }
 
 const openPalette = vi.fn();
