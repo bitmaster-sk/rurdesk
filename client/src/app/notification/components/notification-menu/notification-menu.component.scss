@@ -3,3 +3,14 @@
     overflow: hidden;
     border-radius: 10px;
 }
+
+// Full screen on a phone; the CDK sets the height limit of a sheet inline.
+::ng-deep .notif-overlay-panel.ui-sheet-pane {
+    height: 100dvh;
+    max-height: none !important;
+    border-radius: 0;
+
+    > .ui-sheet-grab {
+        display: none;
+    }
+}

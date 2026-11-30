@@ -1,4 +1,12 @@
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import {
+    ChangeDetectionStrategy,
+    Component,
+    computed,
+    inject,
+    output,
+    signal
+} from '@angular/core';
+import { UiViewportService } from 'src/app/ui/service/ui-viewport.service';
 import { NotificationApi } from '../../api/notification.api.service';
 import { NotificationType } from '../../model/notification-type.enum';
 import { Notification, NotificationGroup } from '../../model/notification.model';
@@ -20,6 +28,11 @@ type NotifFilter =
 export class NotificationCenterComponent {
     private readonly store = inject(NotificationStore);
     private readonly notifApi = inject(NotificationApi);
+
+    /** The close button of the full-screen center on a phone. */
+    public readonly closed = output<void>();
+
+    protected readonly isPhone = inject(UiViewportService).isPhone;
 
     protected readonly NotificationType = NotificationType;
 

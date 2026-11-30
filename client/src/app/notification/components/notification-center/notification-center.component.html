@@ -1,6 +1,8 @@
 <div class="notif-shell flex overflow-hidden">
     <!-- SIDEBAR -->
-    <div class="w-3/12 flex flex-col overflow-hidden shrink-0 border-right ui-bg-surface-50">
+    <div
+        class="notif-sidebar w-3/12 flex flex-col overflow-hidden shrink-0 border-right ui-bg-surface-50"
+    >
         <!-- SIDEBAR HEADER -->
         <div class="notif-header flex items-center gap-2 shrink-0 border-bottom px-2">
             <tabler-icon icon="bell" [size]="20" svgClass="shrink-0 color-text" />
@@ -12,10 +14,21 @@
                     {{ 'NOTIFICATION.UNREAD' | translate: { count: totalUnread() } }}
                 </span>
             </div>
+            @if (isPhone()) {
+                <ui-button
+                    variant="text"
+                    class="ml-auto shrink-0"
+                    data-testid="notification-close"
+                    [ariaLabel]="'SHARED.CLOSE' | translate"
+                    (click)="closed.emit()"
+                >
+                    <tabler-icon icon="x" [size]="20" />
+                </ui-button>
+            }
         </div>
 
         <!-- SIDEBAR MENU -->
-        <div class="flex-1 overflow-y-auto p-1">
+        <div class="notif-groups flex-1 overflow-y-auto p-1">
             <div class="notification-section-label">
                 {{ 'NOTIFICATION.SECTION.OVERVIEW' | translate }}
             </div>
@@ -48,7 +61,7 @@
                 }
             </button>
 
-            <ui-divider class="m-2 w-auto"></ui-divider>
+            <ui-divider class="notif-divider m-2 w-auto"></ui-divider>
             <div class="notification-section-label">
                 {{ 'NOTIFICATION.SECTION.PROJECTS' | translate }}
             </div>
@@ -106,7 +119,7 @@
     </div>
 
     <!-- NOTIFICATION PANEL -->
-    <div class="flex-1 flex flex-col overflow-hidden min-w-0">
+    <div class="notif-main flex-1 flex flex-col overflow-hidden min-w-0">
         <div
             class="notif-header flex items-center justify-between gap-2 shrink-0 px-2 border-bottom"
         >

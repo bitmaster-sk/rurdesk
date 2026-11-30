@@ -72,3 +72,56 @@
     font-size: 13px;
     padding: 32px;
 }
+
+@media (max-width: 768px), (pointer: coarse) {
+    .notification-group-btn {
+        min-height: 44px;
+    }
+
+    .notif-shell ::ng-deep .ui-button {
+        min-width: 44px;
+        min-height: 44px;
+    }
+}
+
+//####################################################
+//## PHONE: full screen, the groups above the list
+//####################################################
+@media (max-width: 768px) {
+    .notif-shell {
+        display: flex;
+        flex-direction: column;
+        width: 100%;
+        height: 100%;
+    }
+
+    .notif-sidebar {
+        width: 100%;
+        border-right: 0;
+    }
+
+    .notif-groups {
+        display: flex;
+        flex: none;
+        gap: var(--ui-space-s);
+        overflow: auto hidden;
+        scrollbar-width: none;
+        border-bottom: 1px solid var(--ui-color-border);
+    }
+
+    .notification-group-btn {
+        flex: none;
+        width: auto;
+        max-width: 14rem;
+    }
+
+    .notification-section-label,
+    .notif-divider {
+        display: none;
+    }
+
+    .notif-main {
+        flex: 1;
+        min-height: 0;
+    }
+}
