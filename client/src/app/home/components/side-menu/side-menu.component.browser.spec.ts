@@ -15,7 +15,7 @@ import { TrackerControlVariant } from 'src/app/shared/tracker/constants/tracker-
 import { UiTooltipComponent } from 'src/app/ui/components/tooltip/tooltip.component';
 import { UiTooltipDirective } from 'src/app/ui/directives/tooltip.directive';
 import { TablerIconStub } from 'src/testing/stubs';
-import { applyTouchStyles } from 'src/testing/touch';
+import { applyTouchQueries, applyTouchStyles } from 'src/testing/touch';
 import { ProjectContextStore } from '../../store/project-context.store';
 import { SideMenuComponent } from './side-menu.component';
 // The spacing tokens the row and overlay geometry depend on live in the global styles.
@@ -167,7 +167,7 @@ describe('SideMenuComponent', () => {
     afterEach(async () => {
         localStorage.removeItem(COLLAPSED_KEY);
         localStorage.removeItem(TABLET_COLLAPSED_KEY);
-        await page.viewport(414, 896);
+        await page.viewport(1280, 800);
     });
 
     it('links to the context project on a page outside the project', async () => {
@@ -432,9 +432,18 @@ describe('SideMenuComponent', () => {
     describe.each([
         [820, 1180],
         [1024, 768],
-        [1024, 600]
+        [1024, 600],
+        [1032, 1376],
+        [1180, 820]
     ])('on a %i × %i tablet', (width, height) => {
-        beforeEach(() => page.viewport(width, height));
+        let restoreMouse: () => void;
+
+        beforeEach(async () => {
+            restoreMouse = applyTouchQueries();
+            await page.viewport(width, height);
+        });
+
+        afterEach(() => restoreMouse());
 
         async function renderTablet(isCollapsed: boolean): Promise<HTMLElement> {
             localStorage.setItem(TABLET_COLLAPSED_KEY, isCollapsed ? '1' : '0');
@@ -495,22 +504,32 @@ describe('SideMenuComponent', () => {
         });
     });
 
-    it('keeps the compact rows on a tablet-sized window with a mouse', async () => {
+    it('keeps the full menu with compact rows in a tablet-sized window with a mouse', async () => {
         await page.viewport(1024, 768);
         const element = await render('/table');
+        expect(menuOf(element).classList).not.toContain('home-left-menu--collapsed');
         const row = element.querySelector('[data-testid="sidebar-messages"]')!;
 
         expect(row.getBoundingClientRect().height).toBeLessThan(44);
     });
 
     // The shadow itself is paint; that the links overflow their box and carry it is observable.
-    it('shades the edge of the project links where more of them scroll on a tablet', async () => {
-        await page.viewport(1024, 400);
-        const element = await render('/table', { isOwner: true });
-        fillScreen(element);
-        const links = menuOf(element).querySelector<HTMLElement>('.navigation:not(.global)')!;
+    it.each([820, 1024, 1199])(
+        'shades the edge of the project links where more of them scroll on a %i px tablet only',
+        async width => {
+            await page.viewport(width, 400);
+            const element = await render('/table', { isOwner: true });
+            fillScreen(element);
+            const links = menuOf(element).querySelector<HTMLElement>('.navigation:not(.global)')!;
+            expect(getComputedStyle(links).backgroundAttachment).not.toContain('local');
 
-        expect(links.scrollHeight).toBeGreaterThan(links.clientHeight);
-        expect(getComputedStyle(links).backgroundAttachment).toContain('local');
-    });
+            const restore = applyTouchStyles();
+            try {
+                expect(links.scrollHeight).toBeGreaterThan(links.clientHeight);
+                expect(getComputedStyle(links).backgroundAttachment).toContain('local');
+            } finally {
+                restore();
+            }
+        }
+    );
 });

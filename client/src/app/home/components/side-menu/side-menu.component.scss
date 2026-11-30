@@ -241,7 +241,7 @@ ul {
 
 // On a tablet the project links often do not fit; the edge shadows show only while there is more
 // to scroll. The canvas-coloured layers move with the content and cover the shadows at its ends.
-@media (min-width: 769px) and (max-width: 1024px) {
+@media (min-width: 769px) and (max-width: 1199px) and (pointer: coarse) {
     .home-left-menu .navigation:not(.global) {
         background:
             linear-gradient(var(--ui-color-canvas) 40%, transparent) top / 100% 2.5rem no-repeat

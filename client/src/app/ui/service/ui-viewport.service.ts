@@ -1,9 +1,10 @@
 import { DestroyRef, Injectable, Signal, inject, signal } from '@angular/core';
 
 const PHONE_QUERY = '(max-width: 768px)';
-const TABLET_QUERY = '(min-width: 769px) and (max-width: 1024px)';
+// The pointer keeps notebooks out: zoom, scaling and smaller windows make them as narrow as a tablet.
+const TABLET_QUERY = '(min-width: 769px) and (max-width: 1199px) and (pointer: coarse)';
 
-/** Which layout the window is wide enough for; wider than a tablet is a desktop. */
+/** Which layout the window gets; what is neither a phone nor a tablet is a desktop. */
 @Injectable({ providedIn: 'root' })
 export class UiViewportService {
     private readonly destroyRef = inject(DestroyRef);

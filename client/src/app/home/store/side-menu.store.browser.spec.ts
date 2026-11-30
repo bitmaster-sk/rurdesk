@@ -1,6 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { page } from 'vitest/browser';
+import { applyTouchQueries } from 'src/testing/touch';
 import { SideMenuStore } from './side-menu.store';
 
 const KEY = 'sideMenuCollapsed';
@@ -22,11 +23,20 @@ function denyStorage(): void {
 }
 
 describe('SideMenuStore', () => {
+    let restoreMouse: (() => void) | undefined;
+
+    /** Before `load()`: the store asks about the pointer once and then follows it. */
+    function useTouch(): void {
+        restoreMouse = applyTouchQueries();
+    }
+
     afterEach(async () => {
         vi.restoreAllMocks();
+        restoreMouse?.();
+        restoreMouse = undefined;
         localStorage.removeItem(KEY);
         localStorage.removeItem(TABLET_KEY);
-        await page.viewport(414, 896);
+        await page.viewport(1280, 800);
     });
 
     describe('on a desktop', () => {
@@ -58,7 +68,10 @@ describe('SideMenuStore', () => {
     });
 
     describe('on a tablet', () => {
-        beforeEach(() => page.viewport(820, 1180));
+        beforeEach(async () => {
+            useTouch();
+            await page.viewport(820, 1180);
+        });
 
         it('starts with the rail', () => {
             expect(load().isCollapsed()).toBe(true);
@@ -79,6 +92,21 @@ describe('SideMenuStore', () => {
             store.toggle();
 
             expect(store.isCollapsed()).toBe(false);
+        });
+    });
+
+    describe('in a narrow window with a mouse', () => {
+        beforeEach(() => page.viewport(1024, 640));
+
+        it('starts with the full menu and shares the choice of the desktop', async () => {
+            const store = load();
+            expect(store.isCollapsed()).toBe(false);
+
+            store.toggle();
+
+            expect(localStorage.getItem(TABLET_KEY)).toBeNull();
+            await page.viewport(1280, 800);
+            expect(load().isCollapsed()).toBe(true);
         });
     });
 
@@ -103,11 +131,12 @@ describe('SideMenuStore', () => {
     });
 
     it('switches between the desktop and tablet choice as a device is turned', async () => {
+        useTouch();
         await page.viewport(1280, 800);
         const store = load();
         expect(store.isCollapsed()).toBe(false);
 
-        await page.viewport(1024, 768);
+        await page.viewport(820, 1180);
         await vi.waitFor(() => expect(store.isCollapsed()).toBe(true));
 
         await page.viewport(1280, 800);
