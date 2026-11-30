@@ -186,3 +186,10 @@
     color: var(--ui-color-text-muted);
     text-align: center;
 }
+
+// Fingers need 44px.
+@media (min-width: 769px) and (pointer: coarse) {
+    .switcher {
+        min-height: 44px;
+    }
+}

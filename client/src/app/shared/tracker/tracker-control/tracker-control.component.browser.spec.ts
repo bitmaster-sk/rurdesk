@@ -9,6 +9,7 @@ import { User } from 'src/app/auth/model/user.model';
 import { AuthStore } from 'src/app/auth/store/auth.store';
 import { UiModule } from 'src/app/ui/ui.module';
 import { TablerIconStub } from 'src/testing/stubs';
+import { applyTouchStyles } from 'src/testing/touch';
 import { TrackApi } from '../api/track.api.service';
 import { Tracker } from '../model/tracker.model';
 import { TrackerService } from '../tracker.service';
@@ -282,4 +283,53 @@ describe('TrackerControlComponent in the side menu (browser)', () => {
             expect(pane?.getBoundingClientRect().left).toBeGreaterThanOrEqual(menuRight + 4);
         });
     });
+
+    it.each([
+        [820, 1180, TrackerControlVariant.Rail],
+        [820, 1180, TrackerControlVariant.Side],
+        [1024, 768, TrackerControlVariant.Rail],
+        [1024, 768, TrackerControlVariant.Side]
+    ])('keeps the details on a %i × %i screen (%s)', async (width, height, variant) => {
+        await page.viewport(width, height);
+        const element = await render(variant);
+        tracker$.next(runningFor(60));
+        await vi.waitFor(() => expect(byTestId(element, 'tracker-control-clock')).not.toBeNull());
+
+        byTestId(element, 'tracker-control-clock')!.click();
+
+        const menuRight = element.firstElementChild!.getBoundingClientRect().right;
+        await vi.waitFor(() => {
+            const box = document
+                .querySelector('.cdk-overlay-pane.tracker-popover')!
+                .getBoundingClientRect();
+            expect(box.left).toBeGreaterThanOrEqual(menuRight);
+            expect(box.top).toBeGreaterThanOrEqual(0);
+            expect(box.right).toBeLessThanOrEqual(width);
+            expect(box.bottom).toBeLessThanOrEqual(height);
+        });
+    });
+
+    it.each([TrackerControlVariant.Rail, TrackerControlVariant.Side])(
+        'is finger-sized on a touch tablet (%s)',
+        async variant => {
+            await page.viewport(820, 1180);
+            const element = await render(variant);
+            tracker$.next(runningFor(60));
+            await vi.waitFor(() =>
+                expect(byTestId(element, 'tracker-control-clock')).not.toBeNull()
+            );
+            const restore = applyTouchStyles();
+            try {
+                const clock = byTestId(element, 'tracker-control-clock')!.getBoundingClientRect();
+                expect(clock.height).toBeGreaterThanOrEqual(44);
+                const pause = byTestId(element, 'tracker-control-pause')?.getBoundingClientRect();
+                if (variant === TrackerControlVariant.Side) {
+                    expect(pause!.width).toBeGreaterThanOrEqual(44);
+                    expect(pause!.height).toBeGreaterThanOrEqual(44);
+                }
+            } finally {
+                restore();
+            }
+        }
+    );
 });

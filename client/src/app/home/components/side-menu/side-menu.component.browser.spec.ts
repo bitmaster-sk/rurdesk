@@ -4,8 +4,8 @@ import { TestBed } from '@angular/core/testing';
 import { Router, RouterLink, RouterLinkActive, RouterOutlet, provideRouter } from '@angular/router';
 import { TranslateLoader, TranslateModule } from '@ngx-translate/core';
 import { Observable, of } from 'rxjs';
-import { afterEach, describe, expect, it, vi } from 'vitest';
-import { userEvent } from 'vitest/browser';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { page, userEvent } from 'vitest/browser';
 import { AgentConversationUnreadStore } from 'src/app/agent-chat/store/agent-conversation-unread.store';
 import { CommandPaletteService } from 'src/app/core/command/command-palette.service';
 import { Message } from 'src/app/message/model/message.model';
@@ -15,6 +15,7 @@ import { TrackerControlVariant } from 'src/app/shared/tracker/constants/tracker-
 import { UiTooltipComponent } from 'src/app/ui/components/tooltip/tooltip.component';
 import { UiTooltipDirective } from 'src/app/ui/directives/tooltip.directive';
 import { TablerIconStub } from 'src/testing/stubs';
+import { applyTouchStyles } from 'src/testing/touch';
 import { ProjectContextStore } from '../../store/project-context.store';
 import { SideMenuComponent } from './side-menu.component';
 // The spacing tokens the row and overlay geometry depend on live in the global styles.
@@ -70,6 +71,7 @@ class RowLabelLoader implements TranslateLoader {
 }
 
 const COLLAPSED_KEY = 'sideMenuCollapsed';
+const TABLET_COLLAPSED_KEY = 'sideMenuCollapsedTablet';
 
 let railToggle: RailToggleHandler | null = null;
 
@@ -147,6 +149,12 @@ async function render(
 const menuOf = (element: HTMLElement): HTMLElement =>
     element.querySelector<HTMLElement>('[data-testid="project-left-menu"]')!;
 
+/** As tall as the screen, as in the shell; component tests load no Tailwind utilities. */
+function fillScreen(element: HTMLElement): void {
+    Object.assign(element.style, { position: 'fixed', inset: '0 auto 0 0' });
+    Object.assign(menuOf(element).style, { display: 'flex', flexDirection: 'column' });
+}
+
 const tooltip = (): string | undefined =>
     document.querySelector('.ui-tooltip')?.textContent?.trim();
 
@@ -154,7 +162,13 @@ const href = (element: HTMLElement, testId: string): string | null | undefined =
     element.querySelector(`[data-testid="${testId}"]`)?.getAttribute('href');
 
 describe('SideMenuComponent', () => {
-    afterEach(() => localStorage.removeItem(COLLAPSED_KEY));
+    beforeEach(() => page.viewport(1280, 800));
+
+    afterEach(async () => {
+        localStorage.removeItem(COLLAPSED_KEY);
+        localStorage.removeItem(TABLET_COLLAPSED_KEY);
+        await page.viewport(414, 896);
+    });
 
     it('links to the context project on a page outside the project', async () => {
         const element = await render('/message/1/team/view', { idProject: 4 });
@@ -197,8 +211,10 @@ describe('SideMenuComponent', () => {
             expect(toggle.getBoundingClientRect().left).toBe(before);
             expect(inside()).toBeGreaterThanOrEqual(8);
             // The tip must not cover the fold button right next to the search.
-            const tip = document.querySelector('.ui-tooltip')!.getBoundingClientRect();
-            expect(tip.top).toBeGreaterThanOrEqual(toggle.getBoundingClientRect().bottom);
+            await vi.waitFor(() => {
+                const tip = document.querySelector('.ui-tooltip')!.getBoundingClientRect();
+                expect(tip.top).toBeGreaterThanOrEqual(toggle.getBoundingClientRect().bottom);
+            });
             // A pointer left here would hover the next test's search button.
             await userEvent.unhover(search);
         } finally {
@@ -304,8 +320,11 @@ describe('SideMenuComponent', () => {
         const toggle = element.querySelector<HTMLElement>('[data-testid="side-menu-toggle"]')!;
         const tip = (): DOMRect => document.querySelector('.ui-tooltip')!.getBoundingClientRect();
         toggle.focus();
-        await vi.waitFor(() => expect(tooltip()).toBe('HOME.COLLAPSE_MENU ([)'));
-        expect(tip().top).toBeGreaterThanOrEqual(toggle.getBoundingClientRect().bottom);
+        // The overlay takes its place after the tip shows its text.
+        await vi.waitFor(() => {
+            expect(tooltip()).toBe('HOME.COLLAPSE_MENU ([)');
+            expect(tip().top).toBeGreaterThanOrEqual(toggle.getBoundingClientRect().bottom);
+        });
 
         toggle.click();
 
@@ -408,5 +427,90 @@ describe('SideMenuComponent', () => {
 
         expect(count.right).toBeLessThanOrEqual(row.getBoundingClientRect().right);
         expect(count.right).toBeLessThanOrEqual(menuOf(element).getBoundingClientRect().right);
+    });
+
+    describe.each([
+        [820, 1180],
+        [1024, 768],
+        [1024, 600]
+    ])('on a %i × %i tablet', (width, height) => {
+        beforeEach(() => page.viewport(width, height));
+
+        async function renderTablet(isCollapsed: boolean): Promise<HTMLElement> {
+            localStorage.setItem(TABLET_COLLAPSED_KEY, isCollapsed ? '1' : '0');
+            const element = await render('/table', { isOwner: true });
+            fillScreen(element);
+            return element;
+        }
+
+        it('starts as a rail', async () => {
+            const element = await render('/table');
+
+            expect(menuOf(element).classList).toContain('home-left-menu--collapsed');
+        });
+
+        it.each([
+            ['folded', true],
+            ['unfolded', false]
+        ])('keeps the timer, the global rows and the user in view while %s', async (_, folded) => {
+            const element = await renderTablet(folded);
+
+            for (const id of [
+                'tracker-control',
+                'sidebar-notifications',
+                'sidebar-messages',
+                'agent-chat-menu',
+                'avatar-trigger'
+            ]) {
+                const box = element.querySelector(`[data-testid="${id}"]`)!.getBoundingClientRect();
+                expect(box.top, id).toBeGreaterThanOrEqual(0);
+                expect(box.bottom, id).toBeLessThanOrEqual(height);
+                expect(box.right, id).toBeLessThanOrEqual(width);
+            }
+            expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(width);
+        });
+
+        it.each([
+            ['folded', true],
+            ['unfolded', false]
+        ])('has finger-sized controls on a touch screen while %s', async (_, folded) => {
+            const element = await renderTablet(folded);
+            const restore = applyTouchStyles();
+            try {
+                const menu = menuOf(element).getBoundingClientRect();
+                const controls = menuOf(element).querySelectorAll<HTMLElement>(
+                    'a, .brand button, button.link'
+                );
+
+                expect(controls.length).toBeGreaterThan(10);
+                for (const control of controls) {
+                    const box = control.getBoundingClientRect();
+                    expect(box.width, control.outerHTML).toBeGreaterThanOrEqual(44);
+                    expect(box.height, control.outerHTML).toBeGreaterThanOrEqual(44);
+                    expect(box.right, control.outerHTML).toBeLessThanOrEqual(menu.right);
+                }
+            } finally {
+                restore();
+            }
+        });
+    });
+
+    it('keeps the compact rows on a tablet-sized window with a mouse', async () => {
+        await page.viewport(1024, 768);
+        const element = await render('/table');
+        const row = element.querySelector('[data-testid="sidebar-messages"]')!;
+
+        expect(row.getBoundingClientRect().height).toBeLessThan(44);
+    });
+
+    // The shadow itself is paint; that the links overflow their box and carry it is observable.
+    it('shades the edge of the project links where more of them scroll on a tablet', async () => {
+        await page.viewport(1024, 400);
+        const element = await render('/table', { isOwner: true });
+        fillScreen(element);
+        const links = menuOf(element).querySelector<HTMLElement>('.navigation:not(.global)')!;
+
+        expect(links.scrollHeight).toBeGreaterThan(links.clientHeight);
+        expect(getComputedStyle(links).backgroundAttachment).toContain('local');
     });
 });

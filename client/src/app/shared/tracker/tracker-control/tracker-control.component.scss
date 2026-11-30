@@ -376,3 +376,18 @@
         animation: none;
     }
 }
+
+// Fingers need 44px inside the border; the toolbar variant keeps its size.
+@media (min-width: 769px) and (pointer: coarse) {
+    :host(.tracker-control--side),
+    :host(.tracker-control--rail) {
+        .tracker-ctl {
+            height: 46px;
+        }
+
+        .ctl-quick {
+            justify-content: center;
+            min-width: 44px;
+        }
+    }
+}

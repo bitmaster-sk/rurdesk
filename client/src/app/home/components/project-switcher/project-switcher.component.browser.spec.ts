@@ -4,6 +4,7 @@ import { Router, provideRouter } from '@angular/router';
 import { TranslateLoader, TranslateModule } from '@ngx-translate/core';
 import { Observable, Subject, of } from 'rxjs';
 import { describe, expect, it, vi } from 'vitest';
+import { page } from 'vitest/browser';
 import { HotkeyService, ProjectPickerHandler } from 'src/app/core/command/hotkey.service';
 import { Project } from 'src/app/project/model/project.model';
 import { WindowService } from 'src/app/shared/window/window.service';
@@ -12,6 +13,7 @@ import { UiPopoverComponent } from 'src/app/ui/components/popover/popover.compon
 import { UiTooltipComponent } from 'src/app/ui/components/tooltip/tooltip.component';
 import { UiTooltipDirective } from 'src/app/ui/directives/tooltip.directive';
 import { TablerIconStub } from 'src/testing/stubs';
+import { applyTouchStyles } from 'src/testing/touch';
 import { ProjectContextStore } from '../../store/project-context.store';
 import { ProjectSwitcherComponent } from './project-switcher.component';
 
@@ -265,5 +267,40 @@ describe('ProjectSwitcherComponent', () => {
         expect(upsert).toHaveBeenCalledWith(project(5, 'Epsilon'));
         trigger(element).click();
         await vi.waitFor(() => expect(optionNames()).toContain('Epsilon'));
+    });
+
+    it.each([
+        [820, 1180, true],
+        [820, 1180, false],
+        [1024, 768, true],
+        [1024, 768, false]
+    ])('keeps the picker on a %i × %i screen (rail: %s)', async (width, height, isRail) => {
+        await page.viewport(width, height);
+        try {
+            const { element } = await setup('/project/1/view', 1, [1, 3], isRail);
+
+            trigger(element).click();
+
+            const box = document.querySelector('.cdk-overlay-pane')!.getBoundingClientRect();
+            expect(box.left).toBeGreaterThanOrEqual(0);
+            expect(box.top).toBeGreaterThanOrEqual(0);
+            expect(box.right).toBeLessThanOrEqual(width);
+            expect(box.bottom).toBeLessThanOrEqual(height);
+        } finally {
+            await page.viewport(414, 896);
+        }
+    });
+
+    it.each([true, false])('is finger-sized on a touch tablet (rail: %s)', async isRail => {
+        await page.viewport(820, 1180);
+        const { element } = await setup('/project/1/view', 1, [1, 3], isRail);
+        const restore = applyTouchStyles();
+        try {
+            // The rail is wider on a touch screen; the menu component's spec covers the width.
+            expect(trigger(element).getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
+        } finally {
+            restore();
+            await page.viewport(414, 896);
+        }
     });
 });

@@ -5,6 +5,7 @@ import { RouterLink, RouterLinkActive, provideRouter } from '@angular/router';
 import { TranslateLoader, TranslateModule, TranslationObject } from '@ngx-translate/core';
 import { Observable, of } from 'rxjs';
 import { describe, expect, it, vi } from 'vitest';
+import { page } from 'vitest/browser';
 import { User } from 'src/app/auth/model/user.model';
 import { AuthStore } from 'src/app/auth/store/auth.store';
 import { CommandPaletteService } from 'src/app/core/command/command-palette.service';
@@ -12,6 +13,7 @@ import { UiMenuComponent } from 'src/app/ui/components/menu/menu.component';
 import { UiTooltipComponent } from 'src/app/ui/components/tooltip/tooltip.component';
 import { UiTooltipDirective } from 'src/app/ui/directives/tooltip.directive';
 import { AvatarStub, TablerIconStub } from 'src/testing/stubs';
+import { applyTouchStyles } from 'src/testing/touch';
 import { UserMenuComponent } from './user-menu.component';
 // The spacing tokens the row and overlay geometry depend on live in the global styles.
 import 'src/styles.scss';
@@ -155,5 +157,41 @@ describe('UserMenuComponent', () => {
 
         const panel = document.querySelector<HTMLElement>('.ui-menu')!.getBoundingClientRect();
         expect(panel.left).toBeGreaterThanOrEqual(element.getBoundingClientRect().right);
+    });
+
+    it.each([
+        [820, 1180, true],
+        [820, 1180, false],
+        [1024, 768, true],
+        [1024, 768, false]
+    ])('keeps the menu on a %i × %i screen (rail: %s)', async (width, height, isRail) => {
+        await page.viewport(width, height);
+        try {
+            const element = await render(admin, isRail);
+            // At the bottom of the side menu, as in the app.
+            Object.assign(element.style, { position: 'fixed', bottom: '0', left: '0' });
+
+            await open(element);
+
+            const box = document.querySelector('.ui-menu')!.getBoundingClientRect();
+            expect(box.left).toBeGreaterThanOrEqual(0);
+            expect(box.top).toBeGreaterThanOrEqual(0);
+            expect(box.right).toBeLessThanOrEqual(width);
+            expect(box.bottom).toBeLessThanOrEqual(height);
+        } finally {
+            await page.viewport(414, 896);
+        }
+    });
+
+    it.each([true, false])('is finger-sized on a touch tablet (rail: %s)', async isRail => {
+        await page.viewport(820, 1180);
+        const element = await render(regular, isRail);
+        const restore = applyTouchStyles();
+        try {
+            expect(trigger(element).getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
+        } finally {
+            restore();
+            await page.viewport(414, 896);
+        }
     });
 });
