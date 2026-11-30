@@ -3,6 +3,14 @@
     height: 70vh;
 }
 
+// Half of a tablet or a small window is too narrow for the groups and the list; the rest of the
+// width belongs to the side menu (12rem at most) and the gaps around the panel.
+@media (min-width: 769px) {
+    .notif-shell {
+        width: min(max(600px, 50vw), calc(100vw - 13.5rem));
+    }
+}
+
 .notif-header {
     height: 3.25rem;
 }
