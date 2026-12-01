@@ -21,7 +21,9 @@ ones first, then those of the current project under its name, then the other
 projects. A dot on the icon marks an unread answer, and the date of the last
 change is on the right. Search the list by title with the field on top, start a
 new conversation with **+**, and hide the panel when you want the conversation
-alone (see [Navigation](../using-the-tracker/features.md#navigation)).
+alone (see [Navigation](../using-the-tracker/features.md#navigation)). On a phone
+the list and the conversation take turns, and the arrow in the conversation goes
+back to the list.
 
 ## Starting a conversation
 
@@ -51,7 +53,9 @@ agent** may read in those projects.
   the **Thinking** pill on the answer shows them again.
 - A failed answer ends with an error line and a **Retry** button.
 - The header shows the agent, its state, the tokens and the cost of the
-  conversation, the model and the projects.
+  conversation, the model and the projects. On a phone it shows the agent and its
+  state; the rest is in **Conversation settings** in the **⋮** menu, with pin and
+  delete beside it.
 
 ![The agent answering, with its thinking live](../../site/assets/img/agent-chat-live-thinking.png)
 
