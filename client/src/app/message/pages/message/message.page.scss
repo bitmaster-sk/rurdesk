@@ -11,9 +11,35 @@
         color: var(--ui-color-text-muted);
     }
 
+    // A project or a team without a colour, as in the project switcher.
+    ::ng-deep .initials-avatar {
+        background-color: var(--ui-color-primary);
+        color: var(--ui-color-primary-contrast);
+    }
+
+    .channel-header-heading {
+        flex: 1 1 0;
+        min-width: 0;
+
+        > * {
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+    }
+
+    .channel-header-kind {
+        color: var(--ui-color-text-muted);
+        font-size: var(--font-size-s);
+    }
+
     .channel-header-name {
         font-weight: 700;
         color: var(--ui-color-text);
+
+        @media (max-width: 768px) {
+            font-size: var(--font-size-m);
+        }
     }
 }
 
@@ -42,4 +68,8 @@
     //height: 15vh;
     padding: var(--ui-space) var(--ui-space-l) var(--ui-space-l);
     border-top: 1px solid var(--ui-color-border);
+
+    @media (max-width: 40rem) {
+        padding-inline: var(--ui-space);
+    }
 }

@@ -708,6 +708,7 @@ tabler-icon {
     --ui-toast-radius: var(--ui-radius-md);
     --ui-toast-shadow: 0 4px 16px rgb(0 0 0 / 12%);
     --ui-toast-gap: 0.5rem;
+    --ui-bottom-bar-height: 60px; // main navigation of a phone
     --ui-toast-offset: 1rem; // distance from the viewport corner
     // z-index above .cdk-overlay-container (11000) + gantt (9999) so the toast is
     // topmost. NOT parity with the old baseZIndex — below CDK's 11000 the toast
@@ -935,6 +936,7 @@ html,
 body {
     margin: 0px;
     height: 100vh;
+    height: 100dvh;
     font-family: var(--font-family);
     font-size: 14px;
     color: var(--ui-color-text);

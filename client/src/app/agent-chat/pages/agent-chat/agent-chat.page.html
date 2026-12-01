@@ -1,4 +1,11 @@
-<div class="agent-chat" [class.has-pane]="isNew() || idConversation() !== null">
+<div
+    class="agent-chat"
+    uiListDetail
+    [isDetail]="isNew() || idConversation() !== null"
+    [listLabel]="'AGENT_CHAT.MENU_LABEL' | translate"
+    [listLink]="['/agent-chat']"
+    [listQueryParams]="{ idProject: idProject() }"
+>
     <app-conversation-list
         class="agent-chat-list"
         [conversations]="conversations()"
@@ -17,7 +24,6 @@
             (created)="onCreated($event)"
             (attachRefused)="onAttachRefused($event)"
             (attachFailed)="onAttachFailed($event)"
-            (back)="onBack()"
         />
         } @else if (detail(); as current) {
         <app-conversation-header
@@ -29,7 +35,6 @@
             (pinChange)="onPinConversation(current.conversation.idConversation, $event)"
             (settingsChange)="onChangeSettings(current.conversation.idConversation, $event)"
             (deleteConversation)="onDeleteConversation(current.conversation.idConversation)"
-            (back)="onBack()"
         />
         <ng-template #thinkingLead let-entry let-isContinued="isContinued">
             @if (isContinued) {
@@ -174,6 +179,10 @@
         </div>
         <div class="agent-chat-placeholder" data-testid="agent-chat-placeholder">
             {{ 'AGENT_CHAT.SELECT' | translate }}
+        </div>
+        } @else {
+        <div class="agent-chat-placeholder-head">
+            <ui-side-panel-show [label]="'HOME.SHOW_PANEL' | translate" />
         </div>
         }
     </section>

@@ -3,6 +3,14 @@
     height: 70vh;
 }
 
+// Half of a tablet or a small window is too narrow for the groups and the list; the rest of the
+// width belongs to the side menu (12rem at most) and the gaps around the panel.
+@media (min-width: 769px) {
+    .notif-shell {
+        width: min(max(600px, 50vw), calc(100vw - 13.5rem));
+    }
+}
+
 .notif-header {
     height: 3.25rem;
 }
@@ -63,4 +71,57 @@
     color: var(--ui-color-text-muted);
     font-size: 13px;
     padding: 32px;
+}
+
+@media (max-width: 768px), (pointer: coarse) {
+    .notification-group-btn {
+        min-height: 44px;
+    }
+
+    .notif-shell ::ng-deep .ui-button {
+        min-width: 44px;
+        min-height: 44px;
+    }
+}
+
+//####################################################
+//## PHONE: full screen, the groups above the list
+//####################################################
+@media (max-width: 768px) {
+    .notif-shell {
+        display: flex;
+        flex-direction: column;
+        width: 100%;
+        height: 100%;
+    }
+
+    .notif-sidebar {
+        width: 100%;
+        border-right: 0;
+    }
+
+    .notif-groups {
+        display: flex;
+        flex: none;
+        gap: var(--ui-space-s);
+        overflow: auto hidden;
+        scrollbar-width: none;
+        border-bottom: 1px solid var(--ui-color-border);
+    }
+
+    .notification-group-btn {
+        flex: none;
+        width: auto;
+        max-width: 14rem;
+    }
+
+    .notification-section-label,
+    .notif-divider {
+        display: none;
+    }
+
+    .notif-main {
+        flex: 1;
+        min-height: 0;
+    }
 }

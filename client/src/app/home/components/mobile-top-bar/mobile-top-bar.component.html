@@ -1,0 +1,8 @@
+<header class="bar" data-testid="mobile-top-bar">
+    @if (idProject()) {
+        <app-project-switcher [variant]="ProjectSwitcherVariant.Bar" />
+        <span class="separator" aria-hidden="true">/</span>
+    }
+    <div class="section" data-testid="mobile-top-bar-title">{{ titleKey() | translate }}</div>
+    <app-tracker-control class="timer" [variant]="TrackerControlVariant.Mini" />
+</header>

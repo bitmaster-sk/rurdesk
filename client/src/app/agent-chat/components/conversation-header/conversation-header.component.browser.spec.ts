@@ -4,6 +4,13 @@ import { FormsModule, ReactiveFormsModule } from '@angular/forms';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { provideRouter, RouterModule } from '@angular/router';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
+import {
+    IconAdjustmentsHorizontal,
+    IconPin,
+    IconPinned,
+    IconTrash,
+    provideTablerIcons
+} from '@tabler/icons-angular';
 import { page } from '@vitest/browser/context';
 import { AgentStatus, AgentConversationDetail } from '../../model/agent-conversation.model';
 import {
@@ -12,6 +19,7 @@ import {
     UiButtonStub,
     UiConfirmStub,
     UiDialogStub,
+    UiMenuStub,
     UiSelectStub,
     UiSidePanelShowStub,
     UiTooltipStub
@@ -111,6 +119,7 @@ describe('ConversationHeaderComponent (browser)', () => {
                 UiButtonStub,
                 UiConfirmStub,
                 UiDialogStub,
+                UiMenuStub,
                 UiSelectStub,
                 UiSidePanelShowStub,
                 UiTooltipStub
@@ -502,20 +511,6 @@ describe('ConversationHeaderComponent (browser)', () => {
             return host.querySelector(`[data-testid="${testId}"]`)!.getBoundingClientRect();
         }
 
-        it('offers a back control before the title that tells the page to return to the list', () => {
-            const backs: unknown[] = [];
-            const host = render(detail({}));
-            fixture.componentInstance.back.subscribe(() => backs.push(true));
-
-            const back = host.querySelector<HTMLElement>('[data-testid="chat-header-back"]')!;
-            expect(back.getBoundingClientRect().right).toBeLessThanOrEqual(
-                box(host, 'chat-header-title').left
-            );
-            back.click();
-
-            expect(backs).toEqual([true]);
-        });
-
         // The component specs load no global stylesheet: give the spacing tokens the header uses.
         function withSpacingTokens(): void {
             const style = document.createElement('style');
@@ -545,43 +540,115 @@ describe('ConversationHeaderComponent (browser)', () => {
         }
 
         async function openSettings(host: HTMLElement): Promise<void> {
-            host.querySelector<HTMLElement>('[data-testid="chat-header-settings"]')!.click();
+            host.querySelector<HTMLElement>('[data-testid="chat-header-actions"]')!.click();
+            menu()
+                .model()
+                .find(item => item.labelKey === 'AGENT_CHAT.CONVERSATION_SETTINGS')!.command!();
             await fixture.whenStable();
             fixture.detectChanges();
         }
 
-        it('keeps the title with the settings, pin and delete on one row above one meta line', () => {
+        function menu(): UiMenuStub {
+            return fixture.debugElement
+                .query(debug => debug.name === 'ui-menu')
+                .injector.get(UiMenuStub);
+        }
+
+        it.each([
+            [768, '15px'],
+            [769, '18px']
+        ])('names the conversation at %i px in %s', async (width, size) => {
+            await page.viewport(width, 844);
+            const root = document.documentElement;
+            root.style.setProperty('--font-size-m', '15px');
+            root.style.setProperty('--font-size-l', '18px');
+            onTestFinished(() => {
+                root.style.removeProperty('--font-size-m');
+                root.style.removeProperty('--font-size-l');
+            });
+
+            const title = render(detail({})).querySelector('[data-testid="chat-header-title"]')!;
+
+            expect(getComputedStyle(title).fontSize).toBe(size);
+        });
+
+        it('shows the agent and its status under the title, beside the avatar, in one block with one button', () => {
             withSpacingTokens();
             const host = render(detail({ tokens: 1200, cost: { usd: 0.41, estimated: false } }));
 
+            const avatar = host.querySelector('app-avatar')!.getBoundingClientRect();
             const title = box(host, 'chat-header-title');
-            ['chat-header-settings', 'chat-header-pin', 'chat-header-delete'].forEach(testId => {
-                expect(box(host, testId).top).toBeLessThan(title.bottom);
-            });
-            const meta = [
-                'chat-header-agent',
-                'chat-header-status',
+            const agent = box(host, 'chat-header-agent');
+            const status = box(host, 'chat-header-status');
+            expect(avatar.right).toBeLessThanOrEqual(title.left);
+            expect(agent.left).toBe(title.left);
+            expect(agent.top).toBeGreaterThanOrEqual(title.bottom);
+            expect(status.left).toBeGreaterThanOrEqual(agent.right);
+            expect(status.top).toBeLessThan(agent.bottom);
+            expect(box(host, 'chat-header-actions').left).toBeGreaterThanOrEqual(title.right);
+            expect(host.querySelectorAll('.chat-header-actions button')).toHaveLength(1);
+            expect(host.querySelectorAll('app-avatar')).toHaveLength(1);
+            [
+                'chat-header-pin',
+                'chat-header-delete',
+                'chat-header-updated',
                 'chat-header-tokens',
                 'chat-header-cost'
-            ].map(testId => box(host, testId));
-            meta.forEach(rect => {
-                expect(rect.top).toBeGreaterThanOrEqual(title.bottom);
-                expect(
-                    Math.abs(rect.top + rect.height / 2 - (meta[0].top + meta[0].height / 2))
-                ).toBeLessThan(8);
+            ].forEach(testId => {
+                expect(host.querySelector(`[data-testid="${testId}"]`)).toBeNull();
             });
         });
 
-        it('stays two rows under 120px and inside the width however long the title, agent and chips are', async () => {
+        it('shows the time, tokens and cost in the settings', async () => {
+            const host = await renderSettled(
+                detail({ tokens: 24_180, cost: { usd: 0.41, estimated: false } })
+            );
+
+            await openSettings(host);
+
+            expect(
+                host.querySelector('[data-testid="chat-header-updated"]')!.textContent.trim()
+            ).toContain('11/16/26');
+            expect(
+                [...host.querySelectorAll('[data-testid="chat-header-tokens"]')].map(element =>
+                    element.textContent.trim()
+                )
+            ).toEqual(['24.2k tokens']);
+            expect(host.querySelector('[data-testid="chat-header-cost"]')!.textContent.trim()).toBe(
+                '$0.41'
+            );
+        });
+
+        it('has no timer', () => {
+            expect(render(detail({})).querySelector('app-tracker-control')).toBeNull();
+        });
+
+        it('keeps the link to the task the agent works on', () => {
+            const host = render(
+                detail({
+                    status: {
+                        state: AgentStatusState.Busy,
+                        stage: 'implementation',
+                        idProject: 7,
+                        idIssuePublic: 42
+                    }
+                })
+            );
+
+            expect(issueLink(host)!.getAttribute('href')).toBe('/project/7/issue/42');
+        });
+
+        it('stays one block under 72px and inside the width however long the title, agent and chips are', async () => {
             withSpacingTokens();
             const host = await renderSettled(crowded());
 
-            expect(host.getBoundingClientRect().height).toBeLessThanOrEqual(120);
+            expect(host.getBoundingClientRect().height).toBeLessThanOrEqual(72);
             expect(host.scrollWidth).toBeLessThanOrEqual(host.clientWidth);
             expect(host.getBoundingClientRect().right).toBeLessThanOrEqual(390);
-            const meta = host.querySelector<HTMLElement>('.chat-header-meta')!;
-            expect(meta.scrollWidth).toBeLessThanOrEqual(meta.clientWidth);
-            expect(meta.getBoundingClientRect().height).toBeLessThan(32);
+            expect(box(host, 'chat-header-status').right).toBeLessThanOrEqual(
+                box(host, 'chat-header-actions').left
+            );
+            expect(box(host, 'chat-header-status').width).toBeGreaterThan(50);
         });
 
         it('keeps the model and projects out of the header until the settings open', async () => {
@@ -592,7 +659,16 @@ describe('ConversationHeaderComponent (browser)', () => {
             });
         });
 
-        it('opens the model and projects in a panel from the settings button', async () => {
+        it('names the actions button', () => {
+            const actions = render(detail({})).querySelector(
+                '[data-testid="chat-header-actions"]'
+            )!;
+
+            expect(actions.getAttribute('aria-label')).toBe('AGENT_CHAT.ACTIONS');
+            expect(actions.getAttribute('aria-haspopup')).toBe('menu');
+        });
+
+        it('opens the model and projects in a panel from the menu', async () => {
             const host = await renderSettled(detail({}));
 
             await openSettings(host);
@@ -601,12 +677,6 @@ describe('ConversationHeaderComponent (browser)', () => {
                 expect(host.querySelector(`[data-testid="${testId}"]`)).not.toBeNull();
             });
             expect(host.querySelectorAll('[data-testid="chat-chip"]').length).toBe(2);
-            expect(
-                fixture.debugElement
-                    .query(debug => debug.attributes['data-testid'] === 'chat-header-settings')
-                    .injector.get(UiButtonStub)
-                    .ariaLabel()
-            ).toBe('AGENT_CHAT.CONVERSATION_SETTINGS');
         });
 
         it('changes the model from the panel', async () => {
@@ -685,19 +755,12 @@ describe('ConversationHeaderComponent (browser)', () => {
             await fixture.whenStable();
             fixture.detectChanges();
 
-            expect(host.querySelector('[data-testid="chat-header-settings"]')).toBeNull();
+            expect(host.querySelector('[data-testid="chat-header-actions"]')).toBeNull();
+            ['chat-header-updated', 'chat-header-tokens'].forEach(testId => {
+                expect(host.querySelector(`[data-testid="${testId}"]`)).not.toBeNull();
+            });
             expect(host.querySelector('[data-testid="chat-model-settings"]')).not.toBeNull();
             expect(host.querySelector('[data-testid="chat-chip"]')).not.toBeNull();
-        });
-
-        it('has no back control', async () => {
-            await page.viewport(1280, 800);
-            const host = render(detail({}));
-
-            expect(
-                host.querySelector('[data-testid="chat-header-back"]')!.getBoundingClientRect()
-                    .width
-            ).toBe(0);
         });
     });
 });
@@ -718,7 +781,16 @@ describe('ConversationHeaderComponent model (browser, real select)', () => {
                 AvatarStub,
                 TablerIconStub
             ],
-            providers: [provideRouter([]), provideNoopAnimations()]
+            providers: [
+                provideRouter([]),
+                provideNoopAnimations(),
+                provideTablerIcons({
+                    IconAdjustmentsHorizontal,
+                    IconPin,
+                    IconPinned,
+                    IconTrash
+                })
+            ]
         }).compileComponents();
         const translate = TestBed.inject(TranslateService);
         translate.setTranslation('en', {
@@ -780,11 +852,61 @@ describe('ConversationHeaderComponent model (browser, real select)', () => {
             fixture = TestBed.createComponent(ConversationHeaderComponent);
             fixture.componentRef.setInput('detail', detail({}));
             await settle();
-            (fixture.nativeElement as HTMLElement)
-                .querySelector<HTMLElement>('[data-testid="chat-header-settings"]')!
+            await choose('AGENT_CHAT.CONVERSATION_SETTINGS');
+        }
+
+        const actions = (): HTMLElement =>
+            (fixture.nativeElement as HTMLElement).querySelector(
+                '[data-testid="chat-header-actions"]'
+            )!;
+
+        /** Opens the menu and picks the row with the label. */
+        async function choose(labelKey: string): Promise<void> {
+            actions().click();
+            await settle();
+            expect(actions().getAttribute('aria-expanded')).toBe('true');
+            Array.from(document.querySelectorAll<HTMLElement>('[role="menuitem"]'))
+                .find(row => row.textContent.includes(labelKey))!
                 .click();
             await settle();
+            expect(document.querySelector('[role="menuitem"]')).toBeNull();
         }
+
+        it('pins and unpins from the menu', async () => {
+            fixture = TestBed.createComponent(ConversationHeaderComponent);
+            fixture.componentRef.setInput('detail', detail({}));
+            await settle();
+            const pins: boolean[] = [];
+            fixture.componentInstance.pinChange.subscribe(isPinned => pins.push(isPinned));
+
+            await choose('AGENT_CHAT.PIN');
+            fixture.componentRef.setInput('detail', detail({ pinnedAt: '2026-11-16T11:00:00Z' }));
+            await settle();
+            await choose('AGENT_CHAT.UNPIN');
+
+            expect(pins).toEqual([true, false]);
+        });
+
+        it('deletes from the menu once the owner confirms', async () => {
+            fixture = TestBed.createComponent(ConversationHeaderComponent);
+            fixture.componentRef.setInput('detail', detail({}));
+            await settle();
+            const deletes: unknown[] = [];
+            fixture.componentInstance.deleteConversation.subscribe(() => deletes.push(true));
+
+            await choose('AGENT_CHAT.DELETE');
+            const popup = document.querySelector('.ui-confirm-panel')!;
+            expect(popup.textContent).toContain('AGENT_CHAT.DELETE_CONFIRM');
+            const box = popup.getBoundingClientRect();
+            expect(box.left).toBeGreaterThanOrEqual(0);
+            expect(box.right).toBeLessThanOrEqual(390);
+            expect(deletes).toEqual([]);
+
+            // Template order: reject first, accept second.
+            popup.querySelectorAll<HTMLElement>('button')[1].click();
+            await settle();
+            expect(deletes).toEqual([true]);
+        });
 
         const panel = () => document.querySelector<HTMLElement>('.ui-dialog');
 
@@ -842,36 +964,6 @@ describe('ConversationHeaderComponent model (browser, real select)', () => {
 
             expect(trigger().textContent).toContain('Default (anthropic/claude-sonnet)');
             expect(panel()!.querySelector('[data-testid^="chat-effort"]')).toBeNull();
-        });
-
-        // The component specs load no global stylesheet: give the spacing tokens the header uses.
-        function withSpacingTokens(): void {
-            const style = document.createElement('style');
-            style.textContent =
-                ':root { --ui-space: 0.5rem; --ui-space-s: 0.25rem; --ui-space-l: 1rem; }';
-            document.head.appendChild(style);
-            onTestFinished(() => style.remove());
-        }
-
-        it('lines up the arrow of the back control with the agent avatar below it', async () => {
-            withSpacingTokens();
-            fixture = TestBed.createComponent(ConversationHeaderComponent);
-            fixture.componentRef.setInput('detail', detail({}));
-            await settle();
-            const host = fixture.nativeElement as HTMLElement;
-
-            const back = host
-                .querySelector('[data-testid="chat-header-back"] .ui-button')!
-                .getBoundingClientRect();
-            const avatar = host
-                .querySelector('[data-testid="chat-header-agent"] app-avatar')!
-                .getBoundingClientRect();
-            // The 18px arrow icon sits centred in the button; its stroke starts 3px into the icon.
-            const arrowLeft = back.left + (back.width - 18) / 2 + 3;
-
-            expect(back.width).toBeGreaterThanOrEqual(44);
-            expect(Math.abs(arrowLeft - avatar.left)).toBeLessThanOrEqual(1);
-            expect(back.left).toBeGreaterThanOrEqual(0);
         });
 
         it('labels the context above the projects like the model', async () => {

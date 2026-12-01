@@ -1,7 +1,9 @@
-import { describe, it, expect, beforeEach, onTestFinished } from 'vitest';
+import { afterEach, describe, it, expect, beforeEach, onTestFinished, vi } from 'vitest';
+import { page } from 'vitest/browser';
 import { TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { Component, input, output, signal } from '@angular/core';
-import { ActivatedRoute } from '@angular/router';
+import { ActivatedRoute, Router } from '@angular/router';
 import { RouterTestingModule } from '@angular/router/testing';
 import { BehaviorSubject, NEVER, Observable, Subject, of, throwError } from 'rxjs';
 import { filter } from 'rxjs/operators';
@@ -22,7 +24,13 @@ import { LinkScope } from 'src/app/link/service/link-scope.service';
 import { IconMessages, IconUser, IconUsers, provideTablerIcons } from '@tabler/icons-angular';
 import { MessageEditorStub, TablerIconStub } from 'src/testing/stubs';
 import { UiModule } from 'src/app/ui/ui.module';
+import { UiViewportService } from 'src/app/ui/service/ui-viewport.service';
+// The panel's styles are global (ui.styles.scss) and not loaded by the test setup.
+import 'src/app/ui/components/side-panel/side-panel.styles.scss';
+// The utility classes the page is laid out with.
+import 'src/tailwind.css';
 import { User } from 'src/app/auth/model/user.model';
+import { AvatarComponent } from 'src/app/shared/avatar/avatar.component';
 import { Project } from 'src/app/project/model/project.model';
 import { Team } from 'src/app/team/model/team.model';
 import { Message } from '../../model/message.model';
@@ -75,7 +83,8 @@ function makeParamMap(idRecipient: number, idMessageRecipientType: number) {
 describe('MessagePage mentionCandidates', () => {
     let teamUsersSubject: BehaviorSubject<User[] | null>;
     let projectUsersSubject: BehaviorSubject<User[] | null>;
-    let paramMapSubject: BehaviorSubject<ReturnType<typeof makeParamMap>>;
+    let paramMapSubject: BehaviorSubject<{ get: (key: string) => string | null }>;
+    let markRead$: (idRecipient: number, idType: number) => Observable<null>;
     let unreadSubject: BehaviorSubject<Map<string, Message[]>>;
     let projects: Project[];
     let loadMessages: (idRecipient: number, idType: number) => Observable<Message[]>;
@@ -83,6 +92,7 @@ describe('MessagePage mentionCandidates', () => {
 
     beforeEach(async () => {
         loadMessages = () => of([]);
+        markRead$ = () => of(null);
         teams$ = of([]);
         teamUsersSubject = new BehaviorSubject<User[] | null>(null);
         projectUsersSubject = new BehaviorSubject<User[] | null>(null);
@@ -105,10 +115,11 @@ describe('MessagePage mentionCandidates', () => {
         };
 
         await TestBed.configureTestingModule({
-            declarations: [MessagePage],
+            declarations: [MessagePage, AvatarComponent],
             imports: [
                 TranslateModule.forRoot(),
-                RouterTestingModule,
+                // The list of a phone leaves for /message as the window grows.
+                RouterTestingModule.withRoutes([{ path: 'message', children: [] }]),
                 MessageViewStub,
                 MessageEditorStub,
                 TablerIconStub,
@@ -125,7 +136,8 @@ describe('MessagePage mentionCandidates', () => {
                     useValue: {
                         load$: (idRecipient: number, idType: number) =>
                             loadMessages(idRecipient, idType),
-                        markRead$: () => of(null)
+                        markRead$: (idRecipient: number, idType: number) =>
+                            markRead$(idRecipient, idType)
                     }
                 },
                 {
@@ -416,5 +428,278 @@ describe('MessagePage mentionCandidates', () => {
 
         const current = element.querySelectorAll<HTMLElement>('[aria-current="page"]');
         expect(Array.from(current).map(row => row.title)).toEqual(['Gemini']);
+    });
+
+    it('names the user of a direct chat, and the next chat opened after it', () => {
+        projects = [{ idProject: 7, name: 'Apollo', color: '' }];
+        paramMapSubject.next(makeParamMap(bob.idUser, MessageRecipientType.user));
+        const fixture = TestBed.createComponent(MessagePage);
+        fixture.detectChanges();
+        const name = (): string =>
+            (fixture.nativeElement as HTMLElement)
+                .querySelector('.channel-header-name')!
+                .textContent.trim();
+
+        expect(name()).toBe('Bob');
+
+        paramMapSubject.next(makeParamMap(7, MessageRecipientType.project));
+        fixture.detectChanges();
+        expect(name()).toBe('Apollo');
+
+        paramMapSubject.next(makeParamMap(carol.idUser, MessageRecipientType.user));
+        fixture.detectChanges();
+        expect(name()).toBe('Carol');
+
+        // A chat that is not in the list does not keep the name of the previous one.
+        paramMapSubject.next(makeParamMap(404, MessageRecipientType.project));
+        fixture.detectChanges();
+        expect(name()).toBe('');
+    });
+
+    it('keeps the icon and the name alone in the header of a wide screen', () => {
+        projects = [{ idProject: 7, name: 'Apollo', color: '' }];
+        paramMapSubject.next(makeParamMap(7, MessageRecipientType.project));
+        const fixture = TestBed.createComponent(MessagePage);
+        fixture.detectChanges();
+        const header = (fixture.nativeElement as HTMLElement).querySelector('.channel-header')!;
+
+        expect(header.querySelector('.channel-header-icon')).not.toBeNull();
+        expect(header.querySelector('app-avatar')).toBeNull();
+        expect(header.querySelector('[data-testid="message-header-kind"]')).toBeNull();
+    });
+
+    it.each([390, 1280])('spreads the chat over the whole content at %i px', async width => {
+        await page.viewport(width, 844);
+        onTestFinished(async () => {
+            await page.viewport(1280, 800);
+        });
+        const root = document.documentElement;
+        const tokens = { '--ui-space': '8px', '--ui-space-l': '14px' };
+        Object.entries(tokens).forEach(([key, value]) => root.style.setProperty(key, value));
+        onTestFinished(() => {
+            Object.keys(tokens).forEach(key => root.style.removeProperty(key));
+        });
+        projects = [{ idProject: 7, name: 'Apollo', color: '' }];
+        paramMapSubject.next(makeParamMap(7, MessageRecipientType.project));
+        const fixture = TestBed.createComponent(MessagePage);
+        fixture.detectChanges();
+        const element = fixture.nativeElement as HTMLElement;
+        const box = (selector: string): DOMRect =>
+            element.querySelector(selector)!.getBoundingClientRect();
+        const left = width === 390 ? 0 : box('ui-side-panel').right;
+        const inset = width === 390 ? 8 : 14;
+
+        for (const selector of ['.channel-header', '.message-editor']) {
+            expect(box(selector).left).toBe(left);
+            expect(box(selector).right).toBe(width);
+        }
+        expect(getComputedStyle(element.querySelector('.message-editor')!).paddingLeft).toBe(
+            `${inset}px`
+        );
+        expect(getComputedStyle(element.querySelector('.message-editor')!).paddingRight).toBe(
+            `${inset}px`
+        );
+    });
+
+    describe('on a phone', () => {
+        const NO_PARAMS = { get: () => null };
+
+        beforeEach(() => page.viewport(390, 844));
+
+        afterEach(async () => {
+            vi.useRealTimers();
+            await page.viewport(1280, 800);
+        });
+
+        function isShown(element: HTMLElement, selector: string): boolean {
+            const found = element.querySelector(selector);
+            return found !== null && found.getBoundingClientRect().width > 0;
+        }
+
+        it('shows the list alone at its own address, loads no chat and reads nothing', async () => {
+            vi.useFakeTimers({ toFake: ['setTimeout', 'setInterval', 'Date'] });
+            const loaded = vi.fn(() => of([unreadMessage(1)]));
+            loadMessages = loaded;
+            markRead$ = vi.fn(() => of(null));
+            projects = [{ idProject: 7, name: 'Apollo', color: '' }];
+            paramMapSubject.next(NO_PARAMS);
+
+            const fixture = TestBed.createComponent(MessagePage);
+            fixture.detectChanges();
+            await vi.advanceTimersByTimeAsync(2000);
+
+            const element = fixture.nativeElement as HTMLElement;
+            expect(isShown(element, '[data-testid="message-conversation"]')).toBe(true);
+            expect(element.querySelector('[aria-current="page"]')).toBeNull();
+            expect(isShown(element, '.channel-header')).toBe(false);
+            expect(loaded).not.toHaveBeenCalled();
+            expect(markRead$).not.toHaveBeenCalled();
+        });
+
+        it('shows an open chat alone and links back to the list', () => {
+            projects = [{ idProject: 7, name: 'Apollo', color: '' }];
+            paramMapSubject.next(makeParamMap(7, MessageRecipientType.project));
+
+            const fixture = TestBed.createComponent(MessagePage);
+            fixture.detectChanges();
+
+            const element = fixture.nativeElement as HTMLElement;
+            const back = element.querySelector('[data-testid="list-detail-back"]')!;
+            expect(isShown(element, 'ui-side-panel')).toBe(false);
+            expect(isShown(element, '.channel-header')).toBe(true);
+            expect(back.getAttribute('aria-label')).toBe('HOME.MESSAGES');
+            expect(back.getAttribute('href')).toBe('/message/list');
+            expect(element.scrollWidth).toBeLessThanOrEqual(element.clientWidth);
+        });
+
+        it.each([
+            {
+                kind: 'project',
+                id: 7,
+                type: MessageRecipientType.project,
+                name: 'Apollo Core',
+                label: 'MESSAGE.KIND.PROJECT',
+                color: '#101010',
+                initials: 'AC'
+            },
+            {
+                kind: 'team',
+                id: 42,
+                type: MessageRecipientType.team,
+                name: 'Backend',
+                label: 'MESSAGE.KIND.TEAM',
+                color: '#202020',
+                initials: 'BA'
+            },
+            {
+                kind: 'user',
+                id: 2,
+                type: MessageRecipientType.user,
+                name: 'Bob',
+                label: 'MESSAGE.KIND.DIRECT',
+                color: '#bbb',
+                initials: null
+            }
+        ])('shows the avatar of a $kind chat beside its name and kind', async chat => {
+            projects = [{ idProject: 7, name: 'Apollo Core', color: '#101010' }];
+            teams$ = of([{ idTeam: 42, name: 'Backend', color: '#202020' }]);
+            paramMapSubject.next(makeParamMap(chat.id, chat.type));
+            const fixture = TestBed.createComponent(MessagePage);
+            fixture.detectChanges();
+            const header = (fixture.nativeElement as HTMLElement).querySelector('.channel-header')!;
+            const avatar = fixture.debugElement.query(By.directive(AvatarComponent));
+            const stub = avatar.componentInstance as AvatarComponent;
+
+            expect(stub.name()).toBe(chat.name);
+            expect(stub.radius()).toBe(stub.width() / 2);
+            expect(stub.bgColor()).toBe(chat.color);
+            expect(stub.manualInitials() ?? null).toBe(chat.initials);
+            const name = header.querySelector('.channel-header-name')!;
+            const kind = header.querySelector('[data-testid="message-header-kind"]')!;
+            expect(name.textContent.trim()).toBe(chat.name);
+            expect(kind.textContent.trim()).toBe(chat.label);
+            expect(kind.getBoundingClientRect().top).toBeGreaterThanOrEqual(
+                name.getBoundingClientRect().bottom
+            );
+            expect(header.querySelector('.channel-header-icon')).toBeNull();
+        });
+
+        it('gives a project without a colour the primary one, like the project switcher', () => {
+            const root = document.documentElement;
+            root.style.setProperty('--ui-color-primary', 'rgb(1, 2, 3)');
+            root.style.setProperty('--ui-color-primary-contrast', 'rgb(4, 5, 6)');
+            onTestFinished(() => {
+                root.style.removeProperty('--ui-color-primary');
+                root.style.removeProperty('--ui-color-primary-contrast');
+            });
+            projects = [{ idProject: 7, name: 'Apollo', color: '' }];
+            paramMapSubject.next(makeParamMap(7, MessageRecipientType.project));
+            const fixture = TestBed.createComponent(MessagePage);
+            fixture.detectChanges();
+
+            const style = getComputedStyle(
+                (fixture.nativeElement as HTMLElement).querySelector('.initials-avatar')!
+            );
+            expect(style.backgroundColor).toBe('rgb(1, 2, 3)');
+            expect(style.color).toBe('rgb(4, 5, 6)');
+        });
+
+        it('has no timer in the header', () => {
+            projects = [{ idProject: 7, name: 'Apollo', color: '' }];
+            paramMapSubject.next(makeParamMap(7, MessageRecipientType.project));
+            const fixture = TestBed.createComponent(MessagePage);
+            fixture.detectChanges();
+
+            expect(
+                (fixture.nativeElement as HTMLElement).querySelector('app-tracker-control')
+            ).toBeNull();
+        });
+
+        it('cuts a long name of a chat instead of widening the page', async () => {
+            projects = [{ idProject: 7, name: 'Apollo '.repeat(40), color: '' }];
+            paramMapSubject.next(makeParamMap(7, MessageRecipientType.project));
+            const fixture = TestBed.createComponent(MessagePage);
+            fixture.detectChanges();
+            const header = (fixture.nativeElement as HTMLElement).querySelector('.channel-header')!;
+
+            expect(header.scrollWidth).toBeLessThanOrEqual(header.clientWidth);
+            expect(header.getBoundingClientRect().height).toBeLessThanOrEqual(72);
+        });
+
+        it.each([
+            [768, '15px'],
+            [769, '14px']
+        ])('names the open chat at %i px in %s', async (width, size) => {
+            await page.viewport(width, 844);
+            const root = document.documentElement;
+            root.style.setProperty('--font-size-m', '15px');
+            onTestFinished(() => {
+                root.style.removeProperty('--font-size-m');
+            });
+            projects = [{ idProject: 7, name: 'Apollo', color: '' }];
+            paramMapSubject.next(makeParamMap(7, MessageRecipientType.project));
+
+            const fixture = TestBed.createComponent(MessagePage);
+            fixture.nativeElement.style.fontSize = '14px';
+            fixture.detectChanges();
+
+            const name = (fixture.nativeElement as HTMLElement).querySelector(
+                '.channel-header-name'
+            )!;
+            expect(getComputedStyle(name).fontSize).toBe(size);
+        });
+
+        it('opens the last chat when the window grows past a phone', async () => {
+            const navigate = vi
+                .spyOn(TestBed.inject(Router), 'navigateByUrl')
+                .mockResolvedValue(true);
+            paramMapSubject.next(NO_PARAMS);
+            const fixture = TestBed.createComponent(MessagePage);
+            fixture.detectChanges();
+            expect(navigate).not.toHaveBeenCalled();
+
+            await page.viewport(820, 1180);
+            const viewport = TestBed.inject(UiViewportService);
+            await vi.waitFor(() => expect(viewport.isPhone()).toBe(false));
+            fixture.detectChanges();
+
+            expect(navigate).toHaveBeenCalledExactlyOnceWith('/message', { replaceUrl: true });
+        });
+
+        it('stays in an open chat when the window grows past a phone', async () => {
+            const navigate = vi
+                .spyOn(TestBed.inject(Router), 'navigateByUrl')
+                .mockResolvedValue(true);
+            paramMapSubject.next(makeParamMap(7, MessageRecipientType.project));
+            const fixture = TestBed.createComponent(MessagePage);
+            fixture.detectChanges();
+
+            await page.viewport(820, 1180);
+            const viewport = TestBed.inject(UiViewportService);
+            await vi.waitFor(() => expect(viewport.isPhone()).toBe(false));
+            fixture.detectChanges();
+
+            expect(navigate).not.toHaveBeenCalled();
+        });
     });
 });

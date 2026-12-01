@@ -149,3 +149,24 @@ span.flatpickr-weekday {
         background: var(--ui-datepicker-inrange-bg);
     }
 }
+
+// A calendar in a bottom sheet takes the width of the phone; flatpickr sets its own inline.
+.ui-sheet-pane .flatpickr-calendar.inline {
+    width: 100% !important;
+
+    .flatpickr-rContainer {
+        flex: 1;
+        min-width: 0;
+    }
+
+    .flatpickr-days,
+    .dayContainer {
+        width: 100%;
+        min-width: 0;
+        max-width: none;
+    }
+
+    .flatpickr-day {
+        max-width: none;
+    }
+}

@@ -166,3 +166,9 @@
         color: var(--ui-red-500);
     }
 }
+
+@media (max-width: 768px) {
+    .qap {
+        width: 100%;
+    }
+}

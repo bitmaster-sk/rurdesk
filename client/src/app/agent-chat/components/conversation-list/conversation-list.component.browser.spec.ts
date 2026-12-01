@@ -6,6 +6,7 @@ import { IconPin, IconPinned, IconRobot, provideTablerIcons } from '@tabler/icon
 import { afterEach, describe, expect, it } from 'vitest';
 import { userEvent } from 'vitest/browser';
 import { UiModule } from 'src/app/ui/ui.module';
+import { applyMediaStyles } from 'src/testing/media';
 import { TablerIconStub } from 'src/testing/stubs';
 import { AgentConversationListItem } from '../../model/agent-conversation.model';
 import { ConversationListComponent } from './conversation-list.component';
@@ -93,6 +94,69 @@ describe('ConversationListComponent', () => {
         expect(host.querySelector('[data-testid="chat-list-item-unread"]')!.textContent).toContain(
             'AGENT_CHAT.UNREAD'
         );
+    });
+
+    it('marks the unread conversation beside its icon, where the row menu does not cover it', async () => {
+        const host = render();
+        const rows = Array.from(
+            host.querySelectorAll<HTMLElement>('[data-testid="chat-list-item"]')
+        );
+        const unread = rows[2];
+        const dot = unread.querySelector<HTMLElement>('[data-testid="chat-list-item-unread"]')!;
+        const icon = unread.querySelector('tabler-icon')!.getBoundingClientRect();
+        const label = (row: HTMLElement): HTMLElement =>
+            row.querySelector<HTMLElement>('.ui-side-panel-row-label')!;
+
+        expect(host.querySelectorAll('[data-testid="chat-list-item-unread"]')).toHaveLength(1);
+        const box = dot.getBoundingClientRect();
+        expect(box.width).toBe(8);
+        expect(box.height).toBe(8);
+        // Over the top right corner of the icon, mostly outside it.
+        expect(box.left).toBeGreaterThan(icon.right - box.width / 2 - 1);
+        expect(box.top).toBeLessThan(icon.top);
+        expect(box.right).toBeLessThan(label(unread).getBoundingClientRect().left);
+
+        // The mark moves nothing: labels start in one line, rows are equally high.
+        for (const row of rows) {
+            expect(label(row).getBoundingClientRect().left).toBe(
+                label(unread).getBoundingClientRect().left
+            );
+            expect(row.getBoundingClientRect().height).toBe(unread.getBoundingClientRect().height);
+        }
+        expect(unread.textContent).toContain('3 Nov');
+
+        await userEvent.hover(unread);
+        expect(getComputedStyle(dot).visibility).toBe('visible');
+    });
+
+    it('keeps the unread mark in view on touch, where the row menu always shows', () => {
+        const host = render();
+        const dot = host.querySelector<HTMLElement>('[data-testid="chat-list-item-unread"]')!;
+        const item = dot.closest<HTMLElement>('ui-side-panel-item')!;
+        const restore = applyMediaStyles(/\(hover:\s*none\)/g);
+
+        try {
+            const actions = item.querySelector<HTMLElement>(
+                '[data-testid="chat-list-item-actions"]'
+            )!;
+            expect(getComputedStyle(actions.parentElement!).opacity).toBe('1');
+            expect(getComputedStyle(dot).visibility).toBe('visible');
+            expect(dot.getBoundingClientRect().right).toBeLessThan(
+                actions.getBoundingClientRect().left
+            );
+        } finally {
+            restore();
+        }
+    });
+
+    it('names the unread conversation like the read one', () => {
+        const host = render();
+        const [, read, unread] = Array.from(
+            host.querySelectorAll<HTMLElement>('[data-testid="chat-list-item"]')
+        ).map(row => getComputedStyle(row));
+
+        expect(unread.color).toBe(read.color);
+        expect(unread.fontWeight).toBe(read.fontWeight);
     });
 
     it('finds a conversation by title', () => {

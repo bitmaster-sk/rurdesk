@@ -10,7 +10,8 @@ How to use the platform day to day. For the agent workflow see
 
 ## Navigation
 
-Every page shares one menu on the left. There is no top bar.
+Every page shares one menu on the left. There is no top bar. Phones and tablets
+have [their own navigation](#on-a-phone).
 
 ![The left menu: project picker and project links on top, the timer, then Notifications, Messages, Agent chat and the user at the bottom](../../site/assets/img/navigation.png)
 
@@ -44,6 +45,40 @@ the page tree, the list of chats, the list of conversations. Its
 **Hide panel** button gives the content the whole width; the button that brings
 it back sits at the top left of the content. The choice applies to all three
 and the browser remembers it.
+
+### On a phone
+
+In a window up to 768 px wide the menu gives way to two bars:
+
+- The **top bar** holds the project picker, the name of the section and, while
+  a timer runs, its pulsing icon. Tap the icon for the time. In an open chat the
+  header of the chat takes the place of the top bar; the timer is then under
+  **More**.
+- The **bottom bar** holds **Tasks**, **Wiki**, **Messages**, **Agent chat** and
+  **More**, and stays on every page. Tasks opens the view you used last in the
+  project: Table, Board, Calendar or Gantt. A dot on More means unread
+  notifications.
+
+![The wiki list, a project chat and the More menu on a phone](../../site/assets/img/navigation-phone.png)
+
+**More** opens the whole left menu from the bottom of the screen, with search on
+top. Close it with a tap outside, by dragging it down or with <kbd>Esc</kbd>.
+Other menus and popovers open from the bottom as well, and notifications fill
+the screen.
+
+Wiki, Messages and Agent chat show either the list or what you opened. The arrow
+at the top left goes back to the list. The filter of the list is at the bottom,
+with the **+** button beside it.
+
+### On a tablet
+
+On a touch screen 769 to 1199 px wide the menu starts folded into the rail of
+icons. Unfold it with **Expand menu**; the tablet remembers this separately from
+wider windows. The wiki tree and the lists of chats stay beside the content.
+A window of the same width on a computer with a mouse or a touchpad keeps the
+menu as it is.
+
+![The rail of icons and the wiki tree beside a page on a tablet](../../site/assets/img/navigation-tablet.png)
 
 ## Project overview
 

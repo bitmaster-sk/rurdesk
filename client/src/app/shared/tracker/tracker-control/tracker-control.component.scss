@@ -30,6 +30,41 @@
     }
 }
 
+// In the bar of a phone: the pulsing icon alone, its touch area 44px.
+:host(.tracker-control--mini) {
+    .tracker-ctl {
+        width: 32px;
+        height: 32px;
+        border: 0;
+        border-radius: 999px;
+        overflow: visible;
+    }
+
+    .ctl-clock {
+        position: relative;
+        flex: 1;
+        justify-content: center;
+        padding: 0;
+        border-radius: 999px;
+
+        &::after {
+            content: '';
+            position: absolute;
+            inset: -6px;
+        }
+    }
+
+    .ctl-digits {
+        display: none;
+    }
+
+    .tt-dot,
+    .tt-dot::before {
+        width: 18px;
+        height: 18px;
+    }
+}
+
 .tracker-ctl {
     --tt-accent: var(--ui-color-primary);
     display: inline-flex;
@@ -374,5 +409,62 @@
 @media (prefers-reduced-motion: reduce) {
     .tp-bar.is-now {
         animation: none;
+    }
+}
+
+// Fingers need 44px inside the border; the toolbar variant keeps its size.
+@media (max-width: 768px), (pointer: coarse) {
+    :host(.tracker-control--side),
+    :host(.tracker-control--rail) {
+        .tracker-ctl {
+            height: 46px;
+        }
+
+        .ctl-quick {
+            justify-content: center;
+            min-width: 44px;
+        }
+
+        .ctl-clock {
+            gap: var(--ui-space);
+        }
+
+        .tt-dot {
+            width: 22px;
+            height: 22px;
+        }
+
+        .tt-dot::before {
+            width: 18px;
+            height: 18px;
+        }
+    }
+}
+
+@media (max-width: 768px), (pointer: coarse) {
+    .tp-title {
+        display: flex;
+        align-items: center;
+        min-height: 44px;
+    }
+
+    .tp-note input {
+        min-height: 44px;
+    }
+
+    .tp-action,
+    .tp-submit {
+        height: 44px;
+    }
+}
+
+@media (max-width: 768px) {
+    .tracker-panel {
+        min-width: 0;
+    }
+
+    .tp-body,
+    .tp-actions {
+        flex-wrap: wrap;
     }
 }

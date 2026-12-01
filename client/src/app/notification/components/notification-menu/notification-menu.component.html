@@ -1,3 +1,3 @@
-<ui-popover #overlay panelClass="notif-overlay-panel" placement="right">
-    <app-notification-center />
+<ui-popover #overlay panelClass="notif-overlay-panel" placement="right" (closed)="closed.emit()">
+    <app-notification-center (closed)="overlay.hide()" />
 </ui-popover>

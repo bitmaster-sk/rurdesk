@@ -166,3 +166,22 @@
         animation: none;
     }
 }
+
+// On a phone a toast keeps off the bottom bar, and off the composer and the header of a conversation.
+@media (max-width: 768px) {
+    body:has(.shell--bottom-bar) .ui-toast-container {
+        bottom: calc(
+            var(--ui-bottom-bar-height) + env(safe-area-inset-bottom) + var(--ui-toast-offset)
+        );
+    }
+
+    body:has(.shell--conversation) .ui-toast-container {
+        top: calc(48px + 3.25rem + var(--ui-toast-offset));
+        bottom: auto;
+    }
+
+    // Under the header alone.
+    body:has(.shell--own-header) .ui-toast-container {
+        top: calc(60px + var(--ui-toast-offset));
+    }
+}

@@ -1,15 +1,21 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Component, WritableSignal, input, signal } from '@angular/core';
+import { RouterTestingHarness } from '@angular/router/testing';
 import { Router, RouterLink, RouterLinkActive, RouterOutlet, provideRouter } from '@angular/router';
 import { TranslateLoader, TranslateModule } from '@ngx-translate/core';
 import { Observable, Subject, of, throwError } from 'rxjs';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
+import { page } from 'vitest/browser';
 import { TablerIconStub, UiButtonStub, UiLoaderStub, UiTooltipStub } from 'src/testing/stubs';
+import { applyTouchQueries } from 'src/testing/touch';
+import { WikiEditLeaveGuard } from '../../wiki-edit-leave.guard';
 import { WikiApi } from '../../api/wiki.api.service';
 import { WikiSearchHit } from '../../model/wiki-tree.model';
 import { WikiLayoutStore } from '../../store/wiki-layout.store';
 import { WikiTreeStore } from '../../store/wiki-tree.store';
 import { WikiShellPage } from './wiki-shell.page';
+import { UiListDetailDirective } from 'src/app/ui/components/side-panel/list-detail.directive';
+import { UiSidePanelShowComponent } from 'src/app/ui/components/side-panel/components/side-panel-show/side-panel-show.component';
 import { UiSidePanelComponent } from 'src/app/ui/components/side-panel/side-panel.component';
 import { UiSidePanelRowComponent } from 'src/app/ui/components/side-panel/components/side-panel-row/side-panel-row.component';
 import { UiSidePanelSectionComponent } from 'src/app/ui/components/side-panel/components/side-panel-section/side-panel-section.component';
@@ -28,6 +34,18 @@ class WikiTreeStub {
     public readonly canEdit = input<boolean>(false);
 }
 
+@Component({ standalone: false, template: '<ui-side-panel-show label="Show" />Detail' })
+class DetailStub {}
+
+@Component({ standalone: false, template: '<ui-side-panel-show label="Show" />Edit' })
+class EditStub {
+    public readonly isLeaveConfirmed = new Subject<boolean>();
+
+    public confirmLeave$(): Observable<boolean> {
+        return this.isLeaveConfirmed;
+    }
+}
+
 class EmptyLoader implements TranslateLoader {
     public getTranslation(): Observable<Record<string, string>> {
         return of({});
@@ -44,13 +62,17 @@ const hit: WikiSearchHit = {
     score: 1
 };
 
-async function render(
+async function configure(
     responses: Subject<WikiSearchHit[]>,
     loadTree$: () => Observable<unknown> = () => of(null)
-): Promise<ComponentFixture<WikiShellPage>> {
+): Promise<void> {
     await TestBed.configureTestingModule({
         declarations: [
             WikiShellPage,
+            DetailStub,
+            EditStub,
+            UiListDetailDirective,
+            UiSidePanelShowComponent,
             UiSidePanelComponent,
             UiSidePanelSectionComponent,
             UiSidePanelRowComponent
@@ -69,7 +91,21 @@ async function render(
             WikiTreeStub
         ],
         providers: [
-            provideRouter([{ path: '**', children: [] }]),
+            provideRouter([
+                {
+                    path: 'project/:idProject/wiki',
+                    component: WikiShellPage,
+                    children: [
+                        {
+                            path: 'project/:slug/edit',
+                            component: EditStub,
+                            canDeactivate: [WikiEditLeaveGuard.canDeactivate]
+                        },
+                        { path: '**', component: DetailStub }
+                    ]
+                },
+                { path: '**', children: [] }
+            ]),
             { provide: WikiApi, useValue: { search$: () => responses } },
             {
                 provide: WikiTreeStore,
@@ -86,6 +122,13 @@ async function render(
             }
         ]
     }).compileComponents();
+}
+
+async function render(
+    responses: Subject<WikiSearchHit[]>,
+    loadTree$?: () => Observable<unknown>
+): Promise<ComponentFixture<WikiShellPage>> {
+    await configure(responses, loadTree$);
     const fixture = TestBed.createComponent(WikiShellPage);
     fixture.detectChanges();
     return fixture;
@@ -115,15 +158,10 @@ async function waitForDebounce(fixture: ComponentFixture<WikiShellPage>): Promis
     fixture.detectChanges();
 }
 
-function stubOverlay(matches: boolean): void {
-    vi.spyOn(window, 'matchMedia').mockReturnValue({
-        matches,
-        addEventListener: () => undefined
-    } as unknown as MediaQueryList);
-}
-
-beforeEach(() => stubOverlay(false));
-afterEach(() => vi.restoreAllMocks());
+afterEach(async () => {
+    vi.restoreAllMocks();
+    await page.viewport(1280, 800);
+});
 
 describe('WikiShellPage search', () => {
     it('shows a loader instead of "nothing found" until the answer arrives', async () => {
@@ -225,7 +263,7 @@ describe('WikiShellPage tree toggle', () => {
 });
 
 describe('WikiShellPage tree on narrow screens', () => {
-    beforeEach(() => stubOverlay(true));
+    beforeEach(() => page.viewport(900, 800));
 
     it('lays the tree over the page instead of squeezing it and closes it on a tap outside', async () => {
         const fixture = await render(new Subject<WikiSearchHit[]>());
@@ -254,5 +292,103 @@ describe('WikiShellPage tree on narrow screens', () => {
         await TestBed.inject(Router).navigateByUrl('/project/1/wiki/project/deploy');
         fixture.detectChanges();
         expect(isTreeShown(fixture)).toBe(false);
+    });
+});
+
+describe('WikiShellPage on a tablet', () => {
+    it('keeps the tree beside the page, without an overlay', async () => {
+        onTestFinished(applyTouchQueries());
+        await page.viewport(820, 1180);
+        const fixture = await render(new Subject<WikiSearchHit[]>());
+        TestBed.inject(WikiLayoutStore).show();
+        fixture.detectChanges();
+
+        const nav = find(fixture, 'wiki-nav')!;
+        expect(getComputedStyle(nav).position).not.toBe('absolute');
+        expect(find(fixture, 'wiki-nav-backdrop')).toBeNull();
+        expect(
+            (fixture.nativeElement as HTMLElement)
+                .querySelector('.wiki-main')!
+                .getBoundingClientRect().left
+        ).toBe(nav.getBoundingClientRect().right);
+    });
+});
+
+describe('WikiShellPage on a phone', () => {
+    let harness: RouterTestingHarness;
+
+    const shown = (selector: string): boolean => {
+        const element = harness.routeNativeElement!.querySelector(selector);
+        return element !== null && element.getBoundingClientRect().width > 0;
+    };
+    const back = (): HTMLElement =>
+        harness.routeNativeElement!.querySelector<HTMLElement>('[data-testid="list-detail-back"]')!;
+
+    async function open(url: string): Promise<void> {
+        await page.viewport(390, 844);
+        await configure(new Subject<WikiSearchHit[]>());
+        harness = await RouterTestingHarness.create();
+        await harness.navigateByUrl(url);
+        harness.detectChanges();
+    }
+
+    it.each(['/project/1/wiki', '/project/1/wiki?from=mail'])('shows the list at %s', async url => {
+        await open(url);
+
+        expect(shown('[data-testid="wiki-nav"]')).toBe(true);
+        expect(shown('[data-testid="wiki-nav-backdrop"]')).toBe(false);
+        expect(shown('.wiki-main')).toBe(false);
+        expect(
+            harness
+                .routeNativeElement!.querySelector('[data-testid="wiki-search"]')!
+                .getBoundingClientRect().top
+        ).toBeGreaterThan(
+            harness
+                .routeNativeElement!.querySelector('[data-testid="wiki-trash-link"]')!
+                .getBoundingClientRect().top
+        );
+    });
+
+    it.each([
+        'project/deploy',
+        'instance/deploy',
+        'project/deploy/edit',
+        'project/deploy/history',
+        'new',
+        'trash',
+        'proposals',
+        'proposals/3'
+    ])('shows %s alone and links back to the list', async path => {
+        await open(`/project/1/wiki/${path}`);
+        expect(shown('[data-testid="wiki-nav"]')).toBe(false);
+        expect(shown('.wiki-main')).toBe(true);
+        expect(back().getAttribute('aria-label')).toBe('HOME.WIKI');
+        expect(back().getAttribute('href')).toBe('/project/1/wiki');
+    });
+
+    it('goes back to the list', async () => {
+        await open('/project/1/wiki/trash');
+
+        back().click();
+        await vi.waitFor(() => expect(TestBed.inject(Router).url).toBe('/project/1/wiki'));
+        harness.detectChanges();
+
+        expect(shown('[data-testid="wiki-nav"]')).toBe(true);
+        expect(shown('.wiki-main')).toBe(false);
+    });
+
+    it('asks before the way back drops an unsaved edit', async () => {
+        await open('/project/1/wiki/project/deploy/edit');
+        const edit = harness.routeDebugElement!.query(
+            debug => debug.componentInstance instanceof EditStub
+        ).componentInstance as EditStub;
+
+        back().click();
+        await vi.waitFor(() => expect(edit.isLeaveConfirmed.observed).toBe(true));
+        edit.isLeaveConfirmed.next(false);
+        await harness.fixture.whenStable();
+
+        expect(TestBed.inject(Router).url).toBe('/project/1/wiki/project/deploy/edit');
+        expect(shown('.wiki-main')).toBe(true);
     });
 });

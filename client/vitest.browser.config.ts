@@ -41,6 +41,8 @@ export default defineConfig({
             enabled: true,
             provider: playwright(),
             headless: true,
+            // A desktop; the default of 414 × 896 is a phone, where menus and popovers are sheets.
+            viewport: { width: 1280, height: 800 },
             instances: [{ browser: 'chromium' }]
         }
     }

@@ -218,12 +218,6 @@ export class AgentChatPage implements OnInit {
             .subscribe(notice => this.onThinking(notice.payload as AgentThinkingNotice | null));
     }
 
-    protected onBack(): void {
-        void this.router.navigate(['/agent-chat'], {
-            queryParams: { idProject: this.idProject() }
-        });
-    }
-
     protected onCreated(conversation: AgentConversation): void {
         this.unreadStore.notifyChanged();
         this.listRequest.next();

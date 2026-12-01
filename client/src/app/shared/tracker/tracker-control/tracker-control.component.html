@@ -18,8 +18,8 @@
             <span class="tt-dot"></span>
             <span class="ctl-digits">{{ elapsedLabel() }}</span>
         </button>
-        <!-- The side menu has no room for it; the details popover links the issue. -->
-        @if (!isSide()) {
+        <!-- The side menu and the phone have no room for it; the details popover links the issue. -->
+        @if (!isSide() && !isMini()) {
             <a
                 class="ctl-ref"
                 data-testid="tracker-control-issue-link"
@@ -31,8 +31,8 @@
                 <tabler-icon class="ctl-arrow" icon="arrow-up-right" [size]="12" />
             </a>
         }
-        <!-- The rail has room for the clock only; the details pause and resume. -->
-        @if (!isRail()) {
+        <!-- The rail and the phone have room for the clock only; the details pause and resume. -->
+        @if (!isRail() && !isMini()) {
             <button
                 type="button"
                 class="ctl-quick"

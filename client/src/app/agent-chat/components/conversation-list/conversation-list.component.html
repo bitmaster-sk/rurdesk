@@ -41,17 +41,16 @@
                     >
                         @if (conversation.isUnread) {
                             <span
-                                uiRowTrail
+                                uiRowBadge
                                 class="ui-side-panel-dot"
                                 data-testid="chat-list-item-unread"
                             >
                                 <span class="sr-only">{{ 'AGENT_CHAT.UNREAD' | translate }}</span>
                             </span>
-                        } @else {
-                            <span uiRowTrail class="ui-side-panel-meta">
-                                {{ conversation.updatedAt | date: 'd MMM' }}
-                            </span>
                         }
+                        <span uiRowTrail class="ui-side-panel-meta">
+                            {{ conversation.updatedAt | date: 'd MMM' }}
+                        </span>
                     </a>
                     <button
                         uiRowActions

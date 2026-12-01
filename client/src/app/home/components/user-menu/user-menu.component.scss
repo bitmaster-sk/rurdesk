@@ -65,3 +65,10 @@
     flex-shrink: 0;
     color: var(--ui-color-text-muted);
 }
+
+// Fingers need 44px.
+@media (max-width: 768px), (pointer: coarse) {
+    .user-trigger {
+        min-height: 44px;
+    }
+}

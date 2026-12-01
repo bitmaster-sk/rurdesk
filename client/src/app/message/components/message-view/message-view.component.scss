@@ -101,10 +101,11 @@
             display: none;
         }
 
-        .edit-btn {
-            padding: var(--ui-space-xs);
-            height: 1.5rem;
+        // The button itself: a smaller host would let it reach past the row.
+        .edit-btn ::ng-deep .ui-button {
             width: 1.5rem;
+            height: 1.5rem;
+            padding: 0;
         }
     }
 }

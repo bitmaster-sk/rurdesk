@@ -1,4 +1,16 @@
-@if (control.isHidden()) {
+@if (isPhone()) {
+    @if (listDetail; as list) {
+        <a
+            class="ui-side-panel-button ui-list-detail-back"
+            data-testid="list-detail-back"
+            [attr.aria-label]="list.listLabel()"
+            [routerLink]="list.listLink()"
+            [queryParams]="list.listQueryParams()"
+        >
+            <tabler-icon icon="chevron-left" aria-hidden="true" [size]="20" />
+        </a>
+    }
+} @else if (control.isHidden()) {
     <button
         type="button"
         class="ui-side-panel-button"

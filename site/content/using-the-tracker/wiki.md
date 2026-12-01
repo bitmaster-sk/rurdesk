@@ -15,9 +15,10 @@ for reading; the button that brings it back sits at the top left of the page,
 and the browser remembers the choice (see
 [Navigation](./features.md#navigation)). Folding the main menu into icons with
 <kbd>[</kbd> gives the page more room as well.
-On a tablet or phone the tree starts hidden and opens over the page instead of
-squeezing it, across the whole screen on a phone. Picking a page or tapping
-outside the tree closes it again.
+In a window 769 to 1024 px wide on a computer the tree starts hidden and opens
+over the page instead of squeezing it. Picking a page or clicking outside the
+tree closes it again. On a tablet the tree stays beside the page. On a phone
+**Wiki** shows the tree alone, and the arrow on a page goes back to it.
 
 ![A wiki page with the page tree on the left, a callout and a table in the text, and the linked tasks on the right](../../site/assets/img/wiki-page.png)
 
@@ -45,6 +46,7 @@ Pages are shown at a comfortable reading width; the full width button next to
 the choice. Pages nest without a depth limit. Long titles wrap instead of being cut, and
 each level has a guide line, so deep trees stay readable. Drag a page within its
 level to reorder it, or use **Move** on the page to put it under another parent.
+With a finger, hold the page for a moment before you drag it.
 
 Each page has a URL built from its title (`System overview` →
 `system-overview`; accents are dropped, so `Café` → `cafe`). Renaming a page

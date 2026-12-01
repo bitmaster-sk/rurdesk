@@ -37,6 +37,8 @@ import {
 import { ProjectContextStore } from 'src/app/home/store/project-context.store';
 import { UiConfirmPopupComponent } from 'src/app/ui/components/confirm-popup/confirm-popup.component';
 import { UiMenuComponent } from 'src/app/ui/components/menu/menu.component';
+import { UiSheetGrabComponent } from 'src/app/ui/components/sheet-grab/sheet-grab.component';
+import { UiListDetailDirective } from 'src/app/ui/components/side-panel/list-detail.directive';
 import { UiSidePanelComponent } from 'src/app/ui/components/side-panel/side-panel.component';
 import { UiSidePanelItemComponent } from 'src/app/ui/components/side-panel/components/side-panel-item/side-panel-item.component';
 import { UiSidePanelRowComponent } from 'src/app/ui/components/side-panel/components/side-panel-row/side-panel-row.component';
@@ -80,7 +82,11 @@ class MessageViewStub {
     public readonly candidates = input<unknown>(undefined);
 }
 
-@Component({ selector: 'app-conversation-header', template: '', standalone: true })
+@Component({
+    selector: 'app-conversation-header',
+    template: '<ui-side-panel-show label="Show" />',
+    standalone: false
+})
 class ConversationHeaderStub {
     public readonly detail = input<AgentConversationDetail | null>(null);
     public readonly projects = input<unknown[]>([]);
@@ -90,7 +96,6 @@ class ConversationHeaderStub {
     public readonly pinChange = output<boolean>();
     public readonly settingsChange = output<AgentConversationSettings>();
     public readonly deleteConversation = output<void>();
-    public readonly back = output<void>();
 }
 
 @Component({ selector: 'app-task-draft-card', template: '', standalone: true })
@@ -108,14 +113,17 @@ class TaskDraftDialogStub {
     public readonly cancelled = output<void>();
 }
 
-@Component({ selector: 'app-new-conversation', template: '', standalone: true })
+@Component({
+    selector: 'app-new-conversation',
+    template: '<ui-side-panel-show label="Show" />',
+    standalone: false
+})
 class NewConversationStub {
     public readonly projects = input<unknown[]>([]);
     public readonly idProject = input<number | null>(null);
     public readonly created = output<AgentConversation>();
     public readonly attachRefused = output<Project[]>();
     public readonly attachFailed = output<Project[]>();
-    public readonly back = output<void>();
 }
 
 @Component({ selector: 'app-chat-thinking', template: '', standalone: true })
@@ -166,12 +174,16 @@ function listItem(idConversation: number, title: string): AgentConversationListI
 
 /** The real panel, row menu and delete confirmation of the conversation list. */
 const LIST_DECLARATIONS = [
+    ConversationHeaderStub,
+    NewConversationStub,
+    UiListDetailDirective,
     UiSidePanelComponent,
     UiSidePanelSectionComponent,
     UiSidePanelRowComponent,
     UiSidePanelItemComponent,
     UiSidePanelShowComponent,
     UiMenuComponent,
+    UiSheetGrabComponent,
     UiConfirmDirective,
     UiConfirmPopupComponent
 ];
@@ -299,8 +311,6 @@ describe('AgentChatPage (browser)', () => {
                 RouterModule,
                 MessageViewStub,
                 MessageEditorStub,
-                ConversationHeaderStub,
-                NewConversationStub,
                 ChatThinkingStub,
                 TaskDraftCardStub,
                 TaskDraftDialogStub,
@@ -1528,6 +1538,9 @@ describe('AgentChatPage (browser)', () => {
             return element !== null && element.getBoundingClientRect().width > 0;
         }
 
+        const back = (host: HTMLElement): HTMLElement =>
+            host.querySelector<HTMLElement>('[data-testid="list-detail-back"]')!;
+
         it('keeps the list when the panel was hidden on a wide screen', () => {
             localStorage.setItem('sidePanelHidden', '1');
             onTestFinished(() => localStorage.removeItem('sidePanelHidden'));
@@ -1552,39 +1565,53 @@ describe('AgentChatPage (browser)', () => {
             expect(overflows(host)).toBe(false);
         });
 
-        it('shows only the open conversation and goes back to the list from its header', () => {
-            const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+        it('shows only the open conversation and links back to the list of its project', () => {
             const host = render({ idConversation: '4' }, { idProject: '7' });
 
             expect(visible(host, '.agent-chat-list')).toBe(false);
             expect(visible(host, '.agent-chat-main')).toBe(true);
             expect(overflows(host)).toBe(false);
-
-            fixture.debugElement
-                .query(debug => debug.name === 'app-conversation-header')
-                .injector.get(ConversationHeaderStub)
-                .back.emit();
-
-            expect(navigate).toHaveBeenCalledWith(['/agent-chat'], {
-                queryParams: { idProject: 7 }
-            });
+            expect(back(host).getAttribute('href')).toBe('/agent-chat?idProject=7');
         });
 
-        it('shows only the new conversation form and goes back to the list from it', () => {
-            const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+        it('shows only the new conversation form and links back to the list of its project', () => {
             const host = render({}, { new: '1', idProject: '7' });
 
             expect(visible(host, '.agent-chat-list')).toBe(false);
             expect(visible(host, '.agent-chat-main')).toBe(true);
+            expect(back(host).getAttribute('href')).toBe('/agent-chat?idProject=7');
+        });
 
-            fixture.debugElement
-                .query(debug => debug.name === 'app-new-conversation')
-                .injector.get(NewConversationStub)
-                .back.emit();
+        it('links back to the list while the conversation is not there', () => {
+            api['loadOne$'].mockReturnValue(new Subject<never>());
+            const host = render({ idConversation: '4' });
 
-            expect(navigate).toHaveBeenCalledWith(['/agent-chat'], {
-                queryParams: { idProject: 7 }
-            });
+            expect(back(host).getAttribute('href')).toBe('/agent-chat');
+        });
+
+        it('links back to the plain list without a project', () => {
+            expect(back(render({ idConversation: '4' })).getAttribute('href')).toBe('/agent-chat');
+        });
+
+        it.each([700, 768])('takes turns at %i px too', async width => {
+            await page.viewport(width, 844);
+            const host = render({ idConversation: '4' });
+
+            expect(visible(host, '.agent-chat-list')).toBe(false);
+            expect(visible(host, '.agent-chat-main')).toBe(true);
+            expect(back(host).getAttribute('aria-label')).toBe('AGENT_CHAT.MENU_LABEL');
+        });
+
+        it('shows the filter with the new conversation button below the list', () => {
+            const host = render();
+            const top = (selector: string): number =>
+                host.querySelector(selector)!.getBoundingClientRect().top;
+
+            expect(top('[data-testid="chat-list-filter"]')).toBeGreaterThan(
+                top('[data-testid="chat-list-item"]')
+            );
+            expect(visible(host, '[data-testid="chat-list-new"]')).toBe(true);
+            expect(host.querySelector('.ui-side-panel-title')).toBeNull();
         });
 
         it('keeps a long title, long answers and code inside the width', () => {
@@ -1593,6 +1620,16 @@ describe('AgentChatPage (browser)', () => {
             expect(overflows(host)).toBe(false);
             expect(overflows(host.querySelector<HTMLElement>('.ui-side-panel-body')!)).toBe(false);
         });
+    });
+
+    it('shows the list and the conversation side by side on a tablet', async () => {
+        await page.viewport(820, 1180);
+        const host = render({ idConversation: '4' });
+
+        expect(host.querySelector('.agent-chat-list')!.getBoundingClientRect().right).toBe(
+            host.querySelector('.agent-chat-main')!.getBoundingClientRect().left
+        );
+        expect(host.querySelector('[data-testid="list-detail-back"]')).toBeNull();
     });
 
     describe('at desktop width', () => {
@@ -1672,8 +1709,6 @@ describe('AgentChatPage message rows (browser, real rows)', () => {
                 RouterModule,
                 WideBodyStub,
                 MessageEditorStub,
-                ConversationHeaderStub,
-                NewConversationStub,
                 ChatThinkingStub,
                 TaskDraftCardStub,
                 TaskDraftDialogStub,
@@ -1894,8 +1929,6 @@ describe('AgentChatPage thinking of answers (browser, real rows)', () => {
                 RouterModule,
                 WideBodyStub,
                 MessageEditorStub,
-                ConversationHeaderStub,
-                NewConversationStub,
                 TaskDraftCardStub,
                 TaskDraftDialogStub,
                 AvatarStub,

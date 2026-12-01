@@ -386,23 +386,6 @@ describe('NewConversationComponent (browser)', () => {
             await page.viewport(1280, 800);
         });
 
-        it('offers a back control that tells the page to return to the list', async () => {
-            const fixture = await setup();
-            const backs: unknown[] = [];
-            fixture.componentInstance.back.subscribe(() => backs.push(true));
-
-            const back = fixture.nativeElement.querySelector(
-                '[data-testid="new-conversation-back"]'
-            ) as HTMLElement;
-            expect(back.getBoundingClientRect().width).toBeGreaterThan(0);
-            expect(
-                back.querySelector('button')!.getBoundingClientRect().height
-            ).toBeGreaterThanOrEqual(44);
-            back.click();
-
-            expect(backs).toEqual([true]);
-        });
-
         it('fits the form into the width with several chosen projects', async () => {
             const fixture = await setup({ idProject: 1 });
             const host = fixture.nativeElement as HTMLElement;
@@ -415,18 +398,6 @@ describe('NewConversationComponent (browser)', () => {
             expect(host.querySelector('form')!.getBoundingClientRect().right).toBeLessThanOrEqual(
                 390
             );
-        });
-    });
-
-    describe('at desktop width', () => {
-        it('has no back control', async () => {
-            await page.viewport(1280, 800);
-            const fixture = await setup();
-
-            const back = fixture.nativeElement.querySelector(
-                '[data-testid="new-conversation-back"]'
-            ) as HTMLElement;
-            expect(back.getBoundingClientRect().width).toBe(0);
         });
     });
 });

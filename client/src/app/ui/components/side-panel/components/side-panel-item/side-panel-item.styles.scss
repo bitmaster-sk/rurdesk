@@ -50,3 +50,16 @@
         }
     }
 }
+
+@media (max-width: 768px), (pointer: coarse) {
+    .ui-side-panel-item-actions {
+        top: 0;
+        right: 0;
+    }
+
+    // The label keeps clear of the 44px button.
+    .ui-side-panel-item:has(.ui-side-panel-item-actions > *) .ui-side-panel-row-trail {
+        justify-content: flex-end;
+        min-width: 36px;
+    }
+}

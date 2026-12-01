@@ -23,7 +23,6 @@
     &__bar {
         display: flex;
         align-items: center;
-        justify-content: space-between;
         gap: var(--ui-space-m);
         padding: var(--ui-space) var(--ui-space-xl);
         border-bottom: 1px solid var(--ui-color-border);
@@ -39,6 +38,7 @@
     &__bar-end {
         display: flex;
         align-items: center;
+        margin-left: auto;
         gap: var(--ui-space);
     }
 

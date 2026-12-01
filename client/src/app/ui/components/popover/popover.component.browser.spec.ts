@@ -1,8 +1,13 @@
 import { Component, ElementRef, viewChild } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
+import { page, userEvent } from 'vitest/browser';
+import { applyReducedMotionStyles } from 'src/testing/media';
+import { dragSheet, releaseSheet, settledSheet, sheetBackdrop, sheetPane } from 'src/testing/sheet';
 import { UiModule } from '../../ui.module';
 import { UiPopoverComponent } from './popover.component';
+// The sheet is styled globally.
+import 'src/styles.scss';
 
 @Component({
     standalone: false,
@@ -203,5 +208,196 @@ describe('UiPopoverComponent suppressUntilNextPointerDown (browser)', () => {
         document.body.dispatchEvent(new MouseEvent('click', { bubbles: true }));
         fixture.detectChanges();
         expect(panel()).toBeNull();
+    });
+});
+
+describe('UiPopoverComponent on a phone (browser)', () => {
+    @Component({
+        standalone: false,
+        template: `
+            <button class="opener" (click)="pop.toggle($event)">open</button>
+            <ui-popover
+                #pop
+                maxHeight="50vh"
+                [dismissable]="dismissable"
+                (closed)="hideCount = hideCount + 1"
+            >
+                <input class="first" />
+                <button class="last" (click)="pop.hide()">done</button>
+            </ui-popover>
+        `
+    })
+    class SheetHostComponent {
+        public dismissable = true;
+        public hideCount = 0;
+        public readonly pop = viewChild.required<UiPopoverComponent>('pop');
+    }
+
+    beforeEach(async () => {
+        await page.viewport(390, 844);
+        await TestBed.configureTestingModule({
+            declarations: [SheetHostComponent],
+            imports: [UiModule],
+            providers: [provideNoopAnimations()]
+        }).compileComponents();
+    });
+
+    afterEach(() => page.viewport(1280, 800));
+
+    const panel = (): HTMLElement | null => document.querySelector('.ui-popover');
+    const inside = (selector: string): HTMLElement =>
+        panel()!.querySelector<HTMLElement>(selector)!;
+
+    function open(dismissable = true) {
+        const fixture = TestBed.createComponent(SheetHostComponent);
+        fixture.componentInstance.dismissable = dismissable;
+        fixture.autoDetectChanges();
+        const opener = (fixture.nativeElement as HTMLElement).querySelector<HTMLElement>(
+            '.opener'
+        )!;
+        opener.click();
+        return { fixture, host: fixture.componentInstance, opener };
+    }
+
+    it('covers the width at the bottom', async () => {
+        open();
+        const box = await settledSheet();
+
+        expect([box.left, box.width, box.bottom]).toEqual([0, 390, 844]);
+        expect(panel()!.getBoundingClientRect().width).toBe(390);
+    });
+
+    it('closes on a tap beside it and gives the focus back', async () => {
+        const { host, opener } = open();
+        await settledSheet();
+
+        await userEvent.click(sheetBackdrop()!, { position: { x: 100, y: 50 } });
+
+        expect(panel()).toBeNull();
+        expect(sheetBackdrop()).toBeNull();
+        expect(host.hideCount).toBe(1);
+        expect(document.activeElement).toBe(opener);
+    });
+
+    it('closes on Escape and gives the focus back', async () => {
+        const { opener } = open();
+
+        await userEvent.keyboard('{Escape}');
+
+        expect(panel()).toBeNull();
+        expect(document.activeElement).toBe(opener);
+    });
+
+    it('closes when dragged down, not on a short drag', () => {
+        const { host, opener } = open();
+
+        dragSheet(40);
+        releaseSheet();
+        expect(panel()).not.toBeNull();
+
+        dragSheet(120);
+        releaseSheet();
+        expect(panel()).toBeNull();
+        expect(host.hideCount).toBe(1);
+        expect(document.activeElement).toBe(opener);
+    });
+
+    it('gives the focus back when its content closes it', async () => {
+        const { opener } = open();
+        await settledSheet();
+
+        await userEvent.click(inside('.last'));
+
+        expect(panel()).toBeNull();
+        expect(document.activeElement).toBe(opener);
+    });
+
+    it('leaves the focus alone when it has moved on before closing', () => {
+        const { host } = open();
+        const elsewhere = document.createElement('div');
+        elsewhere.className = 'cdk-overlay-pane';
+        const field = document.createElement('input');
+        elsewhere.append(field);
+        document.body.append(elsewhere);
+        try {
+            field.focus();
+            host.pop().hide();
+
+            expect(document.activeElement).toBe(field);
+        } finally {
+            elsewhere.remove();
+        }
+    });
+
+    it('keeps Tab inside', async () => {
+        open();
+        await settledSheet();
+
+        const seen: (Element | null)[] = [];
+        for (let i = 0; i < 5; i++) {
+            await userEvent.keyboard('{Tab}');
+            seen.push(document.activeElement);
+        }
+
+        expect(seen).toContain(inside('.first'));
+        expect(seen).toContain(inside('.last'));
+        for (const element of seen) {
+            expect(panel()!.contains(element), element?.outerHTML).toBe(true);
+        }
+    });
+
+    it('cannot be dismissed when pinned', async () => {
+        const { host } = open(false);
+        await settledSheet();
+
+        await userEvent.click(sheetBackdrop()!, { position: { x: 100, y: 50 } });
+        await userEvent.keyboard('{Escape}');
+
+        expect(panel()).not.toBeNull();
+        expect(document.querySelector('.ui-sheet-grab')).toBeNull();
+        expect(host.hideCount).toBe(0);
+    });
+
+    it('stays through the end of the long press that opened it', async () => {
+        const { host, opener, fixture } = open();
+        host.pop().hide();
+        host.pop().show(opener, opener, true);
+        fixture.detectChanges();
+        await settledSheet();
+
+        for (const type of ['auxclick', 'contextmenu', 'click']) {
+            sheetBackdrop()!.dispatchEvent(new MouseEvent(type, { bubbles: true }));
+        }
+        expect(panel()).not.toBeNull();
+
+        await userEvent.click(sheetBackdrop()!, { position: { x: 100, y: 50 } });
+        expect(panel()).toBeNull();
+    });
+
+    it('does not animate for people who reduce motion', () => {
+        open();
+        expect(getComputedStyle(sheetPane()!).animationDuration).not.toBe('0s');
+
+        const restore = applyReducedMotionStyles();
+        try {
+            expect(getComputedStyle(sheetPane()!).animationDuration).toBe('0s');
+        } finally {
+            restore();
+        }
+    });
+
+    it.each([
+        ['phone to desktop', 390, 1280],
+        ['desktop to phone', 1280, 390]
+    ])('closes when the device turns from %s', async (_, from, to) => {
+        await page.viewport(from, 844);
+        const { host } = open();
+        expect(panel()).not.toBeNull();
+
+        await page.viewport(to, 844);
+
+        await vi.waitFor(() => expect(panel()).toBeNull());
+        expect(sheetBackdrop()).toBeNull();
+        expect(host.hideCount).toBe(1);
     });
 });

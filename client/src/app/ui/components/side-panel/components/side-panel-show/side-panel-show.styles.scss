@@ -5,3 +5,12 @@
 .ui-side-panel-show {
     display: contents;
 }
+
+// The chevron starts where the content does: the room before it overlaps the padding of the header,
+// the room after it the gap.
+.ui-list-detail-back.ui-side-panel-button {
+    justify-content: flex-start;
+    margin: 0 -16px 0 -14px;
+    padding-left: 7px;
+    color: var(--ui-surface-700);
+}

@@ -1,5 +1,6 @@
 :host {
     display: flex;
+    flex: 0 0 auto;
     min-height: 0;
 }
 
@@ -7,20 +8,4 @@
 // this component's view.
 ::ng-deep .chat-list-menu li:last-child .ui-menu-item {
     color: var(--ui-color-danger);
-}
-
-// Below the breakpoint the list takes the whole width and takes turns with the open conversation,
-// so it is never hidden there: the page would be left without a way back to it.
-@media (max-width: 40rem) {
-    ui-side-panel,
-    ui-side-panel.ui-side-panel--hidden {
-        display: flex;
-        flex: 1 1 auto;
-        width: auto;
-        border-right: none;
-    }
-
-    :host ::ng-deep [data-testid='side-panel-hide'] {
-        display: none;
-    }
 }

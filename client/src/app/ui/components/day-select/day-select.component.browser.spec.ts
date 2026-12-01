@@ -1,11 +1,16 @@
 import { Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
-import { TranslateModule } from '@ngx-translate/core';
+import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { addDays, startOfDay, subDays } from 'date-fns';
+import { page } from 'vitest/browser';
+import { settledSheet, sheetPane } from 'src/testing/sheet';
 import { UiModule } from '../../ui.module';
 import { UI_DATE_PATTERN, UiDate } from '../../util/ui-date';
 import { UiDaySelectFormat } from './day-select-label';
+// The sheet and the calendar are styled globally.
+import 'flatpickr/dist/flatpickr.css';
+import 'src/styles.scss';
 
 @Component({
     template: `
@@ -221,4 +226,34 @@ describe('UiDaySelectComponent (browser)', () => {
 
         expect(page.panel()).toBeNull();
     });
+
+    it.each([390, 360, 320])(
+        'opens as a sheet without a sideways scroll on a %i px phone',
+        async width => {
+            await page.viewport(width, 844);
+            // The bare keys are wider than the labels.
+            TestBed.inject(TranslateService).setTranslation('en', {
+                UI: { DAY_SELECT: { TODAY: 'Today', YESTERDAY: 'Yesterday' } }
+            });
+            TestBed.inject(TranslateService).use('en');
+            try {
+                const ui = render();
+                ui.open();
+                await ui.waitFor(() => ui.calendar());
+                const box = await settledSheet();
+
+                expect([box.left, box.width, box.bottom]).toEqual([0, width, 844]);
+                const popover = sheetPane()!.querySelector('.ui-popover')!;
+                expect(popover.scrollWidth).toBeLessThanOrEqual(popover.clientWidth);
+                const calendar = ui.calendar()!.getBoundingClientRect();
+                expect(calendar.width).toBeGreaterThan(250);
+                expect(calendar.right).toBeLessThanOrEqual(width);
+                for (const preset of ui.presetRows()) {
+                    expect(preset.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
+                }
+            } finally {
+                await page.viewport(1280, 800);
+            }
+        }
+    );
 });

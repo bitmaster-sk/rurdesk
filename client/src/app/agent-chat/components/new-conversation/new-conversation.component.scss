@@ -61,21 +61,8 @@
     gap: var(--ui-space);
 }
 
-.new-conversation-back {
-    display: none;
-}
-
 @media (max-width: 40rem) {
     .new-conversation {
         padding: var(--ui-space-l);
-    }
-
-    .new-conversation-back {
-        display: inline-flex;
-    }
-
-    .chat-touch ::ng-deep .ui-button {
-        min-width: 44px;
-        height: 44px;
     }
 }

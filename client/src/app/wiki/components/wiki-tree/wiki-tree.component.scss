@@ -19,6 +19,19 @@
     cursor: pointer;
 }
 
+@media (max-width: 768px), (pointer: coarse) {
+    .wiki-tree__chevron,
+    .wiki-tree__chevron-space {
+        width: 44px;
+        // The target takes the padding of the row, up to the icon.
+        margin: -12px -8px;
+    }
+
+    .wiki-tree__chevron {
+        height: 44px;
+    }
+}
+
 // Under the chevron of the parent, a guide line down the children.
 .wiki-tree__children {
     margin-left: 15px;

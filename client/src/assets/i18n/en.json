@@ -564,6 +564,9 @@
         "RELEASES": "Releases",
         "MESSAGES": "Messages",
         "SEARCH": "Search",
+        "MORE": "More",
+        "UNREAD_NOTIFICATIONS": "unread notifications: {{count}}",
+        "BOTTOM_BAR": "Main navigation",
         "COLLAPSE_MENU": "Collapse menu",
         "EXPAND_MENU": "Expand menu",
         "HIDE_PANEL": "Hide panel",
@@ -1880,7 +1883,6 @@
         "UNTITLED": "New conversation",
         "PENDING": "Sending…",
         "UNREAD": "Unread",
-        "BACK": "Back to conversations",
         "PIN": "Pin to top",
         "UNPIN": "Unpin",
         "DELETE": "Delete",
@@ -1973,6 +1975,11 @@
         "EDITED": "edited {{time}}",
         "EDIT": "Edit comment",
         "FILTER_PLACEHOLDER": "Find a chat",
+        "KIND": {
+            "PROJECT": "Project chat",
+            "TEAM": "Team chat",
+            "DIRECT": "Direct message"
+        },
         "FILTER_EMPTY": "No chat matches"
     },
     "COMMAND": {

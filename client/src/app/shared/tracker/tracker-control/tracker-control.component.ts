@@ -33,16 +33,22 @@ const SPARK_BUCKETS = 10;
     changeDetection: ChangeDetectionStrategy.OnPush,
     host: {
         '[class.tracker-control--side]': 'isSide()',
-        '[class.tracker-control--rail]': 'isRail()'
+        '[class.tracker-control--rail]': 'isRail()',
+        '[class.tracker-control--mini]': 'isMini()'
     }
 })
 export class TrackerControlComponent {
     public readonly variant = input<TrackerControlVariant>(TrackerControlVariant.Bar);
 
     /** In the side menu, folded to the rail or not. */
-    protected readonly isSide = computed(() => this.variant() !== TrackerControlVariant.Bar);
+    protected readonly isSide = computed(
+        () => this.isRail() || this.variant() === TrackerControlVariant.Side
+    );
 
     protected readonly isRail = computed(() => this.variant() === TrackerControlVariant.Rail);
+
+    /** In the bar of a phone: the clock icon alone. */
+    protected readonly isMini = computed(() => this.variant() === TrackerControlVariant.Mini);
 
     /** In the side menu the details open beside the menu, elsewhere under the control. */
     protected readonly popoverPlacement = computed<UiOverlayPlacement>(() =>

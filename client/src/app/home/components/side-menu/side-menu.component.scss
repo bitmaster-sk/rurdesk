@@ -238,3 +238,92 @@ ul {
         }
     }
 }
+
+// On a tablet the project links often do not fit; the edge shadows show only while there is more
+// to scroll. The canvas-coloured layers move with the content and cover the shadows at its ends.
+@media (min-width: 769px) and (max-width: 1199px) and (pointer: coarse) {
+    .home-left-menu .navigation:not(.global) {
+        background:
+            linear-gradient(var(--ui-color-canvas) 40%, transparent) top / 100% 2.5rem no-repeat
+                local,
+            linear-gradient(transparent, var(--ui-color-canvas) 60%) bottom / 100% 2.5rem no-repeat
+                local,
+            linear-gradient(var(--ui-color-border), transparent) top / 100% 0.875rem no-repeat
+                scroll,
+            linear-gradient(transparent, var(--ui-color-border)) bottom / 100% 0.875rem no-repeat
+                scroll;
+    }
+}
+
+// Fingers need 44px whatever the width of the screen.
+@media (min-width: 769px) and (pointer: coarse) {
+    .home-left-menu {
+        .brand-search,
+        .brand-toggle {
+            width: 44px;
+            height: 44px;
+        }
+
+        // The two buttons take the room of the name; the logo stays.
+        .brand-name {
+            visibility: hidden;
+            min-width: 0;
+            overflow: hidden;
+        }
+
+        .brand {
+            gap: var(--ui-space-s);
+        }
+
+        .navigation .menu-item .link {
+            min-height: 44px;
+        }
+    }
+
+    .home-left-menu--collapsed {
+        flex-basis: 62px;
+        width: 62px;
+    }
+}
+
+// On a phone the menu is a sheet over the page; the overlays opened from it lie above it.
+@media (max-width: 768px) {
+    .sheet-backdrop {
+        position: fixed;
+        inset: 0;
+        z-index: 10000;
+    }
+
+    .home-left-menu {
+        display: none;
+    }
+
+    .home-left-menu.ui-sheet-pane {
+        position: fixed;
+        inset: auto 0 0;
+        z-index: 10000;
+        display: flex;
+        max-height: 88dvh;
+        border-right: 0;
+        outline: 0;
+        background-color: var(--ui-color-canvas);
+
+        // All of it scrolls together.
+        .menu-panel {
+            overflow-y: auto;
+            overscroll-behavior: contain;
+        }
+
+        .menu-panel > * {
+            flex-shrink: 0;
+        }
+
+        .menu-head {
+            padding-top: 0;
+        }
+
+        .navigation .menu-item .link {
+            min-height: 44px;
+        }
+    }
+}

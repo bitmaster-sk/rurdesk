@@ -1,6 +1,7 @@
 // Angular TestBed bootstrap for Vitest browser mode.
 import '@angular/compiler';
-import { afterEach } from 'vitest';
+import { afterEach, beforeAll } from 'vitest';
+import { userEvent } from 'vitest/browser';
 import { getTestBed } from '@angular/core/testing';
 import {
     BrowserDynamicTestingModule,
@@ -17,6 +18,16 @@ try {
 } catch {
     // Test environment already initialized — safe to ignore.
 }
+
+// The real mouse stays where the previous file left it. An overlay that opens under it
+// gets pointer events no test sent, e.g. a hover card that then never closes.
+beforeAll(async () => {
+    const corner = document.createElement('div');
+    corner.style.cssText = 'position: fixed; right: 0; bottom: 0; width: 10px; height: 10px';
+    document.body.append(corner);
+    await userEvent.hover(corner);
+    corner.remove();
+});
 
 // Reset the TestBed after every test so the next spec (especially across files
 // sharing one browser context) can call configureTestingModule again. Without

@@ -3,17 +3,24 @@ import { TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
 import { TranslateLoader, TranslateModule } from '@ngx-translate/core';
 import { Observable, Subject, of } from 'rxjs';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { page } from 'vitest/browser';
 import { HotkeyService, ProjectPickerHandler } from 'src/app/core/command/hotkey.service';
 import { Project } from 'src/app/project/model/project.model';
 import { WindowService } from 'src/app/shared/window/window.service';
 import { UiDividerComponent } from 'src/app/ui/components/divider/divider.component';
 import { UiPopoverComponent } from 'src/app/ui/components/popover/popover.component';
+import { UiSheetGrabComponent } from 'src/app/ui/components/sheet-grab/sheet-grab.component';
 import { UiTooltipComponent } from 'src/app/ui/components/tooltip/tooltip.component';
 import { UiTooltipDirective } from 'src/app/ui/directives/tooltip.directive';
+import { settledSheet } from 'src/testing/sheet';
 import { TablerIconStub } from 'src/testing/stubs';
+import { applyTouchStyles } from 'src/testing/touch';
+import { ProjectSwitcherVariant } from '../../constants/project-switcher-variant.enum';
 import { ProjectContextStore } from '../../store/project-context.store';
 import { ProjectSwitcherComponent } from './project-switcher.component';
+// The sheet is styled globally.
+import 'src/styles.scss';
 
 @Component({ selector: 'app-page-stub', template: '', standalone: true })
 class PageStub {}
@@ -68,6 +75,7 @@ async function setup(
         declarations: [
             ProjectSwitcherComponent,
             UiPopoverComponent,
+            UiSheetGrabComponent,
             UiDividerComponent,
             UiTooltipDirective,
             UiTooltipComponent
@@ -104,7 +112,10 @@ async function setup(
     const router = TestBed.inject(Router);
     await router.navigateByUrl(url);
     const fixture = TestBed.createComponent(ProjectSwitcherComponent);
-    fixture.componentRef.setInput('isRail', isRail);
+    fixture.componentRef.setInput(
+        'variant',
+        isRail ? ProjectSwitcherVariant.Rail : ProjectSwitcherVariant.Side
+    );
     // As wide as the side menu, folded or not.
     (fixture.nativeElement as HTMLElement).style.width = isRail ? '3.25rem' : '12rem';
     fixture.autoDetectChanges();
@@ -147,6 +158,21 @@ describe('ProjectSwitcherComponent', () => {
 
         expect(trigger(element).textContent).toContain('Beta');
         expect(trigger(element).querySelector('.tile')?.textContent?.trim()).toBe('BE');
+    });
+
+    it('shows round tiles in the trigger and in the list', async () => {
+        const { element } = await setup('/project/2/view', 2);
+        trigger(element).click();
+        await vi.waitFor(() => expect(optionNames().length).toBeGreaterThan(0));
+
+        const tiles = [
+            trigger(element).querySelector('.tile')!,
+            ...document.querySelectorAll('[data-testid="project-switcher-option"] .tile')
+        ];
+        expect(tiles.length).toBeGreaterThan(1);
+        for (const tile of tiles) {
+            expect(getComputedStyle(tile).borderRadius).toBe('50%');
+        }
     });
 
     it('shows only the tile in the rail and names the project on focus', async () => {
@@ -265,5 +291,114 @@ describe('ProjectSwitcherComponent', () => {
         expect(upsert).toHaveBeenCalledWith(project(5, 'Epsilon'));
         trigger(element).click();
         await vi.waitFor(() => expect(optionNames()).toContain('Epsilon'));
+    });
+
+    it.each([
+        [820, 1180, true],
+        [820, 1180, false],
+        [1024, 768, true],
+        [1024, 768, false]
+    ])('keeps the picker on a %i × %i screen (rail: %s)', async (width, height, isRail) => {
+        await page.viewport(width, height);
+        try {
+            const { element } = await setup('/project/1/view', 1, [1, 3], isRail);
+
+            trigger(element).click();
+
+            const box = document.querySelector('.cdk-overlay-pane')!.getBoundingClientRect();
+            expect(box.left).toBeGreaterThanOrEqual(0);
+            expect(box.top).toBeGreaterThanOrEqual(0);
+            expect(box.right).toBeLessThanOrEqual(width);
+            expect(box.bottom).toBeLessThanOrEqual(height);
+        } finally {
+            await page.viewport(1280, 800);
+        }
+    });
+
+    it.each([true, false])('is finger-sized on a touch tablet (rail: %s)', async isRail => {
+        await page.viewport(820, 1180);
+        const { element } = await setup('/project/1/view', 1, [1, 3], isRail);
+        const restore = applyTouchStyles();
+        try {
+            // The rail is wider on a touch screen; the menu component's spec covers the width.
+            expect(trigger(element).getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
+        } finally {
+            restore();
+            await page.viewport(1280, 800);
+        }
+    });
+
+    const pickerRows = (): HTMLElement[] => [
+        search(),
+        ...document.querySelectorAll<HTMLElement>('[data-testid="project-switcher-option"]'),
+        document.querySelector<HTMLElement>('[data-testid="project-switcher-new"]')!
+    ];
+
+    it('has a finger-sized picker on a touch tablet', async () => {
+        await page.viewport(820, 1180);
+        const { element } = await setup('/project/1/view');
+        trigger(element).click();
+        const restore = applyTouchStyles();
+        try {
+            for (const row of pickerRows()) {
+                expect(row.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
+            }
+        } finally {
+            restore();
+            await page.viewport(1280, 800);
+        }
+    });
+
+    describe('on a phone', () => {
+        beforeEach(() => page.viewport(390, 844));
+
+        afterEach(() => page.viewport(1280, 800));
+
+        it('is finger-sized in the menu', async () => {
+            const { element } = await setup('/project/1/view');
+
+            expect(trigger(element).getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
+        });
+
+        it('opens a finger-sized sheet without calling the keyboard up', async () => {
+            const { element } = await setup('/project/1/view');
+
+            trigger(element).click();
+
+            expect(document.activeElement?.getAttribute('role')).toBe('dialog');
+            const box = await settledSheet();
+            expect([box.left, box.width, box.bottom]).toEqual([0, 390, 844]);
+            for (const row of pickerRows()) {
+                const rowBox = row.getBoundingClientRect();
+                expect(rowBox.height).toBeGreaterThanOrEqual(44);
+                expect(rowBox.right).toBeLessThanOrEqual(390);
+            }
+        });
+
+        it('keeps the search and the new project in view while the projects scroll', async () => {
+            await page.viewport(390, 400);
+            const { element } = await setup('/project/1/view');
+            trigger(element).click();
+            const box = await settledSheet();
+            const list = document.querySelector('.picker__list')!;
+
+            expect(list.scrollHeight).toBeGreaterThan(list.clientHeight);
+            const rows = pickerRows();
+            for (const row of [rows[0], rows[rows.length - 1]]) {
+                expect(row.getBoundingClientRect().top).toBeGreaterThanOrEqual(box.top);
+                expect(row.getBoundingClientRect().bottom).toBeLessThanOrEqual(400);
+            }
+        });
+
+        it('gives the focus back to the trigger on Escape', async () => {
+            const { element } = await setup('/project/1/view');
+            trigger(element).click();
+
+            document.body.dispatchEvent(
+                new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })
+            );
+
+            await vi.waitFor(() => expect(document.activeElement).toBe(trigger(element)));
+        });
     });
 });

@@ -12,6 +12,10 @@ import { Message } from '../../model/message.model';
 import { MessageRecipientType } from '../../constant/message-recipient-type.enum';
 import { MessageKind } from '../../constant/message-kind.enum';
 import { TranslateModule } from '@ngx-translate/core';
+import { UiModule } from 'src/app/ui/ui.module';
+// The button's styles are global and not loaded by the test setup.
+import 'src/app/ui/components/button/button.styles.scss';
+import 'src/tailwind.css';
 
 @Component({
     selector: 'app-projecting-host',
@@ -229,4 +233,56 @@ describe('MessageViewComponent', () => {
             expect(lead.nextElementSibling).toBe(host.querySelector('.message-text'));
         });
     });
+});
+
+describe('MessageViewComponent layout', () => {
+    const TOKENS: Record<string, string> = {
+        '--ui-button-height': '34px',
+        '--ui-button-padding-x': '10.5px',
+        '--ui-button-padding-y': '7px',
+        '--ui-space-xs': '1.75px',
+        '--ui-space-l': '14px'
+    };
+
+    afterEach(() => {
+        for (const name of Object.keys(TOKENS)) {
+            document.documentElement.style.removeProperty(name);
+        }
+        document.documentElement.style.removeProperty('font-size');
+    });
+
+    it.each([false, true])(
+        'keeps the edit button of an own message inside the row, continued: %s',
+        async isContinuation => {
+            for (const [name, value] of Object.entries(TOKENS)) {
+                document.documentElement.style.setProperty(name, value);
+            }
+            document.documentElement.style.fontSize = '14px';
+            await TestBed.configureTestingModule({
+                declarations: [MessageViewComponent],
+                imports: [
+                    TranslateModule.forRoot(),
+                    AvatarStub,
+                    MessageBodyStub,
+                    MessageEditorStub,
+                    TablerIconStub,
+                    UiModule
+                ]
+            }).compileComponents();
+            const fixture = TestBed.createComponent(MessageViewComponent);
+            fixture.componentRef.setInput('message', mockMessage());
+            fixture.componentRef.setInput('isOwnMessage', true);
+            fixture.componentRef.setInput('isContinuation', isContinuation);
+            const list = fixture.nativeElement as HTMLElement;
+            list.style.cssText = 'display: block; width: 390px; overflow-y: auto';
+            // The stub has no size; the icon is 14px wide.
+            fixture.detectChanges();
+            list.querySelector<HTMLElement>('tabler-icon')!.style.cssText =
+                'display: block; width: 14px; height: 14px';
+
+            const edit = list.querySelector('.edit-btn .ui-button')!.getBoundingClientRect();
+            expect(list.scrollWidth).toBe(list.clientWidth);
+            expect(edit.width).toBe(edit.height);
+        }
+    );
 });

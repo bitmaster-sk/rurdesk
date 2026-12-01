@@ -193,6 +193,50 @@ async function shoot(page, name) {
     await page.screenshot({ path: path.join(IMG, name) });
 }
 
+// The session of `page` in a touch device of that size; `run` gets its page.
+async function onTouchDevice(page, viewport, run) {
+    const context = await page
+        .context()
+        .browser()
+        .newContext({
+            viewport,
+            hasTouch: true,
+            isMobile: true,
+            deviceScaleFactor: 2,
+            storageState: await page.context().storageState(),
+        });
+    try {
+        return await run(await context.newPage());
+    } finally {
+        await context.close();
+    }
+}
+
+// Puts screens of a device side by side on one image, `width` CSS px each.
+async function shootScreens(page, screens, width, name) {
+    const sheet = await page.context().newPage();
+    try {
+        const images = screens
+            .map(
+                (png) =>
+                    `<img src="data:image/png;base64,${png.toString("base64")}">`,
+            )
+            .join("");
+        await sheet.setContent(
+            `<style>
+                body { margin: 0; background: #f5f1ec; }
+                div { display: inline-flex; gap: 32px; padding: 32px; }
+                img { width: ${width}px; border: 1px solid #c8b8ab; border-radius: 20px; }
+            </style><div>${images}</div>`,
+        );
+        await sheet
+            .locator("div")
+            .screenshot({ path: path.join(IMG, name) });
+    } finally {
+        await sheet.close();
+    }
+}
+
 // ── injected, movable cursor (Playwright video omits the OS pointer) ──
 const CURSOR_JS = `(() => {
   if (window.__cur) return;
@@ -474,6 +518,52 @@ const SHOTS = [
             }
             await settle(page);
             await shoot(page, "hero.png");
+        },
+    },
+
+    // --- navigation on touch devices ---
+    {
+        id: "navigation-phone",
+        file: "navigation-phone.png",
+        kind: "png",
+        desc: "Phone: the wiki list, a chat and the More menu",
+        run: async (page) => {
+            const viewport = { width: 390, height: 844 };
+            const screens = await onTouchDevice(page, viewport, async (phone) => {
+                const shots = [];
+                const shot = async () => {
+                    await settle(phone);
+                    shots.push(await phone.screenshot());
+                };
+                await gotoApp(phone, `${BASE}/project/${PROJECT}/wiki`);
+                await shot();
+                await gotoApp(phone, `${BASE}/message/${PROJECT}/3/view`);
+                await shot();
+                await gotoApp(
+                    phone,
+                    `${BASE}/project/${PROJECT}/issue/view/kanban`,
+                );
+                await phone.getByTestId("tab-more").tap();
+                await shot();
+                return shots;
+            });
+            await shootScreens(page, screens, 390, "navigation-phone.png");
+        },
+    },
+    {
+        id: "navigation-tablet",
+        file: "navigation-tablet.png",
+        kind: "png",
+        desc: "Tablet: the icon rail and the wiki tree beside the page",
+        run: async (page) => {
+            const viewport = { width: 820, height: 1180 };
+            const screens = await onTouchDevice(page, viewport, async (tablet) => {
+                await gotoApp(tablet, `${BASE}/project/${PROJECT}/wiki`);
+                await tablet.getByTestId("wiki-tree-node").first().tap();
+                await settle(tablet);
+                return [await tablet.screenshot()];
+            });
+            await shootScreens(page, screens, 600, "navigation-tablet.png");
         },
     },
 

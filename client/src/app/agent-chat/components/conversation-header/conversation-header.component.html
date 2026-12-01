@@ -1,125 +1,110 @@
 <header class="chat-header">
     <div class="chat-header-top">
         <ui-side-panel-show [label]="'HOME.SHOW_PANEL' | translate" />
-        <ui-button
-            class="chat-header-back chat-touch"
-            variant="text"
-            severity="secondary"
-            data-testid="chat-header-back"
-            [isIconOnly]="true"
-            [ariaLabel]="'AGENT_CHAT.BACK' | translate"
-            (click)="back.emit()"
-        >
-            <tabler-icon icon="arrow-left" [size]="18" />
-        </ui-button>
-        <h1 class="chat-header-title" data-testid="chat-header-title">
-            {{ title() || ('AGENT_CHAT.UNTITLED' | translate) }}
-        </h1>
-        <div class="chat-header-actions">
-            @if (isPhone()) {
-                <ui-button
-                    class="chat-touch chat-header-action"
-                    variant="text"
-                    severity="secondary"
-                    size="small"
-                    data-testid="chat-header-settings"
-                    [isIconOnly]="true"
-                    [ariaLabel]="'AGENT_CHAT.CONVERSATION_SETTINGS' | translate"
-                    (click)="isSettingsOpen.set(true)"
-                >
-                    <tabler-icon icon="adjustments-horizontal" [size]="16" />
-                </ui-button>
-            }
-            <ui-button
-                class="chat-touch chat-header-action"
-                variant="text"
-                severity="secondary"
-                size="small"
-                data-testid="chat-header-pin"
-                [isIconOnly]="true"
-                [ariaLabel]="(isPinned() ? 'AGENT_CHAT.UNPIN' : 'AGENT_CHAT.PIN') | translate"
-                [uiTooltip]="(isPinned() ? 'AGENT_CHAT.UNPIN' : 'AGENT_CHAT.PIN') | translate"
-                (click)="pinChange.emit(!isPinned())"
-            >
-                <tabler-icon [icon]="isPinned() ? 'pinned' : 'pin'" [size]="16" />
-            </ui-button>
-            <ui-button
-                class="chat-touch chat-header-action chat-header-action--danger"
-                variant="text"
-                severity="secondary"
-                size="small"
-                data-testid="chat-header-delete"
-                uiConfirm
-                [isIconOnly]="true"
-                [ariaLabel]="'AGENT_CHAT.DELETE' | translate"
-                [uiTooltip]="'AGENT_CHAT.DELETE' | translate"
-                [confirmText]="'AGENT_CHAT.DELETE_CONFIRM' | translate"
-                [acceptLabel]="'AGENT_CHAT.DELETE' | translate"
-                (confirmed)="deleteConversation.emit()"
-            >
-                <tabler-icon icon="trash" [size]="16" />
-            </ui-button>
-        </div>
-    </div>
-    <div class="chat-header-row chat-header-meta">
-        <span
-            class="chat-header-agent"
-            role="group"
-            data-testid="chat-header-agent"
-            [attr.aria-label]="'AGENT_CHAT.AGENT' | translate"
-        >
+        @if (isPhone()) {
             <app-avatar
                 [name]="detail().agent.name"
                 [bgColor]="detail().agent.colorAvatarBg"
                 [manualInitials]="detail().agent.avatarInitials"
-                [height]="1.5"
-                [width]="1.5"
-                [radius]="0.75"
+                [height]="2.25"
+                [width]="2.25"
+                [radius]="1.125"
             ></app-avatar>
-            <span class="chat-header-agent-name">{{ detail().agent.name }}</span>
-        </span>
-        <span
-            class="chat-header-status"
-            role="status"
-            aria-live="polite"
-            [attr.data-state]="status().state"
-            data-testid="chat-header-status"
-        >
-            <span class="chat-header-status-dot"></span>
-            {{ status().key | translate: status().params }}
-            @if (status().issueLink; as link) {
-                <a data-testid="chat-header-status-issue" [routerLink]="link">
-                    #{{ status().idIssuePublic }}
-                </a>
-            }
-        </span>
-        <span class="chat-header-usage">
-            <span class="chat-header-tokens" data-testid="chat-header-updated">
-                {{ detail().conversation.updatedAt | date: 'short' }}
-            </span>
-            <span class="chat-header-tokens" data-testid="chat-header-tokens">
-                {{ 'AGENT_CHAT.TOKENS' | translate: { tokens: tokens() } }}
-            </span>
-            @if (cost(); as cost) {
-                <span
-                    class="chat-header-tokens"
-                    data-testid="chat-header-cost"
-                    [uiTooltip]="
-                        isCostEstimated() ? ('AGENT.STATS.COST_ESTIMATED_HINT' | translate) : ''
-                    "
-                >
-                    {{ cost }}
-                </span>
-            }
-        </span>
-        @if (!isPhone()) {
-            <ng-container [ngTemplateOutlet]="modelTpl" />
+            <div class="chat-header-heading">
+                <ng-container [ngTemplateOutlet]="titleTpl" />
+                <div class="chat-header-sub">
+                    <span
+                        class="chat-header-agent-name"
+                        role="group"
+                        data-testid="chat-header-agent"
+                        [attr.aria-label]="'AGENT_CHAT.AGENT' | translate"
+                    >
+                        {{ detail().agent.name }}
+                    </span>
+                    <ng-container [ngTemplateOutlet]="statusTpl" />
+                </div>
+            </div>
+        } @else {
+            <ng-container [ngTemplateOutlet]="titleTpl" />
         }
+        <div class="chat-header-actions">
+            @if (isPhone()) {
+                <span
+                    uiConfirm
+                    #deleteConfirm="uiConfirm"
+                    [confirmText]="'AGENT_CHAT.DELETE_CONFIRM' | translate"
+                    [acceptLabel]="'AGENT_CHAT.DELETE' | translate"
+                    (confirmed)="deleteConversation.emit()"
+                ></span>
+                <button
+                    type="button"
+                    class="ui-side-panel-button"
+                    data-testid="chat-header-actions"
+                    aria-haspopup="menu"
+                    [attr.aria-expanded]="menuRef.isOpen()"
+                    [attr.aria-label]="'AGENT_CHAT.ACTIONS' | translate"
+                    (click)="menuRef.toggle($event)"
+                >
+                    <tabler-icon icon="dots-vertical" [size]="16" />
+                </button>
+                <ui-menu #menuRef panelClass="chat-header-menu" [model]="menu()" />
+            } @else {
+                <ui-button
+                    class="chat-header-action"
+                    variant="text"
+                    severity="secondary"
+                    size="small"
+                    data-testid="chat-header-pin"
+                    [isIconOnly]="true"
+                    [ariaLabel]="(isPinned() ? 'AGENT_CHAT.UNPIN' : 'AGENT_CHAT.PIN') | translate"
+                    [uiTooltip]="(isPinned() ? 'AGENT_CHAT.UNPIN' : 'AGENT_CHAT.PIN') | translate"
+                    (click)="pinChange.emit(!isPinned())"
+                >
+                    <tabler-icon [icon]="isPinned() ? 'pinned' : 'pin'" [size]="16" />
+                </ui-button>
+                <ui-button
+                    class="chat-header-action chat-header-action--danger"
+                    variant="text"
+                    severity="secondary"
+                    size="small"
+                    data-testid="chat-header-delete"
+                    uiConfirm
+                    [isIconOnly]="true"
+                    [ariaLabel]="'AGENT_CHAT.DELETE' | translate"
+                    [uiTooltip]="'AGENT_CHAT.DELETE' | translate"
+                    [confirmText]="'AGENT_CHAT.DELETE_CONFIRM' | translate"
+                    [acceptLabel]="'AGENT_CHAT.DELETE' | translate"
+                    (confirmed)="deleteConversation.emit()"
+                >
+                    <tabler-icon icon="trash" [size]="16" />
+                </ui-button>
+            }
+        </div>
     </div>
     @if (!isPhone()) {
+        <div class="chat-header-row chat-header-meta">
+            <span
+                class="chat-header-agent"
+                role="group"
+                data-testid="chat-header-agent"
+                [attr.aria-label]="'AGENT_CHAT.AGENT' | translate"
+            >
+                <app-avatar
+                    [name]="detail().agent.name"
+                    [bgColor]="detail().agent.colorAvatarBg"
+                    [manualInitials]="detail().agent.avatarInitials"
+                    [height]="1.5"
+                    [width]="1.5"
+                    [radius]="0.75"
+                ></app-avatar>
+                <span class="chat-header-agent-name">{{ detail().agent.name }}</span>
+            </span>
+            <ng-container [ngTemplateOutlet]="statusTpl" />
+            <ng-container [ngTemplateOutlet]="usageTpl" />
+            <ng-container [ngTemplateOutlet]="modelTpl" />
+        </div>
         <ng-container [ngTemplateOutlet]="contextTpl" />
-    }
-    @if (isPhone()) {
+    } @else {
         <ui-dialog
             data-testid="chat-header-settings-panel"
             width="min(32rem, calc(100vw - 2rem))"
@@ -134,11 +119,58 @@
                         [ngTemplateOutlet]="contextTpl"
                         [ngTemplateOutletContext]="{ isStacked: true }"
                     />
+                    <ng-container [ngTemplateOutlet]="usageTpl" />
                 </div>
             }
         </ui-dialog>
     }
 </header>
+
+<ng-template #titleTpl>
+    <h1 class="chat-header-title" data-testid="chat-header-title">
+        {{ title() || ('AGENT_CHAT.UNTITLED' | translate) }}
+    </h1>
+</ng-template>
+
+<ng-template #statusTpl>
+    <span
+        class="chat-header-status"
+        role="status"
+        aria-live="polite"
+        [attr.data-state]="status().state"
+        data-testid="chat-header-status"
+    >
+        <span class="chat-header-status-dot"></span>
+        {{ status().key | translate: status().params }}
+        @if (status().issueLink; as link) {
+            <a data-testid="chat-header-status-issue" [routerLink]="link">
+                #{{ status().idIssuePublic }}
+            </a>
+        }
+    </span>
+</ng-template>
+
+<ng-template #usageTpl>
+    <span class="chat-header-usage">
+        <span class="chat-header-tokens" data-testid="chat-header-updated">
+            {{ detail().conversation.updatedAt | date: 'short' }}
+        </span>
+        <span class="chat-header-tokens" data-testid="chat-header-tokens">
+            {{ 'AGENT_CHAT.TOKENS' | translate: { tokens: tokens() } }}
+        </span>
+        @if (cost(); as cost) {
+            <span
+                class="chat-header-tokens"
+                data-testid="chat-header-cost"
+                [uiTooltip]="
+                    isCostEstimated() ? ('AGENT.STATS.COST_ESTIMATED_HINT' | translate) : ''
+                "
+            >
+                {{ cost }}
+            </span>
+        }
+    </span>
+</ng-template>
 
 <ng-template #modelTpl>
     <app-chat-model-settings

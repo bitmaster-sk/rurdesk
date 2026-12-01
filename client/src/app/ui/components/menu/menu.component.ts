@@ -1,4 +1,4 @@
-import { Overlay, OverlayRef } from '@angular/cdk/overlay';
+import { Overlay, OverlayConfig, OverlayRef } from '@angular/cdk/overlay';
 import { TemplatePortal } from '@angular/cdk/portal';
 import {
     ChangeDetectionStrategy,
@@ -8,17 +8,22 @@ import {
     ViewContainerRef,
     ViewEncapsulation,
     contentChild,
+    effect,
     inject,
     input,
     signal,
+    untracked,
     viewChild
 } from '@angular/core';
+import { UiViewportService } from '../../service/ui-viewport.service';
 import { UiOverlayPlacement, UiOverlayPosition } from '../../util/ui-overlay-position';
+import { UiRestoreFocus } from '../../util/ui-restore-focus';
+import { UiSheet } from '../../util/ui-sheet';
 import { UiMenuItem } from './menu-item.model';
 
 /**
  * Model-driven popup menu. Toggled imperatively from a parent via a template
- * ref (`#ref`) exposing `toggle`/`hide`.
+ * ref (`#ref`) exposing `toggle`/`hide`. On a phone it opens as a bottom sheet.
  *
  * The menu OWNS the interactive row element (`<a>`/`<button role="menuitem">`),
  * its focus, and its keyboard activation — a custom `#item` template fills only
@@ -32,6 +37,9 @@ import { UiMenuItem } from './menu-item.model';
     encapsulation: ViewEncapsulation.None,
     template: `
         <ng-template #tpl>
+            @if (isSheet()) {
+                <ui-sheet-grab (dismissed)="hide(true)" />
+            }
             <ul class="ui-menu" [class]="panelClass()" role="menu">
                 @for (item of model(); track trackItem(item)) {
                     @if (item.separator) {
@@ -137,10 +145,13 @@ export class UiMenuComponent implements OnDestroy {
 
     private readonly overlay = inject(Overlay);
     private readonly vcr = inject(ViewContainerRef);
+    private readonly viewport = inject(UiViewportService);
     private readonly tpl = viewChild.required<TemplateRef<unknown>>('tpl');
 
     private readonly _isOpen = signal(false);
     public readonly isOpen = this._isOpen.asReadonly();
+    /** How the menu opened; it closes when the device turns to the other kind. */
+    protected readonly isSheet = signal(false);
     private overlayRef: OverlayRef | null = null;
     /** Anchor; excluded from outside-dismiss so its toggle handler governs closing. */
     private originEl: HTMLElement | null = null;
@@ -150,6 +161,17 @@ export class UiMenuComponent implements OnDestroy {
     /** Stable track key: routerLink is unique+stable; command items key by label. */
     protected readonly trackItem = (item: UiMenuItem): unknown =>
         item.routerLink ? JSON.stringify(item.routerLink) : (item.labelKey ?? item.label ?? item);
+
+    public constructor() {
+        effect(() => {
+            const isPhone = this.viewport.isPhone();
+            untracked(() => {
+                if (this.isOpen() && isPhone !== this.isSheet()) {
+                    this.hide();
+                }
+            });
+        });
+    }
 
     public ngOnDestroy(): void {
         this.disposeOverlay();
@@ -175,29 +197,21 @@ export class UiMenuComponent implements OnDestroy {
             return;
         }
         this.originEl = origin;
-        this.restoreFocusEl = this.resolveRestoreFocus(origin);
+        this.restoreFocusEl = UiRestoreFocus.target(origin);
+        this.isSheet.set(this.viewport.isPhone());
 
-        const positionStrategy = this.overlay
-            .position()
-            .flexibleConnectedTo(origin)
-            .withViewportMargin(8)
-            .withFlexibleDimensions(false)
-            .withGrowAfterOpen(false)
-            .withPush(true)
-            .withPositions(UiOverlayPosition.of(this.placement()));
-
-        this.overlayRef = this.overlay.create({
-            positionStrategy,
-            scrollStrategy: this.overlay.scrollStrategies.reposition(),
-            hasBackdrop: false,
-            panelClass: this.panelClass() ? this.panelClass() : undefined
-        });
+        this.overlayRef = this.overlay.create(
+            this.isSheet() ? UiSheet.config(this.overlay) : this.anchoredConfig(origin)
+        );
+        if (this.panelClass()) {
+            this.overlayRef.addPanelClass(this.panelClass());
+        }
         this.overlayRef.attach(new TemplatePortal(this.tpl(), this.vcr));
         this.overlayRef.outsidePointerEvents().subscribe(event => {
             const node = event.target as Node | null;
             const onOrigin = !!node && !!this.originEl && this.originEl.contains(node);
             if (!onOrigin) {
-                this.hide();
+                this.hide(this.isSheet());
             }
         });
         this.overlayRef.keydownEvents().subscribe(event => this.onKeydown(event));
@@ -227,6 +241,21 @@ export class UiMenuComponent implements OnDestroy {
         item.command?.();
         // Command → return focus to the trigger; routerLink navigates away so don't.
         this.hide(hadCommand);
+    }
+
+    private anchoredConfig(origin: HTMLElement): OverlayConfig {
+        return {
+            positionStrategy: this.overlay
+                .position()
+                .flexibleConnectedTo(origin)
+                .withViewportMargin(8)
+                .withFlexibleDimensions(false)
+                .withGrowAfterOpen(false)
+                .withPush(true)
+                .withPositions(UiOverlayPosition.of(this.placement())),
+            scrollStrategy: this.overlay.scrollStrategies.reposition(),
+            hasBackdrop: false
+        };
     }
 
     private onKeydown(event: KeyboardEvent): void {
@@ -280,19 +309,6 @@ export class UiMenuComponent implements OnDestroy {
     private rows(): HTMLElement[] {
         const el = this.overlayRef?.overlayElement;
         return el ? Array.from(el.querySelectorAll<HTMLElement>('[role="menuitem"]')) : [];
-    }
-
-    /** The element focus returns to: the focused descendant of origin, origin
-     *  itself if focusable, else its first focusable descendant, else origin. */
-    private resolveRestoreFocus(origin: HTMLElement): HTMLElement {
-        const active = document.activeElement;
-        if (active instanceof HTMLElement && origin.contains(active)) {
-            return active;
-        }
-        if (origin.matches?.('button, a[href], [tabindex]')) {
-            return origin;
-        }
-        return origin.querySelector<HTMLElement>('button, a[href], [tabindex]') ?? origin;
     }
 
     private disposeOverlay(): void {

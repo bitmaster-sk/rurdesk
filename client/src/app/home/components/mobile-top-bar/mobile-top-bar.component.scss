@@ -1,0 +1,35 @@
+:host {
+    display: block;
+}
+
+.bar {
+    display: flex;
+    align-items: center;
+    gap: var(--ui-space);
+    box-sizing: border-box;
+    height: 48px;
+    padding: 0 var(--ui-space-l);
+    border-bottom: 1px solid var(--ui-color-border);
+    background: var(--ui-color-surface);
+}
+
+.separator {
+    flex-shrink: 0;
+    color: var(--ui-surface-400);
+}
+
+.section {
+    flex: 0 1 auto;
+    min-width: 0;
+    margin-right: auto;
+    overflow: hidden;
+    color: var(--ui-color-text);
+    font-size: var(--font-size-m);
+    font-weight: bold;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+}
+
+.timer {
+    flex-shrink: 0;
+}
