@@ -6,7 +6,7 @@ import { MarkdownModule } from 'ngx-markdown';
 import { EditorView } from '@codemirror/view';
 import { undo } from '@codemirror/commands';
 import { EMPTY, Observable, Subject, of } from 'rxjs';
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, onTestFinished, vi } from 'vitest';
 import { AuthStore } from 'src/app/auth/store/auth.store';
 import { IssueLinkApi } from 'src/app/link/api/issue-link.api.service';
 import { IssueLinkPickerComponent } from 'src/app/link/components/issue-link-picker/issue-link-picker.component';
@@ -27,6 +27,7 @@ import { WikiPageView } from '../../model/wiki-page.model';
 import { WikiTree } from '../../model/wiki-tree.model';
 import { WikiTreeStore } from '../../store/wiki-tree.store';
 import { WikiEditPage } from './wiki-edit.page';
+import 'src/app/ui/components/side-panel/components/side-panel-show/side-panel-show.styles.scss';
 
 const projectSpace = { idSpace: 2, canEdit: true, canManage: true };
 const sharedSpace = { idSpace: 1, canEdit: true, canManage: false };
@@ -237,6 +238,24 @@ describe('WikiEditPage layout', () => {
             }
         }
     });
+
+    it.each([false, true])(
+        'keeps the title on the left and the buttons on the right (panel hidden: %s)',
+        async isHidden => {
+            localStorage.setItem('sidePanelHidden', isHidden ? '1' : '0');
+            onTestFinished(() => localStorage.removeItem('sidePanelHidden'));
+            const { host } = await render({ width: 1400 });
+            const bar = host.querySelector('.wiki-edit__bar')!.getBoundingClientRect();
+            const show = host.querySelector('[data-testid="side-panel-show"]');
+            const title = byTestId(host, 'wiki-edit-title').getBoundingClientRect();
+            const save = byTestId(host, 'wiki-save').getBoundingClientRect();
+
+            expect(show !== null).toBe(isHidden);
+            const start = show?.getBoundingClientRect().right ?? bar.left;
+            expect(title.left - start).toBeLessThanOrEqual(24);
+            expect(bar.right - save.right).toBeLessThanOrEqual(24);
+        }
+    );
 
     it('switches between write, preview and settings without losing the editor', async () => {
         const { fixture, host } = await render({ width: 375, height: 400 });
