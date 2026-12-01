@@ -1,7 +1,7 @@
 import { Component, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { NoopAnimationsModule } from '@angular/platform-browser/animations';
-import { TranslateModule } from '@ngx-translate/core';
+import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import {
     IconBold,
     IconCode,
@@ -21,6 +21,7 @@ import { page } from 'vitest/browser';
 import { AttachmentScope } from 'src/app/shared/attachment/entity/attachment-scope.entity';
 // The button's styles are global and not loaded by the test setup.
 import 'src/app/ui/components/button/button.styles.scss';
+import en from 'src/assets/i18n/en.json';
 import 'src/tailwind.css';
 import { MessageModule } from '../../message.module';
 
@@ -81,6 +82,10 @@ describe('MessageEditorComponent on a phone', () => {
                 })
             ]
         }).compileComponents();
+        // Raw keys are wider than the labels and do not wrap.
+        const translate = TestBed.inject(TranslateService);
+        translate.setTranslation('en', en);
+        translate.use('en');
     });
 
     afterEach(async () => {
