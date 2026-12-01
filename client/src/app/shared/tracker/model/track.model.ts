@@ -1,3 +1,11 @@
+export interface TrackAuthor {
+    idUser: number;
+    name: string;
+    colorAvatarBg: string;
+    avatarInitials?: string | null;
+    isActive?: boolean;
+}
+
 export interface Track {
     idTrack: number;
     idUser: number;
@@ -9,6 +17,7 @@ export interface Track {
     startAt: Date | null;
     endAt: Date | null;
     note: string | null;
+    author?: TrackAuthor | null;
 }
 
 export interface CreateTrackReq {

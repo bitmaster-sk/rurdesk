@@ -1,9 +1,8 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from '@angular/core';
-import { User } from 'src/app/auth/model/user.model';
 import { AuthStore } from 'src/app/auth/store/auth.store';
 import { DurationConverter } from 'src/app/shared/duration/duration.converter';
 import { DurationFormatter } from 'src/app/shared/duration/duration.formatter';
-import { Track } from 'src/app/shared/tracker/model/track.model';
+import { Track, TrackAuthor } from 'src/app/shared/tracker/model/track.model';
 import { TrackerService } from 'src/app/shared/tracker/tracker.service';
 
 @Component({
@@ -19,7 +18,7 @@ export class ActivityTimeItemComponent {
     private readonly authStore = inject(AuthStore);
 
     public readonly track = input.required<Track>();
-    public readonly user = input<User | undefined>(undefined);
+    public readonly user = input<TrackAuthor | undefined>(undefined);
 
     protected readonly isEditing = signal(false);
 

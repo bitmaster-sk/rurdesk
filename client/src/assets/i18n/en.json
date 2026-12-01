@@ -1315,6 +1315,7 @@
         "NOTE_PLACEHOLDER": "What did you work on?",
         "NO_NOTE": "Add a note",
         "NO_NOTE_SHORT": "No note",
+        "UNKNOWN_AUTHOR": "Unknown user",
         "MOVES": "Moves this entry from {{ from }} to {{ to }}.",
         "TODAY_TOTAL": "Today",
         "RUNAWAY_WARNING": "This timer has been running for a long time. Entries are capped at 24 hours.",

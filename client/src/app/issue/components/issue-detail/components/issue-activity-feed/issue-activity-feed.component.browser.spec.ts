@@ -12,7 +12,7 @@ import { AuthStore } from 'src/app/auth/store/auth.store';
 import { NEVER, Subject, of } from 'rxjs';
 import { TranslateModule } from '@ngx-translate/core';
 import { AgentThinkingApi } from 'src/app/agent/api/agent-thinking.api.service';
-import { Track } from 'src/app/shared/tracker/model/track.model';
+import { Track, TrackAuthor } from 'src/app/shared/tracker/model/track.model';
 import { WikiApi } from 'src/app/wiki/api/wiki.api.service';
 import { WikiProposalKind } from 'src/app/wiki/constants/wiki-proposal-kind.enum';
 import { WikiProposalState } from 'src/app/wiki/constants/wiki-proposal-state.enum';
@@ -679,6 +679,103 @@ describe('IssueActivityFeedComponent track refresh (browser)', () => {
 
         expect(timeItem()).toHaveLength(1);
         expect(timeItem()[0].note).toBe('reviewed the migration');
+    });
+});
+
+describe('IssueActivityFeedComponent track author (browser)', () => {
+    const AUTHOR: TrackAuthor = {
+        idUser: 2,
+        name: 'Kimi',
+        colorAvatarBg: '#123456',
+        avatarInitials: 'KI',
+        isActive: true
+    };
+
+    async function renderTimeAuthor(members: Map<number, User>): Promise<unknown> {
+        const track: Track = {
+            idTrack: 7,
+            idUser: 2,
+            idIssue: 1,
+            idIssuePublic: 31,
+            idProject: 10,
+            issueTitle: 'Task',
+            tracked: 600,
+            startAt: new Date('2026-09-08T10:00:00Z'),
+            endAt: new Date('2026-09-08T10:10:00Z'),
+            note: null,
+            author: AUTHOR
+        };
+        await TestBed.configureTestingModule({
+            declarations: [IssueActivityFeedComponent, StubDatePipe],
+            imports: [
+                TranslateModule.forRoot(),
+                MessageEditorStub,
+                AgentFeedbackBarStub,
+                TablerIconStub,
+                ActivityCommentItemStub,
+                ActivityTimeItemStub,
+                AgentThinkingRowStub,
+                WikiProposalCardStub,
+                ActivityHistoryItemStub,
+                AnchorReplyCardStub
+            ],
+            providers: [
+                { provide: AgentThinkingApi, useValue: { load$: () => NEVER } },
+                {
+                    provide: IssueHistoryApi,
+                    useValue: { load$: () => of({ history: [], users: [] }) }
+                },
+                ...lookupStoreProviders(),
+                { provide: WikiApi, useValue: { loadIssueProposals$: () => of([]) } },
+                {
+                    provide: MessageApi,
+                    useValue: { load$: () => of([]), markRead$: () => of(undefined) }
+                },
+                {
+                    provide: TrackerService,
+                    useValue: { loadTracks$: () => of([track]), tracksChanged$: NEVER }
+                },
+                {
+                    provide: NoticeService,
+                    useValue: {
+                        Message: NEVER,
+                        agentThinking$: NEVER,
+                        wikiProposal$: NEVER,
+                        issue$: NEVER
+                    }
+                },
+                {
+                    provide: ProjectMemberStore,
+                    useValue: { load: () => {}, usersMap$: of(members) }
+                },
+                {
+                    provide: AuthStore,
+                    useValue: {
+                        user: signal(makeUser(1, 'Me')),
+                        getUser: () => makeUser(1, 'Me')
+                    }
+                }
+            ]
+        }).compileComponents();
+
+        const fixture = TestBed.createComponent(IssueActivityFeedComponent);
+        fixture.componentRef.setInput('idIssue', 1);
+        fixture.componentRef.setInput('idIssuePublic', 31);
+        fixture.componentRef.setInput('idProject', 10);
+        fixture.detectChanges();
+        fixture.detectChanges();
+        const item = fixture.debugElement.query(By.directive(ActivityTimeItemStub));
+        return (item.componentInstance as ActivityTimeItemStub).user();
+    }
+
+    it('takes the author from the track when the author is not a project member', async () => {
+        expect(await renderTimeAuthor(new Map())).toEqual(AUTHOR);
+    });
+
+    it('prefers the project member over the author sent with the track', async () => {
+        const member = makeUser(2, 'Kimi member');
+
+        expect(await renderTimeAuthor(new Map([[2, member]]))).toEqual(member);
     });
 });
 

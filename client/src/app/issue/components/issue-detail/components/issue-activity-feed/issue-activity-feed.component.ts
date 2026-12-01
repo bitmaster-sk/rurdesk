@@ -24,7 +24,7 @@ import { NoticeService } from 'src/app/shared/notice/notice.service';
 import { AttachmentLink } from 'src/app/shared/attachment/util/attachment-link';
 import { AttachmentScope } from 'src/app/shared/attachment/entity/attachment-scope.entity';
 import { TrackerService } from 'src/app/shared/tracker/tracker.service';
-import { Track } from 'src/app/shared/tracker/model/track.model';
+import { Track, TrackAuthor } from 'src/app/shared/tracker/model/track.model';
 import { isToday, isYesterday, format } from 'date-fns';
 import {
     CommentTimelineItem,
@@ -639,9 +639,8 @@ export class IssueActivityFeedComponent implements AfterViewInit {
             : format(date, 'MMM d, yyyy');
     }
 
-    public getUserForTrack(track: Track): User | undefined {
-        if (track.idUser == null) return undefined;
-        return this.usersMap().get(track.idUser);
+    public getUserForTrack(track: Track): TrackAuthor | undefined {
+        return this.usersMap().get(track.idUser) ?? track.author ?? undefined;
     }
 
     public proposalAuthor(proposal: WikiProposal): User | undefined {

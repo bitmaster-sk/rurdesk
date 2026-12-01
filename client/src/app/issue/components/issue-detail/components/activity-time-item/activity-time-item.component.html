@@ -53,7 +53,7 @@
                     ></app-avatar>
                     <span class="username">{{ u.name }}</span>
                 } @else {
-                    <span class="username">Unknown</span>
+                    <span class="username">{{ 'TRACK.UNKNOWN_AUTHOR' | translate }}</span>
                 }
                 @if (track().startAt && track().endAt) {
                     <span class="range">
