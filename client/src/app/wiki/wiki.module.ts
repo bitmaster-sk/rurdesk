@@ -4,7 +4,6 @@ import { FormsModule } from '@angular/forms';
 import {
     IconAlertTriangle,
     IconArrowLeft,
-    IconArrowsMove,
     IconBook2,
     IconBulb,
     IconCheck,
@@ -58,7 +57,6 @@ import { MarkdownModule } from 'ngx-markdown';
 import { CoreModule } from '../core/core.module';
 import { SharedModule } from '../shared/shared.module';
 import { WikiConflictComponent } from './components/wiki-conflict/wiki-conflict.component';
-import { WikiMoveDialogComponent } from './components/wiki-move-dialog/wiki-move-dialog.component';
 import { WikiTreeComponent } from './components/wiki-tree/wiki-tree.component';
 import { WikiEditPage } from './pages/wiki-edit/wiki-edit.page';
 import { WikiHistoryPage } from './pages/wiki-history/wiki-history.page';
@@ -89,7 +87,6 @@ import { WikiRoutingModule } from './wiki-routing.module';
         WikiProposalOriginComponent,
         WikiTreeComponent,
         WikiConflictComponent,
-        WikiMoveDialogComponent,
         WikiPageAsideComponent,
         WikiHeadingAnchorsDirective,
         WikiMermaidDirective,
@@ -109,7 +106,6 @@ import { WikiRoutingModule } from './wiki-routing.module';
         provideTablerIcons({
             IconAlertTriangle,
             IconArrowLeft,
-            IconArrowsMove,
             IconBook2,
             IconBulb,
             IconCheck,

@@ -680,7 +680,9 @@
             "TITLE": "Discard this new page?",
             "TEXT": "The page has not been created yet. If you leave now, what you wrote is lost.",
             "DISCARD": "Discard and leave",
-            "STAY": "Keep writing"
+            "STAY": "Keep writing",
+            "PARENT_TITLE": "Discard the parent change?",
+            "PARENT_TEXT": "The page has a new parent that is not saved yet. If you leave now, it stays where it was."
         },
         "DRAFT": {
             "TITLE": "You have an unsaved draft",
@@ -712,10 +714,7 @@
             "REMAINING": "{{count}} left to resolve"
         },
         "MOVE": {
-            "ACTION": "Move",
-            "TITLE": "Move page",
-            "ROOT": "No parent (top level)",
-            "CONFIRM": "Move"
+            "ROOT": "No parent (top level)"
         },
         "HISTORY": {
             "TITLE": "History",

@@ -147,11 +147,12 @@
                     (ngModelChange)="onSpaceChange($event)"
                 />
             </div>
-            } @if (isCreate && !idProposal) {
+            } @if (!idProposal) {
             <div class="wiki-edit__field">
                 <label for="wiki-parent">{{ 'WIKI.FIELD.PARENT' | translate }}</label>
                 <ui-select
                     inputId="wiki-parent"
+                    data-testid="wiki-edit-parent"
                     [options]="parentOptions()"
                     optionLabel="label"
                     optionValue="value"
@@ -256,11 +257,11 @@
 
 <ui-dialog
     [visible]="isLeaveOpen()"
-    [header]="'WIKI.LEAVE.TITLE' | translate"
+    [header]="(isCreate ? 'WIKI.LEAVE.TITLE' : 'WIKI.LEAVE.PARENT_TITLE') | translate"
     [closable]="false"
     width="28rem"
 >
-    <p>{{ 'WIKI.LEAVE.TEXT' | translate }}</p>
+    <p>{{ (isCreate ? 'WIKI.LEAVE.TEXT' : 'WIKI.LEAVE.PARENT_TEXT') | translate }}</p>
     <div class="flex justify-end gap-2 mt-3">
         <ui-button
             variant="text"
