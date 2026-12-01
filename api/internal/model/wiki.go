@@ -134,6 +134,12 @@ type SaveWikiPageReq struct {
 	Body        string                    `json:"body"`
 	AgentAccess constants.WikiAgentAccess `json:"agentAccess" binding:"required,oneof=always on_demand hidden"`
 	Note        string                    `json:"note"        binding:"max=500"`
+	// Parent is nil to leave the parent alone; IdParent nil means the top level.
+	Parent *WikiParentChange `json:"parent"`
+}
+
+type WikiParentChange struct {
+	IdParent *int64 `json:"idParent"`
 }
 
 type MoveWikiPageReq struct {

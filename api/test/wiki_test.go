@@ -284,6 +284,107 @@ func TestWiki_MoveRejectsCyclesAndReorders(t *testing.T) {
 	require.Equal(t, []int64{other.IdPage, parent.IdPage}, roots)
 }
 
+func TestWiki_MovePutsAPageUnderAnotherAndBackToTheTop(t *testing.T) {
+	f := newWikiFixture(t, "wiki-move-parent")
+	ops := f.mustCreate(t, model.CreateWikiPageReq{Space: "project", Title: "Ops"})
+	page := f.mustCreate(t, model.CreateWikiPageReq{Space: "project", Title: "Deploy"})
+	path := fmt.Sprintf("/api/private/wiki/page/%d/position", page.IdPage)
+
+	require.Equal(t, http.StatusNoContent, Request(t, f.app, "PUT", path, fmt.Sprintf(`{"idParent":%d}`, ops.IdPage), f.adminToken).StatusCode)
+	require.Equal(t, ops.IdPage, *f.view(t, f.adminToken, "project", page.Slug).Page.IdParent)
+
+	require.Equal(t, http.StatusNoContent, Request(t, f.app, "PUT", path, `{"idParent":null}`, f.adminToken).StatusCode)
+	require.Nil(t, f.view(t, f.adminToken, "project", page.Slug).Page.IdParent)
+}
+
+func TestWiki_SaveChangesTheParentWithTheText(t *testing.T) {
+	f := newWikiFixture(t, "wiki-save-parent")
+	ops := f.mustCreate(t, model.CreateWikiPageReq{Space: "project", Title: "Ops"})
+	page := f.mustCreate(t, model.CreateWikiPageReq{Space: "project", Title: "Deploy", Body: "first"})
+
+	res := f.save(t, f.adminToken, page.IdPage, model.SaveWikiPageReq{
+		BaseVersion: 1, Title: "Deploy", Body: "second", AgentAccess: "on_demand",
+		Parent: &model.WikiParentChange{IdParent: &ops.IdPage},
+	})
+	require.Equal(t, http.StatusOK, res.StatusCode, readBody(t, res))
+	view := f.view(t, f.adminToken, "project", page.Slug)
+	require.Equal(t, ops.IdPage, *view.Page.IdParent)
+	require.Equal(t, "second", view.Page.Body)
+	require.Equal(t, 2, view.Page.VersionNo)
+
+	res = f.save(t, f.adminToken, page.IdPage, model.SaveWikiPageReq{
+		BaseVersion: 2, Title: "Deploy", Body: "second", AgentAccess: "on_demand",
+		Parent: &model.WikiParentChange{IdParent: nil},
+	})
+	require.Equal(t, http.StatusOK, res.StatusCode, readBody(t, res))
+	view = f.view(t, f.adminToken, "project", page.Slug)
+	require.Nil(t, view.Page.IdParent, "null puts the page at the top level")
+	require.Equal(t, 2, view.Page.VersionNo, "a parent change alone writes no version")
+}
+
+func TestWiki_SaveWithoutParentKeepsIt(t *testing.T) {
+	f := newWikiFixture(t, "wiki-save-keep-parent")
+	ops := f.mustCreate(t, model.CreateWikiPageReq{Space: "project", Title: "Ops"})
+	page := f.mustCreate(t, model.CreateWikiPageReq{Space: "project", Title: "Deploy", IdParent: &ops.IdPage})
+
+	require.Equal(t, http.StatusOK, f.save(t, f.adminToken, page.IdPage, model.SaveWikiPageReq{
+		BaseVersion: 1, Title: "Deploy", Body: "edited", AgentAccess: "on_demand",
+	}).StatusCode)
+	require.Equal(t, ops.IdPage, *f.view(t, f.adminToken, "project", page.Slug).Page.IdParent)
+}
+
+func TestWiki_SaveRefusesAForbiddenParentAndSavesNothing(t *testing.T) {
+	f := newWikiFixture(t, "wiki-save-bad-parent")
+	page := f.mustCreate(t, model.CreateWikiPageReq{Space: "project", Title: "Deploy", Body: "first"})
+	child := f.mustCreate(t, model.CreateWikiPageReq{Space: "project", Title: "Rollback", IdParent: &page.IdPage})
+	shared := f.mustCreate(t, model.CreateWikiPageReq{Space: "instance", Title: uniqueWikiTitle("Shared")})
+	trashed := f.mustCreate(t, model.CreateWikiPageReq{Space: "project", Title: "Old"})
+	require.Equal(t, http.StatusNoContent, Request(t, f.app, "DELETE", fmt.Sprintf("/api/private/wiki/page/%d", trashed.IdPage), "", f.adminToken).StatusCode)
+
+	for name, idParent := range map[string]int64{"itself": page.IdPage, "own subpage": child.IdPage, "other space": shared.IdPage, "trashed": trashed.IdPage} {
+		t.Run(name, func(t *testing.T) {
+			res := f.save(t, f.adminToken, page.IdPage, model.SaveWikiPageReq{
+				BaseVersion: 1, Title: "Deploy", Body: "second", AgentAccess: "on_demand",
+				Parent: &model.WikiParentChange{IdParent: &idParent},
+			})
+			require.Equal(t, http.StatusUnprocessableEntity, res.StatusCode)
+		})
+	}
+	view := f.view(t, f.adminToken, "project", page.Slug)
+	require.Nil(t, view.Page.IdParent)
+	require.Equal(t, "first", view.Page.Body, "the text is not saved without the move")
+}
+
+func TestWiki_SaveWithAConflictDoesNotMove(t *testing.T) {
+	f := newWikiFixture(t, "wiki-save-parent-conflict")
+	ops := f.mustCreate(t, model.CreateWikiPageReq{Space: "project", Title: "Ops"})
+	page := f.mustCreate(t, model.CreateWikiPageReq{Space: "project", Title: "Deploy", Body: "intro\nshared line\noutro"})
+	require.Equal(t, http.StatusOK, f.save(t, f.adminToken, page.IdPage, model.SaveWikiPageReq{
+		BaseVersion: 1, Title: "Deploy", AgentAccess: "on_demand", Body: "intro\ntheirs\noutro",
+	}).StatusCode)
+
+	res := f.save(t, f.adminToken, page.IdPage, model.SaveWikiPageReq{
+		BaseVersion: 1, Title: "Deploy", AgentAccess: "on_demand", Body: "intro\nmine\noutro",
+		Parent: &model.WikiParentChange{IdParent: &ops.IdPage},
+	})
+	require.Equal(t, http.StatusConflict, res.StatusCode)
+	require.Nil(t, f.view(t, f.adminToken, "project", page.Slug).Page.IdParent)
+}
+
+func TestWiki_ViewerCannotChangeTheParent(t *testing.T) {
+	f := newWikiFixture(t, "wiki-save-parent-viewer")
+	viewer := f.userWithRole(t, "wiki-parent-viewer@test.sk", "viewer")
+	ops := f.mustCreate(t, model.CreateWikiPageReq{Space: "project", Title: "Ops"})
+	page := f.mustCreate(t, model.CreateWikiPageReq{Space: "project", Title: "Deploy"})
+
+	res := f.save(t, viewer, page.IdPage, model.SaveWikiPageReq{
+		BaseVersion: 1, Title: "Deploy", AgentAccess: "on_demand",
+		Parent: &model.WikiParentChange{IdParent: &ops.IdPage},
+	})
+	require.Equal(t, http.StatusForbidden, res.StatusCode)
+	require.Nil(t, f.view(t, f.adminToken, "project", page.Slug).Page.IdParent)
+}
+
 func TestWiki_SearchFindsPagesInBothSpaces(t *testing.T) {
 	f := newWikiFixture(t, "wiki-search-http")
 	marker := fmt.Sprintf("zebra%d", time.Now().UnixNano())
