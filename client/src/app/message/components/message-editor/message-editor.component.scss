@@ -174,3 +174,87 @@
         }
     }
 }
+
+// Fingers need 44px. The buttons share the width of the editor and their popups take all of it.
+@media (max-width: 768px) {
+    .editor__content {
+        min-height: 4.75rem;
+        padding: 0.625rem;
+        font-size: 16px;
+        line-height: 1.5;
+    }
+
+    .editor-toolbar {
+        position: relative;
+        flex: none;
+        flex-wrap: wrap;
+        padding: 0;
+
+        ::ng-deep .ui-button {
+            height: 44px;
+        }
+    }
+
+    .editor-toolbar:not(.editor-toolbar--labelled) {
+        .editor-toolbar__format,
+        .ui-button-group,
+        .editor-toolbar__actions {
+            display: contents;
+        }
+    }
+
+    // Save and Cancel do not fit beside the formatting.
+    .editor-toolbar--labelled {
+        .editor-toolbar__format,
+        .editor-toolbar__actions {
+            flex: 1 0 100%;
+        }
+
+        .editor-toolbar__format > .ui-button-group {
+            flex: 1 1 auto;
+            flex-wrap: wrap;
+        }
+
+        .editor-toolbar__actions {
+            border-top: 1px solid var(--ui-color-border);
+        }
+    }
+
+    .editor-toolbar__format > .ui-button-group > ui-button,
+    .code-block-selector,
+    .emoji-picker,
+    .editor-toolbar:not(.editor-toolbar--labelled) .editor-toolbar__actions > ui-button {
+        flex: 1 1 30px;
+        margin: 0;
+    }
+
+    .code-block-selector,
+    .emoji-picker {
+        position: static;
+    }
+
+    .editor-toolbar__format > .ui-button-group > ui-button,
+    .code-block-selector > ui-button,
+    .emoji-picker > ui-button,
+    .editor-toolbar:not(.editor-toolbar--labelled) .editor-toolbar__actions > ui-button {
+        display: flex;
+
+        ::ng-deep .ui-button {
+            width: 100%;
+            padding: 0;
+        }
+    }
+
+    .code-block-selector .code-block-options,
+    .emoji-picker__grid {
+        right: 0;
+    }
+
+    .emoji-picker__grid {
+        grid-template-columns: repeat(auto-fill, minmax(40px, 1fr));
+    }
+
+    .emoji-picker__emoji {
+        min-height: 44px;
+    }
+}

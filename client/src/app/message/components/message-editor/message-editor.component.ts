@@ -35,6 +35,7 @@ import { IssueLinkConverter } from 'src/app/link/converter/issue-link.converter'
 import { IssueLinkOption } from 'src/app/link/model/issue-link.model';
 import { IssueLinkPicker } from 'src/app/link/service/issue-link-picker.service';
 import { LinkScope } from 'src/app/link/service/link-scope.service';
+import { UiViewportService } from 'src/app/ui/service/ui-viewport.service';
 import { WikiSpaceKind } from 'src/app/wiki/constants/wiki-space-kind.enum';
 import { WikiLinkConverter } from 'src/app/wiki/converter/wiki-link.converter';
 import { WikiTreeConverter } from 'src/app/wiki/converter/wiki-tree.converter';
@@ -93,6 +94,10 @@ export class MessageEditorComponent implements ControlValueAccessor, AfterViewIn
     public readonly cancelled = output<void>();
 
     private readonly uploader = inject(AttachmentUploader);
+
+    private readonly viewport = inject(UiViewportService);
+
+    protected readonly iconSize = computed(() => (this.viewport.isPhone() ? 20 : 14));
 
     protected readonly canAttach = computed(() => this.attachmentScope() !== null);
 

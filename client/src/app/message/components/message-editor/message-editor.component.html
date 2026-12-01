@@ -82,8 +82,11 @@
             (picked)="selectIssue($event)"
         />
     </div>
-    <div class="editor-toolbar">
-        <div class="flex items-center">
+    <div
+        class="editor-toolbar"
+        [class.editor-toolbar--labelled]="!!sendLabel() || !disableCancelButton()"
+    >
+        <div class="editor-toolbar__format flex items-center">
             <div class="ui-button-group">
                 <ui-button
                     variant="text"
@@ -92,7 +95,7 @@
                     (click)="onBold()"
                     [uiTooltip]="'MESSAGE_EDITOR.BOLD' | translate"
                 >
-                    <tabler-icon icon="bold" [size]="14" />
+                    <tabler-icon icon="bold" [size]="iconSize()" />
                 </ui-button>
                 <ui-button
                     variant="text"
@@ -101,7 +104,7 @@
                     (click)="onItalic()"
                     [uiTooltip]="'MESSAGE_EDITOR.ITALIC' | translate"
                 >
-                    <tabler-icon icon="italic" [size]="14" />
+                    <tabler-icon icon="italic" [size]="iconSize()" />
                 </ui-button>
                 <ui-button
                     variant="text"
@@ -110,7 +113,7 @@
                     (click)="onStrikethrough()"
                     [uiTooltip]="'MESSAGE_EDITOR.STRIKETHROUGH' | translate"
                 >
-                    <tabler-icon icon="strikethrough" [size]="14" />
+                    <tabler-icon icon="strikethrough" [size]="iconSize()" />
                 </ui-button>
                 <ui-button
                     variant="text"
@@ -119,7 +122,7 @@
                     (click)="onUnorderedList()"
                     [uiTooltip]="'MESSAGE_EDITOR.BULLET_LIST' | translate"
                 >
-                    <tabler-icon icon="list" [size]="14" />
+                    <tabler-icon icon="list" [size]="iconSize()" />
                 </ui-button>
                 <ui-button
                     variant="text"
@@ -128,7 +131,7 @@
                     (click)="onOrderedList()"
                     [uiTooltip]="'MESSAGE_EDITOR.ORDERED_LIST' | translate"
                 >
-                    <tabler-icon icon="list-numbers" [size]="14" />
+                    <tabler-icon icon="list-numbers" [size]="iconSize()" />
                 </ui-button>
                 <div class="code-block-selector" (clickOutside)="showCodeBlockSelector.set(false)">
                     <ui-button
@@ -138,7 +141,7 @@
                         [uiTooltip]="'MESSAGE_EDITOR.CODE_BLOCK' | translate"
                         (click)="showCodeBlockSelector.set(!showCodeBlockSelector())"
                     >
-                        <tabler-icon icon="code" [size]="14" />
+                        <tabler-icon icon="code" [size]="iconSize()" />
                     </ui-button>
                     @if (showCodeBlockSelector()) {
                         <div class="code-block-options">
@@ -230,7 +233,7 @@
                         [uiTooltip]="'MESSAGE_EDITOR.EMOJI' | translate"
                         (click)="showEmojiPicker.set(!showEmojiPicker())"
                     >
-                        <tabler-icon icon="mood-smile" [size]="14" />
+                        <tabler-icon icon="mood-smile" [size]="iconSize()" />
                     </ui-button>
                     @if (showEmojiPicker()) {
                         <div class="emoji-picker__grid">
@@ -260,7 +263,7 @@
                         [uiTooltip]="'MESSAGE_EDITOR.ATTACH' | translate"
                         (click)="onPickFiles(fileInput)"
                     >
-                        <tabler-icon icon="paperclip" [size]="14" />
+                        <tabler-icon icon="paperclip" [size]="iconSize()" />
                     </ui-button>
                     <input
                         #fileInput
@@ -275,7 +278,7 @@
             </div>
         </div>
 
-        <div class="text-right">
+        <div class="editor-toolbar__actions text-right">
             @if (!disableSendButton()) {
                 <ui-button
                     variant="text"
@@ -286,7 +289,7 @@
                     (click)="onSend()"
                     [uiTooltip]="sendShortcutHint()"
                 >
-                    <tabler-icon [icon]="sendIcon()" [size]="14" />
+                    <tabler-icon [icon]="sendIcon()" [size]="iconSize()" />
                     @if (sendLabel()) {
                         <span class="ml-1">{{ sendLabel() }}</span>
                     }
@@ -300,7 +303,7 @@
                     label="{{ 'CANCEL' | translate }}"
                     (click)="cancelled.emit()"
                 >
-                    <tabler-icon icon="x" [size]="14" />
+                    <tabler-icon icon="x" [size]="iconSize()" />
                 </ui-button>
             }
         </div>
