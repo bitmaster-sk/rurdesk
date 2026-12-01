@@ -160,6 +160,21 @@ describe('ProjectSwitcherComponent', () => {
         expect(trigger(element).querySelector('.tile')?.textContent?.trim()).toBe('BE');
     });
 
+    it('shows round tiles in the trigger and in the list', async () => {
+        const { element } = await setup('/project/2/view', 2);
+        trigger(element).click();
+        await vi.waitFor(() => expect(optionNames().length).toBeGreaterThan(0));
+
+        const tiles = [
+            trigger(element).querySelector('.tile')!,
+            ...document.querySelectorAll('[data-testid="project-switcher-option"] .tile')
+        ];
+        expect(tiles.length).toBeGreaterThan(1);
+        for (const tile of tiles) {
+            expect(getComputedStyle(tile).borderRadius).toBe('50%');
+        }
+    });
+
     it('shows only the tile in the rail and names the project on focus', async () => {
         const { element } = await setup('/project/2/view', 2, [1, 3], true);
         const button = trigger(element).getBoundingClientRect();

@@ -147,7 +147,7 @@
     justify-content: center;
     width: 1.75rem;
     height: 1.75rem;
-    border-radius: var(--ui-radius-md);
+    border-radius: 50%;
     background-color: var(--ui-color-primary);
     color: var(--ui-color-primary-contrast);
     font-size: var(--font-size-xs);
@@ -157,7 +157,6 @@
 .tile--small {
     width: 1.375rem;
     height: 1.375rem;
-    border-radius: var(--ui-radius-sm);
 }
 
 .picker {
