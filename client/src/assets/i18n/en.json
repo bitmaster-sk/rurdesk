@@ -588,7 +588,8 @@
         "TREE": {
             "ALWAYS": "Agent always reads",
             "EMPTY": "No pages yet",
-            "TOGGLE": "Expand or collapse"
+            "TOGGLE": "Expand or collapse",
+            "MOVE_OFFLINE": "The page was not moved. Check the connection and try again."
         },
         "EDIT_VIEW": {
             "WRITE": "Write",

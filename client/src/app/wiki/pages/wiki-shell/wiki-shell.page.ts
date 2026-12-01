@@ -8,6 +8,7 @@ import {
     signal
 } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
+import { HttpErrorResponse } from '@angular/common/http';
 import { ActivatedRoute, NavigationEnd, Router } from '@angular/router';
 import {
     EMPTY,
@@ -22,6 +23,7 @@ import {
     switchMap,
     tap
 } from 'rxjs';
+import { ToastNotificationService } from 'src/app/core/toast-notification.service';
 import { WikiApi } from '../../api/wiki.api.service';
 import { WikiSpaceKind } from '../../constants/wiki-space-kind.enum';
 import { WikiSnippetConverter, WikiSnippetPart } from '../../converter/wiki-snippet.converter';
@@ -46,6 +48,7 @@ export class WikiShellPage {
     private readonly router = inject(Router);
     private readonly api = inject(WikiApi);
     private readonly destroyRef = inject(DestroyRef);
+    private readonly toast = inject(ToastNotificationService);
     protected readonly store = inject(WikiTreeStore);
 
     protected readonly SpaceKind = WikiSpaceKind;
@@ -188,7 +191,16 @@ export class WikiShellPage {
                 idPrev: move.idPrev,
                 idNext: move.idNext
             })
-            .subscribe({ complete: () => this.store.reload(), error: () => this.store.reload() });
+            .subscribe({
+                complete: () => this.store.reload(),
+                error: (error: unknown) => {
+                    // The interceptor shows every other error; offline it stays quiet.
+                    if (error instanceof HttpErrorResponse && error.status === 0) {
+                        this.toast.showError('WIKI.TREE.MOVE_OFFLINE');
+                    }
+                    this.store.reload();
+                }
+            });
     }
 
     protected hitLink(hit: WikiSearchHit): (string | number)[] {

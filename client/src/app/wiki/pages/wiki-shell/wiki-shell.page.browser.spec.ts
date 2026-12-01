@@ -1,5 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { Component, WritableSignal, input, signal } from '@angular/core';
+import { Component, WritableSignal, input, output, signal } from '@angular/core';
+import { HttpErrorResponse } from '@angular/common/http';
+import { By } from '@angular/platform-browser';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { Router, RouterLink, RouterLinkActive, RouterOutlet, provideRouter } from '@angular/router';
 import { TranslateLoader, TranslateModule } from '@ngx-translate/core';
@@ -9,7 +11,9 @@ import { page } from 'vitest/browser';
 import { TablerIconStub, UiButtonStub, UiLoaderStub, UiTooltipStub } from 'src/testing/stubs';
 import { applyTouchQueries } from 'src/testing/touch';
 import { WikiEditLeaveGuard } from '../../wiki-edit-leave.guard';
+import { ToastNotificationService } from 'src/app/core/toast-notification.service';
 import { WikiApi } from '../../api/wiki.api.service';
+import { WikiTreeMove } from '../../components/wiki-tree/wiki-tree.component';
 import { WikiSearchHit } from '../../model/wiki-tree.model';
 import { WikiLayoutStore } from '../../store/wiki-layout.store';
 import { WikiTreeStore } from '../../store/wiki-tree.store';
@@ -32,6 +36,7 @@ class WikiTreeStub {
     public readonly activeIdPage = input<number | null>(null);
     public readonly expanded = input<unknown>();
     public readonly canEdit = input<boolean>(false);
+    public readonly moved = output<WikiTreeMove>();
 }
 
 @Component({ standalone: false, template: '<ui-side-panel-show label="Show" />Detail' })
@@ -62,9 +67,16 @@ const hit: WikiSearchHit = {
     score: 1
 };
 
+interface MoveSetup {
+    readonly move$: () => Observable<void>;
+    readonly showError: ReturnType<typeof vi.fn>;
+    readonly reload: ReturnType<typeof vi.fn>;
+}
+
 async function configure(
     responses: Subject<WikiSearchHit[]>,
-    loadTree$: () => Observable<unknown> = () => of(null)
+    loadTree$: () => Observable<unknown> = () => of(null),
+    moves?: MoveSetup
 ): Promise<void> {
     await TestBed.configureTestingModule({
         declarations: [
@@ -106,12 +118,14 @@ async function configure(
                 },
                 { path: '**', children: [] }
             ]),
-            { provide: WikiApi, useValue: { search$: () => responses } },
+            { provide: WikiApi, useValue: { search$: () => responses, move$: moves?.move$ } },
+            { provide: ToastNotificationService, useValue: { showError: moves?.showError } },
             {
                 provide: WikiTreeStore,
                 useValue: {
-                    tree: signal(null),
-                    groups: signal(null),
+                    tree: signal(moves ? { nodes: [] } : null),
+                    groups: signal(moves ? { always: [], shared: [], project: [] } : null),
+                    reload: moves?.reload,
                     expanded: signal(new Set()),
                     projectSpace: signal(null),
                     sharedSpace: signal(null),
@@ -390,5 +404,36 @@ describe('WikiShellPage on a phone', () => {
 
         expect(TestBed.inject(Router).url).toBe('/project/1/wiki/project/deploy/edit');
         expect(shown('.wiki-main')).toBe(true);
+    });
+
+    describe('moving a page in the tree', () => {
+        async function move(error: HttpErrorResponse): Promise<MoveSetup> {
+            const moves: MoveSetup = {
+                move$: () => throwError(() => error),
+                showError: vi.fn(),
+                reload: vi.fn()
+            };
+            await configure(new Subject(), () => of(null), moves);
+            const fixture = TestBed.createComponent(WikiShellPage);
+            fixture.detectChanges();
+            const tree = fixture.debugElement.query(By.directive(WikiTreeStub))
+                .componentInstance as WikiTreeStub;
+            tree.moved.emit({ idPage: 4, idParent: 1, idPrev: null, idNext: null });
+            return moves;
+        }
+
+        it('says the page was not moved when the connection is down', async () => {
+            const moves = await move(new HttpErrorResponse({ status: 0 }));
+
+            expect(moves.showError).toHaveBeenCalledWith('WIKI.TREE.MOVE_OFFLINE');
+            expect(moves.reload).toHaveBeenCalled();
+        });
+
+        it('leaves other errors to the interceptor and reloads the tree', async () => {
+            const moves = await move(new HttpErrorResponse({ status: 422 }));
+
+            expect(moves.showError).not.toHaveBeenCalled();
+            expect(moves.reload).toHaveBeenCalled();
+        });
     });
 });
