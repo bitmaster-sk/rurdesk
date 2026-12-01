@@ -624,6 +624,17 @@ describe('MessagePage mentionCandidates', () => {
             expect(style.color).toBe('rgb(4, 5, 6)');
         });
 
+        it('has no timer in the header', () => {
+            projects = [{ idProject: 7, name: 'Apollo', color: '' }];
+            paramMapSubject.next(makeParamMap(7, MessageRecipientType.project));
+            const fixture = TestBed.createComponent(MessagePage);
+            fixture.detectChanges();
+
+            expect(
+                (fixture.nativeElement as HTMLElement).querySelector('app-tracker-control')
+            ).toBeNull();
+        });
+
         it('cuts a long name of a chat instead of widening the page', async () => {
             projects = [{ idProject: 7, name: 'Apollo '.repeat(40), color: '' }];
             paramMapSubject.next(makeParamMap(7, MessageRecipientType.project));

@@ -51,7 +51,9 @@ and the browser remembers it.
 In a window up to 768 px wide the menu gives way to two bars:
 
 - The **top bar** holds the project picker, the name of the section and, while
-  a timer runs, its pulsing icon. Tap the icon for the time.
+  a timer runs, its pulsing icon. Tap the icon for the time. In an open chat the
+  header of the chat takes the place of the top bar; the timer is then under
+  **More**.
 - The **bottom bar** holds **Tasks**, **Wiki**, **Messages**, **Agent chat** and
   **More**, and stays on every page. Tasks opens the view you used last in the
   project: Table, Board, Calendar or Gantt. A dot on More means unread

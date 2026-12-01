@@ -619,6 +619,10 @@ describe('ConversationHeaderComponent (browser)', () => {
             );
         });
 
+        it('has no timer', () => {
+            expect(render(detail({})).querySelector('app-tracker-control')).toBeNull();
+        });
+
         it('keeps the link to the task the agent works on', () => {
             const host = render(
                 detail({

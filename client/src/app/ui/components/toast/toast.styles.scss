@@ -179,4 +179,9 @@
         top: calc(48px + 3.25rem + var(--ui-toast-offset));
         bottom: auto;
     }
+
+    // Under the header alone.
+    body:has(.shell--own-header) .ui-toast-container {
+        top: calc(60px + var(--ui-toast-offset));
+    }
 }

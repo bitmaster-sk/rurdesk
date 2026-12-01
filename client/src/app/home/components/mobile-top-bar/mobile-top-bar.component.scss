@@ -8,7 +8,7 @@
     gap: var(--ui-space);
     box-sizing: border-box;
     height: 48px;
-    padding: 0 12px;
+    padding: 0 var(--ui-space-l);
     border-bottom: 1px solid var(--ui-color-border);
     background: var(--ui-color-surface);
 }
@@ -24,7 +24,7 @@
     margin-right: auto;
     overflow: hidden;
     color: var(--ui-color-text);
-    font-size: var(--font-size);
+    font-size: var(--font-size-m);
     font-weight: bold;
     white-space: nowrap;
     text-overflow: ellipsis;

@@ -99,7 +99,7 @@ test.describe('on a phone', () => {
     // Scenario:
     // - create a dedicated user, log in and create a blank project
     // - open Messages and assert the list, then the project chat with its name
-    // - assert the bottom bar stays under the composer
+    // - assert the header of the chat replaces the top bar and the bottom bar stays under the composer
     // - go back with the arrow and assert the list
     test('Messages shows its list or a chat above the bottom bar', async ({
         page,
@@ -115,6 +115,7 @@ test.describe('on a phone', () => {
         await page.waitForURL(/\/message\/\d+\/\d+\/view$/);
         await expect(page.locator('.channel-header-name')).toHaveText('Phone Messages');
         await expect(chats.first()).toBeHidden();
+        await expect(page.getByTestId('mobile-top-bar')).toBeHidden();
         await expectNoHorizontalScroll(page);
 
         const composer = (await page.locator('.message-editor').boundingBox())!;
@@ -124,6 +125,7 @@ test.describe('on a phone', () => {
         await page.getByTestId('list-detail-back').tap();
         await page.waitForURL(/\/message\/list$/);
         await expect(chats.first()).toBeVisible();
+        await expect(page.getByTestId('mobile-top-bar')).toBeVisible();
     });
 
     // Scenario:

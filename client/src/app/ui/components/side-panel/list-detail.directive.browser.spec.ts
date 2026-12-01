@@ -54,7 +54,9 @@ const KEY = 'sidePanelHidden';
                 <a uiPanelFooter uiSidePanelRow href="#" icon="trash" label="Trash"></a>
             </ui-side-panel>
             <main style="flex: 1; min-width: 0">
-                <header><ui-side-panel-show label="Show panel" /></header>
+                <header style="display: flex; padding: 0 14px">
+                    <ui-side-panel-show label="Show panel" />
+                </header>
                 Content
             </main>
         </div>
@@ -130,6 +132,10 @@ describe('UiListDetailDirective', () => {
             expect(getComputedStyle(back()!).color).toBe(getComputedStyle(probe).color);
             expect(box('[data-testid="list-detail-back"]').height).toBe(44);
             expect(box('[data-testid="list-detail-back"]').width).toBe(44);
+            // The stroke of the chevron starts where the content does.
+            const path = box('[data-testid="list-detail-back"] path');
+            const main = box('main');
+            expect(Math.abs(path.left - main.left - 14)).toBeLessThanOrEqual(1.5);
             expect(element.querySelector('[data-testid="side-panel-show"]')).toBeNull();
 
             back()!.click();

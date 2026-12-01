@@ -1,8 +1,8 @@
 import {
     ChangeDetectionStrategy,
     Component,
-    DestroyRef,
     computed,
+    effect,
     inject,
     input,
     output,
@@ -16,6 +16,7 @@ import { TokenFormatter } from 'src/app/agent/entity/token.formatter';
 import { Project } from 'src/app/project/model/project.model';
 import { UiMenuItem } from 'src/app/ui/components/menu/menu-item.model';
 import { UiConfirmDirective } from 'src/app/ui/directives/confirm.directive';
+import { UiViewportService } from 'src/app/ui/service/ui-viewport.service';
 import { AgentChatState } from '../../constants/agent-chat-state.enum';
 import { AgentChatStatus } from '../../entity/agent-chat-status.entity';
 import { AgentChatStatusConverter } from '../../entity/agent-chat-status.converter';
@@ -46,14 +47,10 @@ export class ConversationHeaderComponent {
     public readonly settingsChange = output<AgentConversationSettings>();
     public readonly deleteConversation = output<void>();
 
-    /** Below this width the model and projects sit in a panel instead of the header. */
-    private static readonly phoneQuery = '(max-width: 40rem)';
-
-    private readonly destroyRef = inject(DestroyRef);
-
     private readonly deleteConfirm = viewChild<UiConfirmDirective>('deleteConfirm');
 
-    protected readonly isPhone = signal(false);
+    /** The model and projects then sit in a panel instead of the header. */
+    protected readonly isPhone = inject(UiViewportService).isPhone;
     protected readonly isSettingsOpen = signal(false);
 
     protected readonly addProjectControl = new FormControl<number | null>(null);
@@ -119,7 +116,11 @@ export class ConversationHeaderComponent {
     );
 
     public constructor() {
-        this.watchPhoneWidth();
+        effect(() => {
+            if (!this.isPhone()) {
+                this.isSettingsOpen.set(false);
+            }
+        });
         this.addProjectControl.valueChanges.pipe(takeUntilDestroyed()).subscribe(idProject => {
             if (idProject === null) {
                 return;
@@ -127,22 +128,5 @@ export class ConversationHeaderComponent {
             this.attachProject.emit(idProject);
             this.addProjectControl.setValue(null, { emitEvent: false });
         });
-    }
-
-    private watchPhoneWidth(): void {
-        if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') {
-            return;
-        }
-        const media = window.matchMedia(ConversationHeaderComponent.phoneQuery);
-        const apply = (isPhone: boolean): void => {
-            this.isPhone.set(isPhone);
-            if (!isPhone) {
-                this.isSettingsOpen.set(false);
-            }
-        };
-        apply(media.matches);
-        const onChange = (event: MediaQueryListEvent): void => apply(event.matches);
-        media.addEventListener('change', onChange);
-        this.destroyRef.onDestroy(() => media.removeEventListener('change', onChange));
     }
 }

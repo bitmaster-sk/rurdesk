@@ -42,6 +42,9 @@ export class MobileLocation {
     /** An open chat, which needs the bottom of the screen for its composer. */
     public readonly isConversation: boolean;
 
+    /** An open chat, whose header takes the place of the top bar. */
+    public readonly hasOwnHeader: boolean;
+
     /** The open view of the tasks. */
     public readonly issueView: IssueViewMode | null;
 
@@ -54,7 +57,8 @@ export class MobileLocation {
         this.titleKey = this.issueView
             ? ISSUE_VIEW_TITLES[this.issueView]
             : (section?.titleKey ?? 'HOME.OVERVIEW');
-        this.isConversation = CONVERSATION_URL.test(path) || isNewChat;
+        this.hasOwnHeader = CONVERSATION_URL.test(path);
+        this.isConversation = this.hasOwnHeader || isNewChat;
     }
 
     public static of(url: string): MobileLocation {

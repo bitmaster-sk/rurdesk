@@ -1582,6 +1582,13 @@ describe('AgentChatPage (browser)', () => {
             expect(back(host).getAttribute('href')).toBe('/agent-chat?idProject=7');
         });
 
+        it('links back to the list while the conversation is not there', () => {
+            api['loadOne$'].mockReturnValue(new Subject<never>());
+            const host = render({ idConversation: '4' });
+
+            expect(back(host).getAttribute('href')).toBe('/agent-chat');
+        });
+
         it('links back to the plain list without a project', () => {
             expect(back(render({ idConversation: '4' })).getAttribute('href')).toBe('/agent-chat');
         });

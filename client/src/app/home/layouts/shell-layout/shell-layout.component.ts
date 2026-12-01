@@ -17,7 +17,7 @@ import { ProjectContextStore } from '../../store/project-context.store';
 
 /**
  * The one shell around every signed-in page: side menu on the left, the routed page beside it. On a
- * phone the page sits between a top bar and a bottom bar.
+ * phone the page sits between a top bar and a bottom bar; an open chat brings its own header.
  */
 @Component({
     selector: 'app-shell-layout',

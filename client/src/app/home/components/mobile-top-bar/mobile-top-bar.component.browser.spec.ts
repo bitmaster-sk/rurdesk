@@ -135,6 +135,19 @@ describe('MobileTopBarComponent', () => {
         }
     });
 
+    it('names the project and the section in the size of the titles below', async () => {
+        const element = await render();
+        const probe = document.createElement('span');
+        probe.style.fontSize = 'var(--font-size-m)';
+        element.append(probe);
+        const size = getComputedStyle(probe).fontSize;
+
+        expect(getComputedStyle(element.querySelector('.switcher__name')!).fontSize).toBe(size);
+        expect(getComputedStyle(title(element)).fontSize).toBe(size);
+        expect(box(element, '[data-testid="project-switcher"]').left).toBe(14);
+        expect(box(element, '[data-testid="tracker"]').right).toBe(390 - 14);
+    });
+
     it('gives the project button the height of the bar to tap', async () => {
         const element = await render();
         const button = element.querySelector('[data-testid="project-switcher"]')!;

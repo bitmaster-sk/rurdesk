@@ -31,6 +31,7 @@ describe('MobileLocation', () => {
         expect(location.tab).toBe(tab);
         expect(location.titleKey).toBe(titleKey);
         expect(location.isConversation).toBe(false);
+        expect(location.hasOwnHeader).toBe(false);
     });
 
     it.each([
@@ -41,6 +42,15 @@ describe('MobileLocation', () => {
         ['/agent-chat?idProject=2&new=1', MobileTab.AgentChat]
     ])('takes %s for an open conversation', (url, tab) => {
         expect(MobileLocation.of(url)).toMatchObject({ tab, isConversation: true });
+    });
+
+    it.each([
+        ['/message/3/1/view', true],
+        ['/agent-chat/7', true],
+        ['/agent-chat/7?idProject=1', true],
+        ['/agent-chat?new=1', false]
+    ])('tells whether %s brings the only header of the screen', (url, hasOwnHeader) => {
+        expect(MobileLocation.of(url).hasOwnHeader).toBe(hasOwnHeader);
     });
 
     it('knows the open view of the tasks', () => {

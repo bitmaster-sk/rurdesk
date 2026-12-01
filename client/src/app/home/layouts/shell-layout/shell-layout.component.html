@@ -3,9 +3,10 @@
     class="flex flex-col h-full w-full overflow-hidden"
     [class.shell--bottom-bar]="isPhone()"
     [class.shell--conversation]="isPhone() && location().isConversation"
+    [class.shell--own-header]="isPhone() && location().hasOwnHeader"
 >
     <app-license-banner class="shrink-0"></app-license-banner>
-    @if (isPhone()) {
+    @if (isPhone() && !location().hasOwnHeader) {
         <app-mobile-top-bar class="shrink-0" [titleKey]="location().titleKey" />
     }
     <div class="flex flex-row w-full grow shrink min-h-0 overflow-hidden">

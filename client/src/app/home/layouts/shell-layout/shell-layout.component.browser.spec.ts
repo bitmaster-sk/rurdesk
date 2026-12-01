@@ -163,6 +163,34 @@ describe('ShellLayoutComponent', () => {
             }
         );
 
+        it.each(['/message/3/1/view', '/agent-chat/7'])(
+            'leaves the top of the screen to the header of %s',
+            async url => {
+                const element = await render(url);
+
+                expect(element.querySelector('app-mobile-top-bar')).toBeNull();
+                expect(part(element, 'page').top).toBe(0);
+            }
+        );
+
+        it.each(['/message/list', '/agent-chat', '/agent-chat?new=1'])(
+            'keeps the top bar on %s',
+            async url => {
+                const element = await render(url);
+
+                expect(part(element, 'page').top).toBe(part(element, 'mobile-top-bar').bottom);
+            }
+        );
+
+        it('brings the top bar back with the list, and keeps the page', async () => {
+            const element = await render('/agent-chat/7');
+
+            await TestBed.inject(Router).navigateByUrl('/agent-chat');
+            await fixture.whenStable();
+
+            expect(part(element, 'mobile-top-bar').top).toBe(0);
+        });
+
         it('keeps the page as the bars come and go', async () => {
             const element = await render('/message/3/1/view');
             const before = element.querySelector('[data-testid="page"]');
@@ -198,13 +226,16 @@ describe('ShellLayoutComponent', () => {
             expect(box.right).toBeLessThanOrEqual(390);
         });
 
-        it('keeps a toast off the composer and the header of a conversation', async () => {
-            const element = await render('/agent-chat/7');
+        it.each(['/agent-chat/7', '/agent-chat?new=1'])(
+            'keeps a toast off the composer and the header of %s',
+            async url => {
+                const element = await render(url);
 
-            const box = await toast();
+                const box = await toast();
 
-            expect(box.top).toBeGreaterThanOrEqual(part(element, 'page-header').bottom);
-            expect(box.bottom).toBeLessThanOrEqual(part(element, 'composer').top);
-        });
+                expect(box.top).toBeGreaterThanOrEqual(part(element, 'page-header').bottom);
+                expect(box.bottom).toBeLessThanOrEqual(part(element, 'composer').top);
+            }
+        );
     });
 });

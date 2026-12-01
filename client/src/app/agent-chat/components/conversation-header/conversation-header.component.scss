@@ -304,14 +304,15 @@ app-chat-model-settings {
     gap: var(--ui-space-l);
 }
 
-@media (max-width: 40rem) {
+@media (max-width: 768px) {
     .chat-header {
         gap: var(--ui-space-s);
     }
 
     // The room around the dots overlaps the padding of the header.
     .chat-header-actions {
-        margin: 0 -12px 0 -8px;
+        gap: 0;
+        margin-right: calc(-1 * var(--ui-space-l));
 
         .ui-side-panel-button {
             color: var(--ui-surface-700);
