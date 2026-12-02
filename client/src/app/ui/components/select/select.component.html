@@ -47,6 +47,9 @@
 </div>
 
 <ng-template #panelTpl>
+    @if (isSheet()) {
+        <ui-sheet-grab (dismissed)="onSheetDismissed()" />
+    }
     <!-- The panel renders in a body-level overlay, so without this a pointerdown
          on an option counts as an outside click for a surrounding ui-popover. -->
     <div

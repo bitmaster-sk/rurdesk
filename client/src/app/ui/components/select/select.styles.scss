@@ -296,3 +296,40 @@ ui-multiselect {
     border-color: var(--ui-input-border-focus);
     box-shadow: var(--ui-input-focus-ring);
 }
+
+// ─── On a phone the panel fills a bottom sheet (UiSheet) ───────────────────
+.ui-sheet-pane > .ui-select-panel {
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    min-height: 0;
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+}
+
+.ui-sheet-pane .ui-select-panel__main,
+.ui-sheet-pane ui-option-panel {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    min-height: 0;
+}
+
+.ui-sheet-pane .ui-select-panel__list {
+    flex: 1 1 auto;
+    min-height: 0;
+    max-height: none;
+    padding-bottom: 0.5rem;
+    overscroll-behavior: contain;
+}
+
+.ui-sheet-pane .ui-select-panel__option,
+.ui-sheet-pane .ui-select-panel__header {
+    min-height: 44px;
+}
+
+// Below 16px iOS zooms the page in when the field gets the focus.
+.ui-sheet-pane .ui-select-panel__filter {
+    font-size: 16px;
+}

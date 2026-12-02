@@ -169,6 +169,8 @@ export class UiPopoverComponent implements OnDestroy {
         this.overlayRef.outsidePointerEvents().subscribe(event => {
             if (this.suppressOutsideDismiss) return;
             const target = event.target as Node | null;
+            // A select or date picker opened above closes only its own sheet.
+            if (this.isOtherBackdrop(target)) return;
             const onOrigin =
                 !!target &&
                 ((!!this.originEl && this.originEl.contains(target)) ||
@@ -217,6 +219,14 @@ export class UiPopoverComponent implements OnDestroy {
             hasBackdrop: false,
             maxHeight: this.maxHeight() ?? undefined
         };
+    }
+
+    private isOtherBackdrop(target: Node | null): boolean {
+        return (
+            target instanceof Element &&
+            target.classList.contains('cdk-overlay-backdrop') &&
+            target !== this.overlayRef?.backdropElement
+        );
     }
 
     private holdFocus(pane: HTMLElement): void {
