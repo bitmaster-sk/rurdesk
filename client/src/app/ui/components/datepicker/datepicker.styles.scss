@@ -170,3 +170,56 @@ span.flatpickr-weekday {
         max-width: none;
     }
 }
+
+// flatpickr writes its anchored position inline; in a bottom sheet the sheet's layout must win.
+.ui-datepicker-sheet .flatpickr-calendar.open {
+    position: static !important;
+    top: auto !important;
+    left: auto !important;
+    right: auto !important;
+    width: 100% !important;
+    max-width: none;
+    margin: 0;
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    // The sheet slides in already.
+    animation: none;
+
+    .flatpickr-rContainer {
+        flex: 1;
+        min-width: 0;
+    }
+
+    .flatpickr-days,
+    .dayContainer {
+        width: 100%;
+        min-width: 0;
+        max-width: none;
+    }
+
+    .flatpickr-day {
+        max-width: none;
+        height: 44px;
+        line-height: 44px;
+    }
+
+    .flatpickr-prev-month,
+    .flatpickr-next-month {
+        min-width: 44px;
+        min-height: 44px;
+    }
+}
+
+.ui-sheet-pane .ui-datepicker-footer {
+    gap: 0.5rem;
+    padding: 0.5rem;
+}
+
+.ui-sheet-pane .ui-datepicker-footer__btn {
+    flex: 1 1 0;
+    min-height: 44px;
+    font-size: 1rem;
+}

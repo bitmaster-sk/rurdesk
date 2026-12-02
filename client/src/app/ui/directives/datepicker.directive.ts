@@ -1,5 +1,8 @@
+import { Overlay, OverlayRef } from '@angular/cdk/overlay';
+import { DomPortal } from '@angular/cdk/portal';
 import {
     AfterViewInit,
+    ComponentRef,
     Directive,
     ElementRef,
     OnDestroy,
@@ -8,14 +11,19 @@ import {
     forwardRef,
     inject,
     input,
-    output
+    output,
+    untracked,
+    ViewContainerRef
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { DestroyRef } from '@angular/core';
 import { ControlValueAccessor, NG_VALUE_ACCESSOR } from '@angular/forms';
 import { I18nService } from 'src/app/shared/i18n/i18n.service';
 import { startOfDay } from 'date-fns';
+import { UiSheetGrabComponent } from '../components/sheet-grab/sheet-grab.component';
+import { UiViewportService } from '../service/ui-viewport.service';
 import { UI_DATETIME_PATTERN, UI_DATE_PATTERN, UiDate } from '../util/ui-date';
+import { UiSheet } from '../util/ui-sheet';
 
 // Type-only imports (no runtime cost — flatpickr itself is loaded lazily).
 type FlatpickrInstance = import('flatpickr/dist/types/instance').Instance;
@@ -54,6 +62,9 @@ export class UiDatepickerDirective implements ControlValueAccessor, AfterViewIni
     private readonly el = inject<ElementRef<HTMLInputElement>>(ElementRef);
     private readonly i18n = inject(I18nService);
     private readonly destroyRef = inject(DestroyRef);
+    private readonly overlay = inject(Overlay);
+    private readonly vcr = inject(ViewContainerRef);
+    private readonly viewport = inject(UiViewportService);
 
     /** `date` (default) · `datetime` (12h) · `range` ([from,to]). */
     public readonly mode = input<UiDatepickerMode>('date');
@@ -71,6 +82,10 @@ export class UiDatepickerDirective implements ControlValueAccessor, AfterViewIni
     private fp: FlatpickrInstance | null = null;
     private destroyed = false;
 
+    /** Whether the open calendar is in a bottom sheet; null while closed. */
+    private isOpenAsSheet: boolean | null = null;
+    private sheet: { ref: OverlayRef; grab: ComponentRef<UiSheetGrabComponent> } | null = null;
+
     private onChange: (value: UiDatepickerValue) => void = () => {};
     private onTouch: () => void = () => {};
 
@@ -86,6 +101,18 @@ export class UiDatepickerDirective implements ControlValueAccessor, AfterViewIni
             if (this.fp) {
                 this.fp.set('maxDate', value ?? undefined);
             }
+        });
+        effect(() => {
+            const isPhone = this.viewport.isPhone();
+            untracked(() => {
+                if (
+                    this.fp?.isOpen &&
+                    this.isOpenAsSheet !== null &&
+                    isPhone !== this.isOpenAsSheet
+                ) {
+                    this.fp.close();
+                }
+            });
         });
     }
 
@@ -111,6 +138,7 @@ export class UiDatepickerDirective implements ControlValueAccessor, AfterViewIni
 
     public ngOnDestroy(): void {
         this.destroyed = true;
+        this.closeSheet();
         this.fp?.destroy();
     }
 
@@ -160,6 +188,8 @@ export class UiDatepickerDirective implements ControlValueAccessor, AfterViewIni
             formatDate: (date: Date) => UiDate.format(date, pattern),
             parseDate: (str: string) => UiDate.parse(str, pattern),
             onChange: (selectedDates: Date[]) => this.emit(selectedDates),
+            onOpen: (_sel: Date[], _str: string, instance: FlatpickrInstance) =>
+                this.handleOpen(instance),
             onClose: (selectedDates: Date[]) => this.handleClose(selectedDates),
             onReady: (_sel: Date[], _str: string, instance: FlatpickrInstance) =>
                 this.attachFooter(instance)
@@ -179,7 +209,62 @@ export class UiDatepickerDirective implements ControlValueAccessor, AfterViewIni
         this.propagate(selectedDates[0] ?? null);
     }
 
+    private handleOpen(instance: FlatpickrInstance): void {
+        this.isOpenAsSheet = this.viewport.isPhone();
+        if (this.isOpenAsSheet && !this.inline()) {
+            this.openSheet(instance);
+        }
+    }
+
+    /** Moves the open calendar into a bottom sheet; flatpickr keeps owning it and every close goes through `instance.close()`. */
+    private openSheet(instance: FlatpickrInstance): void {
+        const ref = this.overlay.create(UiSheet.config(this.overlay));
+        ref.addPanelClass('ui-datepicker-sheet');
+        // DomPortal puts the calendar back where flatpickr appended it on detach.
+        ref.attach(new DomPortal(instance.calendarContainer));
+        const grab = this.vcr.createComponent(UiSheetGrabComponent);
+        ref.overlayElement.prepend(grab.location.nativeElement as HTMLElement);
+        this.sheet = { ref, grab };
+
+        const ignored = [ref.overlayElement, ref.backdropElement].filter(
+            (el): el is HTMLElement => !!el
+        );
+        instance.config.ignoredFocusElements.push(...ignored);
+
+        const dismiss = (): void => {
+            // Focus first: the field opens the calendar on focus, which is a no-op while open.
+            this.el.nativeElement.focus({ preventScroll: true });
+            instance.close();
+        };
+        grab.instance.dismissed.subscribe(dismiss);
+        ref.backdropClick().subscribe(dismiss);
+        ref.keydownEvents().subscribe(event => {
+            if (event.key === 'Escape' && !event.defaultPrevented) {
+                event.preventDefault();
+                dismiss();
+            }
+        });
+    }
+
+    private closeSheet(): void {
+        if (!this.sheet) {
+            return;
+        }
+        const { ref, grab } = this.sheet;
+        this.sheet = null;
+        if (this.fp) {
+            const ignored = this.fp.config.ignoredFocusElements;
+            this.fp.config.ignoredFocusElements = ignored.filter(
+                el => el !== ref.overlayElement && el !== ref.backdropElement
+            );
+        }
+        grab.destroy();
+        ref.dispose();
+    }
+
     private handleClose(selectedDates: Date[]): void {
+        this.isOpenAsSheet = null;
+        this.closeSheet();
         this.onTouch();
         // A range popup closed mid-selection would leave the input showing a single
         // date that isn't in the control value → revert to the last propagated value.
