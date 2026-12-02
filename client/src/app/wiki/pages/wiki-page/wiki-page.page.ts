@@ -45,7 +45,6 @@ export class WikiPagePage {
     );
 
     protected readonly AgentAccess = WikiAgentAccess;
-    protected readonly isMoveOpen = signal(false);
     protected readonly isNotFound = signal(false);
     protected readonly view = signal<WikiPageView | null>(null);
 
@@ -96,11 +95,6 @@ export class WikiPagePage {
             .reverse()
             .map(id => byId.get(id))
             .filter((node): node is WikiTreeNode => !!node);
-    });
-
-    protected readonly spaceNodes = computed<WikiTreeNode[]>(() => {
-        const view = this.view();
-        return (this.store.tree()?.nodes ?? []).filter(node => node.idSpace === view?.page.idSpace);
     });
 
     protected readonly authorName = computed(() => {
@@ -177,16 +171,6 @@ export class WikiPagePage {
         if (isCopied) {
             this.toast.showSuccess('WIKI.PAGE.LINK_COPIED');
         }
-    }
-
-    protected onMove(idParent: number | null): void {
-        const view = this.view();
-        if (!view) {
-            return;
-        }
-        this.api
-            .move$(view.page.idPage, { idParent, idPrev: null, idNext: null })
-            .subscribe(() => this.store.reload());
     }
 
     protected onDelete(): void {

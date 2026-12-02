@@ -2,7 +2,7 @@
 <div class="wiki-page" data-testid="wiki-page">
     <header class="wiki-page__head">
         <div class="wiki-page__heading">
-            <nav class="wiki-page__crumbs">
+            <nav class="wiki-page__crumbs" data-testid="wiki-page-crumbs">
                 <ui-side-panel-show [label]="'HOME.SHOW_PANEL' | translate" />
                 <span>
                     {{ (view.spaceKind === 'instance' ? 'WIKI.SPACE.INSTANCE' :
@@ -72,15 +72,6 @@
             @if (view.canEdit) {
             <ui-button
                 variant="text"
-                severity="secondary"
-                data-testid="wiki-move"
-                (click)="isMoveOpen.set(true)"
-            >
-                <tabler-icon icon="arrows-move" [size]="16" />
-                {{ 'WIKI.MOVE.ACTION' | translate }}
-            </ui-button>
-            <ui-button
-                variant="text"
                 severity="danger"
                 data-testid="wiki-delete"
                 uiConfirm
@@ -133,17 +124,7 @@
     </div>
 </div>
 
-@if (view.canEdit) {
-<app-wiki-move-dialog
-    [(visible)]="isMoveOpen"
-    [nodes]="spaceNodes()"
-    [idSpace]="view.page.idSpace"
-    [idPage]="view.page.idPage"
-    [idParent]="view.page.idParent"
-    [rootLabel]="'WIKI.MOVE.ROOT' | translate"
-    (confirmed)="onMove($event)"
-/>
-} @if (gallery.isOpen()) {
+@if (gallery.isOpen()) {
 <app-attachment-lightbox />
 } } @else if (isNotFound()) {
 <div class="wiki-page__missing">

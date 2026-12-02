@@ -1,4 +1,4 @@
-import { Component, input, model } from '@angular/core';
+import { Component, input } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ActivatedRoute, RouterModule, convertToParamMap, provideRouter } from '@angular/router';
 import { TranslateModule } from '@ngx-translate/core';
@@ -18,7 +18,6 @@ import { WikiSpaceKind } from '../../constants/wiki-space-kind.enum';
 import { WikiHeadingAnchorsDirective } from '../../directives/wiki-heading-anchors.directive';
 import { WikiMermaidDirective } from '../../directives/wiki-mermaid.directive';
 import { WikiPageView } from '../../model/wiki-page.model';
-import { WikiTreeNode } from '../../model/wiki-tree.model';
 import { WikiTreeStore } from '../../store/wiki-tree.store';
 import { WikiPagePage } from './wiki-page.page';
 
@@ -28,16 +27,6 @@ class WikiPageAsideStub {
     public readonly idPage = input<number>(0);
     public readonly issues = input<unknown>(null);
     public readonly backlinks = input<unknown>(null);
-}
-
-@Component({ selector: 'app-wiki-move-dialog', template: '', standalone: true })
-class WikiMoveDialogStub {
-    public readonly visible = model(false);
-    public readonly nodes = input<WikiTreeNode[]>([]);
-    public readonly idSpace = input<number>(0);
-    public readonly idPage = input<number>(0);
-    public readonly idParent = input<number | null>(null);
-    public readonly rootLabel = input('');
 }
 
 const idImage = '11111111-1111-1111-1111-111111111111';
@@ -94,8 +83,7 @@ async function render(body: string): Promise<ComponentFixture<WikiPagePage>> {
             RouterModule,
             UiModule,
             TablerIconStub,
-            WikiPageAsideStub,
-            WikiMoveDialogStub
+            WikiPageAsideStub
         ],
         providers: [
             provideRouter([]),

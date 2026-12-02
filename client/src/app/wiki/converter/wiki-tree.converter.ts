@@ -1,11 +1,21 @@
 import { WikiAgentAccess } from '../constants/wiki-agent-access.enum';
 import { WikiSpaceKind } from '../constants/wiki-space-kind.enum';
+import { WikiTreeDropKind } from '../constants/wiki-tree-drop-kind.enum';
 import { WikiLinkCandidate } from '../entity/wiki-link-candidate.entity';
 import { WikiPagePickGroup } from '../entity/wiki-page-pick.entity';
 import { WikiParentOption } from '../entity/wiki-parent-option.entity';
-import { WikiTreeEntry, WikiTreeGroups } from '../entity/wiki-tree-entry.entity';
+import {
+    WikiTreeDrop,
+    WikiTreeEntry,
+    WikiTreeGroups,
+    WikiTreeRow
+} from '../entity/wiki-tree-entry.entity';
+import { WikiMoveRequest } from '../model/wiki-save.model';
 import { WikiTree, WikiTreeNode } from '../model/wiki-tree.model';
 import { WikiSlugConverter } from './wiki-slug.converter';
+
+/** The upper and the lower part of a row that place a page next to it; the rest puts it inside. */
+const DROP_EDGE_FRACTION = 0.25;
 
 export abstract class WikiTreeConverter {
     public static toGroups(tree: WikiTree): WikiTreeGroups {
@@ -49,6 +59,129 @@ export abstract class WikiTreeConverter {
                     return { node, children, descendants };
                 });
         return build(null);
+    }
+
+    /** The visible rows; the children of `idFolded` stay hidden whatever the expanded state. */
+    public static toRows(
+        entries: WikiTreeEntry[],
+        expanded: ReadonlySet<number>,
+        idFolded: number | null = null
+    ): WikiTreeRow[] {
+        const rows: WikiTreeRow[] = [];
+        const walk = (level: WikiTreeEntry[], depth: number): void => {
+            for (const entry of level) {
+                const isOpen =
+                    entry.children.length > 0 &&
+                    expanded.has(entry.node.idPage) &&
+                    entry.node.idPage !== idFolded;
+                rows.push({ entry, depth, isOpen });
+                if (isOpen) {
+                    walk(entry.children, depth + 1);
+                }
+            }
+        };
+        walk(entries, 0);
+        return rows;
+    }
+
+    public static toDropKind(fraction: number): WikiTreeDropKind {
+        if (fraction < DROP_EDGE_FRACTION) {
+            return WikiTreeDropKind.Before;
+        }
+        if (fraction > 1 - DROP_EDGE_FRACTION) {
+            return WikiTreeDropKind.After;
+        }
+        return WikiTreeDropKind.Into;
+    }
+
+    /** A page cannot go next to or into itself or its subpages. */
+    public static isDropAllowed(
+        entries: WikiTreeEntry[],
+        idMoved: number,
+        drop: WikiTreeDrop
+    ): boolean {
+        if (drop.idPage === null) {
+            return true;
+        }
+        const moved = WikiTreeConverter.findEntry(entries, idMoved);
+        const subtree = new Set<number>();
+        const collect = (entry: WikiTreeEntry): void => {
+            subtree.add(entry.node.idPage);
+            entry.children.forEach(collect);
+        };
+        if (moved) {
+            collect(moved);
+        }
+        return !subtree.has(drop.idPage);
+    }
+
+    /**
+     * The move a drop asks for, or null when it is forbidden or leaves the page where it is.
+     * `After` on an open folder makes the page its first child, since the line is drawn above it.
+     */
+    public static toMove(
+        entries: WikiTreeEntry[],
+        expanded: ReadonlySet<number>,
+        idMoved: number,
+        drop: WikiTreeDrop
+    ): WikiMoveRequest | null {
+        if (!WikiTreeConverter.isDropAllowed(entries, idMoved, drop)) {
+            return null;
+        }
+        const parentOf = new Map<number, number | null>();
+        const childrenOf = new Map<number | null, number[]>();
+        const walk = (level: WikiTreeEntry[], idParent: number | null): void => {
+            childrenOf.set(
+                idParent,
+                level.map(entry => entry.node.idPage)
+            );
+            for (const entry of level) {
+                parentOf.set(entry.node.idPage, idParent);
+                walk(entry.children, entry.node.idPage);
+            }
+        };
+        walk(entries, null);
+        const others = (idParent: number | null): number[] =>
+            (childrenOf.get(idParent) ?? []).filter(id => id !== idMoved);
+
+        let idParent: number | null;
+        let index: number;
+        const target = drop.idPage;
+        const isAppend = drop.kind === WikiTreeDropKind.Into || drop.kind === WikiTreeDropKind.End;
+        if (drop.kind === WikiTreeDropKind.End || target === null) {
+            idParent = null;
+            index = others(null).length;
+        } else if (drop.kind === WikiTreeDropKind.Into) {
+            idParent = target;
+            index = others(target).length;
+        } else if (
+            drop.kind === WikiTreeDropKind.After &&
+            expanded.has(target) &&
+            (childrenOf.get(target)?.length ?? 0) > 0
+        ) {
+            idParent = target;
+            index = 0;
+        } else {
+            idParent = parentOf.get(target) ?? null;
+            index =
+                others(idParent).indexOf(target) + (drop.kind === WikiTreeDropKind.After ? 1 : 0);
+        }
+
+        const isOwnPlace =
+            (parentOf.get(idMoved) ?? null) === idParent &&
+            (childrenOf.get(idParent) ?? []).indexOf(idMoved) === index;
+        if (isOwnPlace) {
+            return null;
+        }
+        if (isAppend) {
+            return { idParent, idPrev: null, idNext: null };
+        }
+        const siblings = others(idParent);
+        return {
+            idParent,
+            idPrev: siblings[index - 1] ?? null,
+            idNext: siblings[index] ?? null
+        };
     }
 
     public static ancestorIds(nodes: WikiTreeNode[], idPage: number): number[] {
@@ -145,6 +278,19 @@ export abstract class WikiTreeConverter {
                     }))
             )
             .slice(0, limit);
+    }
+
+    private static findEntry(entries: WikiTreeEntry[], idPage: number): WikiTreeEntry | null {
+        for (const entry of entries) {
+            if (entry.node.idPage === idPage) {
+                return entry;
+            }
+            const found = WikiTreeConverter.findEntry(entry.children, idPage);
+            if (found) {
+                return found;
+            }
+        }
+        return null;
     }
 
     private static toQueryWords(query: string): string[] {

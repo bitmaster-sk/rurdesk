@@ -44,9 +44,13 @@ screen.
 Pages are shown at a comfortable reading width; the full width button next to
 **History** stretches the text across the screen, and the browser remembers
 the choice. Pages nest without a depth limit. Long titles wrap instead of being cut, and
-each level has a guide line, so deep trees stay readable. Drag a page within its
-level to reorder it, or use **Move** on the page to put it under another parent.
-With a finger, hold the page for a moment before you drag it.
+each level has a guide line, so deep trees stay readable. Drag a page in the
+tree to move it: drop it on the upper or lower edge of a page to put it before
+or after that page, or on the middle to make it a subpage. A line or a
+highlighted page shows where it lands; held over a closed page, the page opens.
+Drop it below the last page to move it to the end of the top level. In the
+editor, the **parent** field moves the page too. With a finger, hold the page
+for a moment before you drag it.
 
 Each page has a URL built from its title (`System overview` →
 `system-overview`; accents are dropped, so `Café` → `cafe`). Renaming a page

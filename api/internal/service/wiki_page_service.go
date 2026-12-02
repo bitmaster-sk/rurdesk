@@ -63,7 +63,14 @@ func (s *WikiService) Save(ctx context.Context, user model.User, idPage int64, r
 	}
 	var result *WikiSaveResult
 	err := extctx.JoinTx(ctx, s.pool, func(ctx context.Context) error {
-		page, access, err := s.loadPageAccess(ctx, user, idPage, true)
+		var page *model.WikiPage
+		var access wikiAccess
+		var err error
+		if req.Parent != nil {
+			page, access, err = s.lockStructure(ctx, user, idPage)
+		} else {
+			page, access, err = s.loadPageAccess(ctx, user, idPage, true)
+		}
 		if err != nil {
 			return err
 		}
@@ -109,9 +116,19 @@ func (s *WikiService) Save(ctx context.Context, user model.User, idPage int64, r
 		if touchesAlways && !access.canManage {
 			return errs.ErrForbidden
 		}
+		isMoved := false
+		if req.Parent != nil && !sameParent(req.Parent.IdParent, page.IdParent) {
+			if err := s.movePage(ctx, page, model.MoveWikiPageReq{IdParent: req.Parent.IdParent}); err != nil {
+				return err
+			}
+			isMoved = true
+		}
 		if title == page.Title && summary == page.Summary && body == page.Body && agentAccess == page.AgentAccess {
 			if err := s.draftRepo.Delete(ctx, page.IdPage, user.IdUser); err != nil {
 				return err
+			}
+			if isMoved {
+				s.notifySaved(ctx, access.space, page, user)
 			}
 			result = &WikiSaveResult{Page: page}
 			return nil
@@ -280,31 +297,45 @@ func (s *WikiService) Move(ctx context.Context, user model.User, idPage int64, r
 		if !access.canEdit {
 			return errs.ErrForbidden
 		}
-		if err := s.validateParent(ctx, page.IdSpace, req.IdParent, page.IdPage); err != nil {
+		if err := s.movePage(ctx, page, req); err != nil {
 			return err
 		}
-		prev, err := s.siblingRank(ctx, page.IdSpace, req.IdParent, req.IdPrev)
-		if err != nil {
-			return err
-		}
-		next, err := s.siblingRank(ctx, page.IdSpace, req.IdParent, req.IdNext)
-		if err != nil {
-			return err
-		}
-		if req.IdPrev == nil && req.IdNext == nil {
-			last, err := s.pageRepo.LoadLastSiblingRank(ctx, page.IdSpace, req.IdParent)
-			if err != nil {
-				return err
-			}
-			if last != nil {
-				prev = *last
-			}
-		}
-		if prev != "" && next != "" && prev >= next {
-			return errs.ErrBadRequest
-		}
-		return s.pageRepo.UpdatePosition(ctx, page.IdPage, req.IdParent, lexorank.Between(prev, next))
+		s.notifySaved(ctx, access.space, page, user)
+		return nil
 	})
+}
+
+// movePage expects the space locked; it updates page.IdParent and page.Rank.
+func (s *WikiService) movePage(ctx context.Context, page *model.WikiPage, req model.MoveWikiPageReq) error {
+	if err := s.validateParent(ctx, page.IdSpace, req.IdParent, page.IdPage); err != nil {
+		return err
+	}
+	prev, err := s.siblingRank(ctx, page.IdSpace, req.IdParent, req.IdPrev)
+	if err != nil {
+		return err
+	}
+	next, err := s.siblingRank(ctx, page.IdSpace, req.IdParent, req.IdNext)
+	if err != nil {
+		return err
+	}
+	if req.IdPrev == nil && req.IdNext == nil {
+		last, err := s.pageRepo.LoadLastSiblingRank(ctx, page.IdSpace, req.IdParent)
+		if err != nil {
+			return err
+		}
+		if last != nil {
+			prev = *last
+		}
+	}
+	if prev != "" && next != "" && prev >= next {
+		return errs.ErrBadRequest
+	}
+	rank := lexorank.Between(prev, next)
+	if err := s.pageRepo.UpdatePosition(ctx, page.IdPage, req.IdParent, rank); err != nil {
+		return err
+	}
+	page.IdParent, page.Rank = req.IdParent, rank
+	return nil
 }
 
 func (s *WikiService) Trash(ctx context.Context, user model.User, idPage int64) error {

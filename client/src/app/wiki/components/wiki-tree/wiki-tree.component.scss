@@ -32,11 +32,61 @@
     }
 }
 
-// Under the chevron of the parent, a guide line down the children.
-.wiki-tree__children {
-    margin-left: 15px;
-    padding-left: 4px;
-    border-left: 1px solid var(--ui-color-border);
+// One step of depth; under the chevron of each ancestor runs a guide line.
+$step: 20px;
+
+.wiki-tree__item {
+    --wiki-tree-depth: 0;
+
+    position: relative;
+    padding-left: calc(var(--wiki-tree-depth) * #{$step});
+    background-image: repeating-linear-gradient(
+        to right,
+        transparent 0 15px,
+        var(--ui-color-border) 15px 16px,
+        transparent 16px #{$step}
+    );
+    background-repeat: no-repeat;
+    background-size: calc(var(--wiki-tree-depth) * #{$step}) 100%;
+}
+
+// Before and after: a straight line from the depth the page lands on, not bent by the rounded row.
+.wiki-tree__item--drop-before::before,
+.wiki-tree__item--drop-after::before,
+.wiki-tree__end--drop::before {
+    content: '';
+    position: absolute;
+    right: 0;
+    left: calc(var(--wiki-tree-depth, 0) * #{$step});
+    height: 2px;
+    background: var(--ui-color-primary);
+    pointer-events: none;
+}
+
+.wiki-tree__item--drop-before::before,
+.wiki-tree__end--drop::before {
+    top: 0;
+}
+
+.wiki-tree__item--drop-after::before {
+    bottom: 0;
+}
+
+.wiki-tree__item--drop-into > a {
+    background: var(--ui-color-primary-weak);
+    outline: 2px solid var(--ui-color-primary);
+    outline-offset: -2px;
+}
+
+.wiki-tree__item--drop-denied > a {
+    background: var(--ui-color-surface-hover);
+    cursor: not-allowed;
+}
+
+// Below the last row: the end of the top level.
+.wiki-tree__end {
+    position: relative;
+    height: 16px;
 }
 
 .cdk-drag-preview {

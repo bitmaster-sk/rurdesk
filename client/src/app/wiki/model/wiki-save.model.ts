@@ -62,6 +62,11 @@ export interface WikiSaveRequest {
     body: string;
     agentAccess: WikiAgentAccess;
     note: string;
+    parent?: WikiParentChange;
+}
+
+export interface WikiParentChange {
+    idParent: number | null;
 }
 
 export interface WikiMoveRequest {

@@ -1,4 +1,3 @@
-import { Component, input, model } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ActivatedRoute, RouterModule, convertToParamMap, provideRouter } from '@angular/router';
 import { TranslateModule } from '@ngx-translate/core';
@@ -25,19 +24,8 @@ import {
     WikiPageRef,
     WikiPageView
 } from '../../model/wiki-page.model';
-import { WikiTreeNode } from '../../model/wiki-tree.model';
 import { WikiTreeStore } from '../../store/wiki-tree.store';
 import { WikiPagePage } from './wiki-page.page';
-
-@Component({ selector: 'app-wiki-move-dialog', template: '', standalone: true })
-class WikiMoveDialogStub {
-    public readonly visible = model(false);
-    public readonly nodes = input<WikiTreeNode[]>([]);
-    public readonly idSpace = input<number>(0);
-    public readonly idPage = input<number>(0);
-    public readonly idParent = input<number | null>(null);
-    public readonly rootLabel = input('');
-}
 
 function issue(idIssue: number): WikiPageIssue {
     return {
@@ -165,8 +153,7 @@ describe('WikiPagePage layout', () => {
                 TranslateModule.forRoot(),
                 RouterModule,
                 UiModule,
-                TablerIconStub,
-                WikiMoveDialogStub
+                TablerIconStub
             ],
             providers: [
                 provideRouter([]),

@@ -207,6 +207,55 @@ test('a page moved to the trash comes back with its subpages', async ({
 });
 
 // Scenario:
+// - create two top-level pages, Operations and Deployment
+// - in the editor of Deployment pick Operations as the parent and save; assert the breadcrumbs and the tree
+// - in the editor pick the top level again and save; assert Operations is gone from the breadcrumbs
+// - drag Deployment onto Operations in the tree and assert it is a subpage again
+test('a page changes its parent in the editor and by dragging in the tree', async ({
+    page,
+    request,
+    baseURL
+}) => {
+    const user = await createUser(request, baseURL!, 'wiki-parent');
+    await Interaction.login(page, user);
+    const idProject = await Interaction.createBlankProject(page, 'Wiki Parent Project');
+    const crumbs = page.getByTestId('wiki-page-crumbs');
+    const tree = page.getByTestId('wiki-tree-project');
+
+    await Interaction.createWikiPage(page, idProject, 'Operations', 'parent');
+    await Interaction.createWikiPage(page, idProject, 'Deployment', 'child');
+    await expect(tree.getByTestId('wiki-tree-node')).toHaveText(['Operations', 'Deployment']);
+
+    const pickParent = async (label: string): Promise<void> => {
+        await page.getByTestId('wiki-edit').click();
+        await page.getByTestId('wiki-edit-parent').locator('.ui-select-trigger').click();
+        await page.locator('.ui-select-panel__option', { hasText: label }).click();
+        await page.getByTestId('wiki-save').click();
+        await expect(page.getByTestId('wiki-page-title')).toHaveText('Deployment');
+    };
+
+    await pickParent('Operations');
+    await expect(crumbs.getByRole('link', { name: 'Operations' })).toBeVisible();
+    await expect(tree.getByTestId('wiki-tree-node')).toHaveText([/Operations/, 'Deployment']);
+
+    await pickParent('No parent (top level)');
+    await expect(crumbs.getByRole('link')).toHaveCount(0);
+    await expect(tree.getByTestId('wiki-tree-node')).toHaveText(['Operations', 'Deployment']);
+
+    const from = (await tree.getByTestId('wiki-tree-node').nth(1).boundingBox())!;
+    const onto = (await tree.getByTestId('wiki-tree-node').nth(0).boundingBox())!;
+    await page.mouse.move(from.x + 60, from.y + from.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(from.x + 60, from.y + from.height / 2 - 10, { steps: 3 });
+    await page.mouse.move(onto.x + 60, onto.y + onto.height / 2, { steps: 10 });
+    await expect(tree.locator('.wiki-tree__item--drop-into')).toHaveCount(1);
+    await page.mouse.up();
+
+    await expect(crumbs.getByRole('link', { name: 'Operations' })).toBeVisible();
+    await expect(tree.getByTestId('wiki-tree-node')).toHaveText([/Operations/, 'Deployment']);
+});
+
+// Scenario:
 // - create a page with a long paragraph on a wide screen
 // - switch the page to full width and assert the text gets wider
 // - reload and assert the full width choice is kept

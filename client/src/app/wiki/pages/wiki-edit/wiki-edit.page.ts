@@ -135,6 +135,7 @@ export class WikiEditPage implements OnDestroy {
 
     private lastDraft = '';
     private savedContent = '';
+    private savedIdParent: number | null = null;
     private leaveDecision: Subject<boolean> | null = null;
     protected readonly isLeaveOpen = signal(false);
 
@@ -203,10 +204,12 @@ export class WikiEditPage implements OnDestroy {
         if (!tree || idSpace === undefined) {
             return [];
         }
+        const idPage = this.view()?.page.idPage;
         return WikiTreeConverter.toParentOptions(
             tree.nodes,
             idSpace,
-            this.i18n.instant('WIKI.MOVE.ROOT')
+            this.i18n.instant('WIKI.MOVE.ROOT'),
+            idPage === undefined ? [] : WikiTreeConverter.subtreeIds(tree.nodes, idPage)
         );
     });
 
@@ -312,13 +315,13 @@ export class WikiEditPage implements OnDestroy {
 
     protected onBeforeUnload(event: BeforeUnloadEvent): void {
         const hasUnsavedDraft = !!this.view() && this.draftSignature() !== this.lastDraft;
-        if (this.hasUnsavedNewPage() || hasUnsavedDraft) {
+        if (this.hasUnsavedNewPage() || hasUnsavedDraft || this.hasUnsavedParent()) {
             event.preventDefault();
         }
     }
 
     public confirmLeave$(): Observable<boolean> {
-        if (!this.hasUnsavedNewPage()) {
+        if (!this.hasUnsavedNewPage() && !this.hasUnsavedParent()) {
             return of(true);
         }
         this.leaveDecision?.next(false);
@@ -433,6 +436,7 @@ export class WikiEditPage implements OnDestroy {
         const view = this.view();
         this.lastDraft = this.draftSignature();
         this.savedContent = this.contentSignature();
+        this.savedIdParent = this.idParent();
         if (this.idProposal) {
             void this.router.navigate([
                 '/project',
@@ -474,6 +478,7 @@ export class WikiEditPage implements OnDestroy {
         if (!view) {
             return;
         }
+        const idParent = this.idParent();
         this.api
             .update$(view.page.idPage, {
                 baseVersion: this.baseVersion(),
@@ -481,12 +486,14 @@ export class WikiEditPage implements OnDestroy {
                 summary: this.summary(),
                 body: this.body(),
                 agentAccess: this.agentAccess(),
-                note: this.note()
+                note: this.note(),
+                ...(this.hasUnsavedParent() ? { parent: { idParent } } : {})
             })
             .subscribe({
                 next: result => {
                     this.isSaving.set(false);
                     this.lastDraft = this.draftSignature();
+                    this.savedIdParent = idParent;
                     this.toast.showSuccess(
                         result.mergedFrom ? 'WIKI.SAVE.MERGED' : 'WIKI.SAVE.DONE'
                     );
@@ -647,6 +654,8 @@ export class WikiEditPage implements OnDestroy {
             .subscribe(view => {
                 this.view.set(view);
                 this.space.set(view.spaceKind);
+                this.idParent.set(view.page.idParent);
+                this.savedIdParent = view.page.idParent;
                 this.title.set(view.page.title);
                 this.summary.set(view.page.summary);
                 this.body.set(view.page.body);
@@ -705,6 +714,10 @@ export class WikiEditPage implements OnDestroy {
 
     private hasUnsavedNewPage(): boolean {
         return this.isCreate && this.isReady() && this.contentSignature() !== this.savedContent;
+    }
+
+    private hasUnsavedParent(): boolean {
+        return !this.isCreate && !!this.view() && this.idParent() !== this.savedIdParent;
     }
 
     private contentSignature(): string {

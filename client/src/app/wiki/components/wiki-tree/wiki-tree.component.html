@@ -1,23 +1,39 @@
-<ng-template #level let-entries let-idParent="idParent">
-    <div
-        class="wiki-tree__level"
-        cdkDropList
-        [cdkDropListData]="entries"
-        [cdkDropListDisabled]="!canEdit()"
-        (cdkDropListDropped)="onDrop($event, idParent)"
-    >
-        @for (entry of entries; track entry.node.idPage) {
+<div
+    class="wiki-tree__list"
+    cdkDropList
+    cdkDropListSortingDisabled
+    [cdkDropListDisabled]="!canEdit()"
+    [class.wiki-tree__list--dragging]="idDragged() !== null"
+    (cdkDropListDropped)="onDropped()"
+>
+    @for (row of rows(); track row.entry.node.idPage) {
+        @let entry = row.entry;
+        <!--
+            CDK moves the dragged row out of the list while it moves. The slot stays, so the rows
+            of a folder that opens during the drag have a place to go in front of it.
+        -->
+        <div class="wiki-tree__slot">
             <!-- A finger scrolls the list; it moves a page after a long press. -->
             <div
                 class="wiki-tree__item"
+                data-testid="wiki-tree-row"
                 cdkDrag
                 [cdkDragData]="entry"
                 [cdkDragStartDelay]="{ touch: 300, mouse: 0 }"
+                [attr.data-id-page]="entry.node.idPage"
+                [style.--wiki-tree-depth]="row.depth"
+                [class.wiki-tree__item--drop-before]="isMarked(row, DropKind.Before)"
+                [class.wiki-tree__item--drop-after]="isMarked(row, DropKind.After)"
+                [class.wiki-tree__item--drop-into]="isMarked(row, DropKind.Into)"
+                [class.wiki-tree__item--drop-denied]="isMarked(row, null)"
+                (cdkDragStarted)="onDragStarted(entry.node.idPage)"
+                (cdkDragMoved)="onDragMoved($event)"
+                (cdkDragEnded)="onDragEnded()"
             >
                 <a
                     uiSidePanelRow
                     data-testid="wiki-tree-node"
-                    [icon]="iconOf(entry)"
+                    [icon]="iconOf(row)"
                     [label]="entry.node.title"
                     [isActive]="entry.node.idPage === activeIdPage()"
                     [routerLink]="link(entry)"
@@ -27,12 +43,12 @@
                             uiRowLead
                             type="button"
                             class="wiki-tree__chevron"
-                            [attr.aria-expanded]="isOpen(entry)"
+                            [attr.aria-expanded]="row.isOpen"
                             [attr.aria-label]="'WIKI.TREE.TOGGLE' | translate"
                             (click)="onToggle($event, entry)"
                         >
                             <tabler-icon
-                                [icon]="isOpen(entry) ? 'chevron-down' : 'chevron-right'"
+                                [icon]="row.isOpen ? 'chevron-down' : 'chevron-right'"
                                 [size]="14"
                             />
                         </button>
@@ -51,23 +67,15 @@
                         <span uiRowTrail class="ui-side-panel-meta">{{ entry.descendants }}</span>
                     }
                 </a>
-                @if (entry.children.length > 0 && isOpen(entry)) {
-                    <div class="wiki-tree__children">
-                        <ng-container
-                            [ngTemplateOutlet]="level"
-                            [ngTemplateOutletContext]="{
-                                $implicit: entry.children,
-                                idParent: entry.node.idPage
-                            }"
-                        />
-                    </div>
-                }
             </div>
-        }
-    </div>
-</ng-template>
-
-<ng-container
-    [ngTemplateOutlet]="level"
-    [ngTemplateOutletContext]="{ $implicit: entries(), idParent: null }"
-/>
+        </div>
+    }
+    @if (idDragged() !== null) {
+        <div
+            class="wiki-tree__end"
+            data-testid="wiki-tree-end"
+            data-drop-end
+            [class.wiki-tree__end--drop]="isEndMarked()"
+        ></div>
+    }
+</div>
