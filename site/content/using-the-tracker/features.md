@@ -63,8 +63,8 @@ In a window up to 768 px wide the menu gives way to two bars:
 
 **More** opens the whole left menu from the bottom of the screen, with search on
 top. Close it with a tap outside, by dragging it down or with <kbd>Esc</kbd>.
-Other menus and popovers open from the bottom as well, and notifications fill
-the screen.
+Other menus and popovers open from the bottom as well, and so do the options of
+a drop-down and the calendar of a date field; notifications fill the screen.
 
 Wiki, Messages and Agent chat show either the list or what you opened. The arrow
 at the top left goes back to the list. The filter of the list is at the bottom,

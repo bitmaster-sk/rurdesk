@@ -1,4 +1,4 @@
-import { Overlay, OverlayRef } from '@angular/cdk/overlay';
+import { Overlay, OverlayConfig, OverlayRef } from '@angular/cdk/overlay';
 import { TemplatePortal } from '@angular/cdk/portal';
 import {
     ChangeDetectionStrategy,
@@ -9,17 +9,21 @@ import {
     ViewContainerRef,
     ViewEncapsulation,
     computed,
+    effect,
     contentChild,
     forwardRef,
     inject,
     input,
     output,
     signal,
+    untracked,
     viewChild
 } from '@angular/core';
 import { ControlValueAccessor, NG_VALUE_ACCESSOR } from '@angular/forms';
 import isEqual from 'lodash-es/isEqual';
 import { UiOptionNav } from './option-nav';
+import { UiViewportService } from '../../service/ui-viewport.service';
+import { UiSheet } from '../../util/ui-sheet';
 import { UiSelectDock, UiSelectOptionPicked } from './option-picked.event';
 
 import { OptionConverter } from '../../converter/option.converter';
@@ -83,6 +87,7 @@ export class UiSelectComponent<T> implements ControlValueAccessor, OnDestroy {
 
     private readonly overlay = inject(Overlay);
     private readonly vcr = inject(ViewContainerRef);
+    private readonly viewport = inject(UiViewportService);
 
     private readonly trigger = viewChild.required<ElementRef<HTMLElement>>('trigger');
     private readonly panelTpl = viewChild.required<TemplateRef<unknown>>('panelTpl');
@@ -101,6 +106,8 @@ export class UiSelectComponent<T> implements ControlValueAccessor, OnDestroy {
     private readonly disabledFromForm = signal(false);
     protected readonly isDisabled = computed(() => this.disabled() || this.disabledFromForm());
     protected readonly isOpen = signal(false);
+    /** Opened as a bottom sheet (phone); closes when the device turns. */
+    protected readonly isSheet = signal(false);
     protected readonly dockState = signal<UiSelectDock<T> | null>(null);
     protected readonly isDockBelow = signal(false);
     protected readonly dockedMainWidth = signal<number | null>(null);
@@ -133,13 +140,26 @@ export class UiSelectComponent<T> implements ControlValueAccessor, OnDestroy {
     protected readonly boundCloseDock = (): void => this.closeDock();
 
     private overlayRef: OverlayRef | null = null;
+    private stopFollowingKeyboard: (() => void) | null = null;
     private onChangeFn: (value: unknown) => void = () => {};
     protected onTouched: () => void = () => {};
+
+    public constructor() {
+        effect(() => {
+            const isPhone = this.viewport.isPhone();
+            untracked(() => {
+                if (this.isOpen() && isPhone !== this.isSheet()) {
+                    this.close(false);
+                }
+            });
+        });
+    }
 
     public ngOnDestroy(): void {
         // Dispose directly (not close(), which refocuses a now-gone trigger): a
         // component destroyed while open would otherwise orphan the CDK overlay
         // pane in the DOM — invisible but pointer-events:auto, eating later clicks.
+        this.stopFollowingKeyboard?.();
         this.overlayRef?.dispose();
         this.overlayRef = null;
     }
@@ -266,9 +286,12 @@ export class UiSelectComponent<T> implements ControlValueAccessor, OnDestroy {
                 // dismisses the panel out from under an open dock.
                 if (this.dockState()) {
                     event.preventDefault();
+                    event.stopPropagation();
                     this.closeDock();
                 } else if (this.isOpen()) {
                     event.preventDefault();
+                    // Closes only this panel, not a popover or dialog the select sits in.
+                    event.stopPropagation();
                     this.close();
                 }
                 break;
@@ -315,6 +338,7 @@ export class UiSelectComponent<T> implements ControlValueAccessor, OnDestroy {
             return;
         }
         event.preventDefault();
+        event.stopPropagation();
         if (this.dockState()) {
             this.closeDock();
             this.focusHighlightedActions();
@@ -330,42 +354,19 @@ export class UiSelectComponent<T> implements ControlValueAccessor, OnDestroy {
         }
     }
 
+    protected onSheetDismissed(): void {
+        this.close();
+    }
+
     // ─── Overlay ─────────────────────────────────────────────────────────────
     private open(): void {
         if (this.isDisabled() || this.isOpen() || this.overlayRef) {
             return;
         }
-        const triggerEl = this.trigger().nativeElement;
-        const positionStrategy = this.overlay
-            .position()
-            .flexibleConnectedTo(triggerEl)
-            .withFlexibleDimensions(false)
-            .withPush(false)
-            .withPositions([
-                {
-                    originX: 'start',
-                    originY: 'bottom',
-                    overlayX: 'start',
-                    overlayY: 'top',
-                    offsetY: 4
-                },
-                {
-                    originX: 'start',
-                    originY: 'top',
-                    overlayX: 'start',
-                    overlayY: 'bottom',
-                    offsetY: -4
-                }
-            ]);
-
-        this.overlayRef = this.overlay.create({
-            positionStrategy,
-            scrollStrategy: this.overlay.scrollStrategies.reposition(),
-            // minWidth (not width): at least as wide as the trigger, but grows to
-            // fit longer option labels instead of clipping them to trigger width.
-            minWidth: triggerEl.offsetWidth,
-            hasBackdrop: false
-        });
+        this.isSheet.set(this.viewport.isPhone());
+        this.overlayRef = this.overlay.create(
+            this.isSheet() ? UiSheet.config(this.overlay) : this.anchoredConfig()
+        );
         this.overlayRef.attach(new TemplatePortal(this.panelTpl(), this.vcr));
         // Escape/keyboard is owned by the trigger/filter handlers, NOT
         // overlayRef.keydownEvents() (that would double-fire).
@@ -376,14 +377,19 @@ export class UiSelectComponent<T> implements ControlValueAccessor, OnDestroy {
             if (this.trigger().nativeElement.contains(event.target as Node)) {
                 return;
             }
-            this.close(false); // outside click: don't yank focus back to the trigger
+            // Only a sheet hides the field behind its backdrop, so only there the focus goes back.
+            this.close(this.isSheet());
         });
+        if (this.isSheet()) {
+            this.stopFollowingKeyboard = UiSheet.followKeyboard(this.overlayRef);
+        }
 
         this.isOpen.set(true);
         this.nav.initHighlight();
         this.opened.emit();
 
-        if (this.filter()) {
+        // On a phone the keyboard would cover the options before anyone types.
+        if (this.filter() && !this.isSheet()) {
             setTimeout(() => {
                 this.overlayRef?.overlayElement
                     .querySelector<HTMLInputElement>('.ui-select-panel__filter')
@@ -396,6 +402,8 @@ export class UiSelectComponent<T> implements ControlValueAccessor, OnDestroy {
         if (!this.overlayRef) {
             return;
         }
+        this.stopFollowingKeyboard?.();
+        this.stopFollowingKeyboard = null;
         this.overlayRef.dispose();
         this.overlayRef = null;
         this.isOpen.set(false);
@@ -405,6 +413,38 @@ export class UiSelectComponent<T> implements ControlValueAccessor, OnDestroy {
         if (restoreFocus) {
             this.trigger().nativeElement.focus();
         }
+    }
+
+    private anchoredConfig(): OverlayConfig {
+        const triggerEl = this.trigger().nativeElement;
+        return {
+            positionStrategy: this.overlay
+                .position()
+                .flexibleConnectedTo(triggerEl)
+                .withFlexibleDimensions(false)
+                .withPush(false)
+                .withPositions([
+                    {
+                        originX: 'start',
+                        originY: 'bottom',
+                        overlayX: 'start',
+                        overlayY: 'top',
+                        offsetY: 4
+                    },
+                    {
+                        originX: 'start',
+                        originY: 'top',
+                        overlayX: 'start',
+                        overlayY: 'bottom',
+                        offsetY: -4
+                    }
+                ]),
+            scrollStrategy: this.overlay.scrollStrategies.reposition(),
+            // minWidth (not width): at least as wide as the trigger, but grows to
+            // fit longer option labels instead of clipping them to trigger width.
+            minWidth: triggerEl.offsetWidth,
+            hasBackdrop: false
+        };
     }
 
     // ─── Option resolution ───────────────────────────────────────────────────

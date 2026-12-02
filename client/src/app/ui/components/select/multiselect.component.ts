@@ -1,4 +1,4 @@
-import { Overlay, OverlayRef } from '@angular/cdk/overlay';
+import { Overlay, OverlayConfig, OverlayRef } from '@angular/cdk/overlay';
 import { TemplatePortal } from '@angular/cdk/portal';
 import {
     ChangeDetectionStrategy,
@@ -9,17 +9,21 @@ import {
     ViewContainerRef,
     ViewEncapsulation,
     computed,
+    effect,
     contentChild,
     forwardRef,
     inject,
     input,
     output,
     signal,
+    untracked,
     viewChild
 } from '@angular/core';
 import { ControlValueAccessor, NG_VALUE_ACCESSOR } from '@angular/forms';
 import isEqual from 'lodash-es/isEqual';
 import { UiOptionNav } from './option-nav';
+import { UiViewportService } from '../../service/ui-viewport.service';
+import { UiSheet } from '../../util/ui-sheet';
 
 import { OptionConverter } from '../../converter/option.converter';
 
@@ -68,6 +72,7 @@ export class UiMultiSelectComponent<T> implements ControlValueAccessor, OnDestro
 
     private readonly overlay = inject(Overlay);
     private readonly vcr = inject(ViewContainerRef);
+    private readonly viewport = inject(UiViewportService);
 
     private readonly trigger = viewChild.required<ElementRef<HTMLElement>>('trigger');
     private readonly panelTpl = viewChild.required<TemplateRef<unknown>>('panelTpl');
@@ -80,6 +85,8 @@ export class UiMultiSelectComponent<T> implements ControlValueAccessor, OnDestro
     private readonly disabledFromForm = signal(false);
     protected readonly isDisabled = computed(() => this.disabled() || this.disabledFromForm());
     protected readonly isOpen = signal(false);
+    /** Opened as a bottom sheet (phone); closes when the device turns. */
+    protected readonly isSheet = signal(false);
 
     protected readonly baseId = `ui-multiselect-${nextId()}`;
 
@@ -121,14 +128,27 @@ export class UiMultiSelectComponent<T> implements ControlValueAccessor, OnDestro
         this.value().some(v => isEqual(v, this.getOptionValue(option)));
 
     private overlayRef: OverlayRef | null = null;
+    private stopFollowingKeyboard: (() => void) | null = null;
     private onChangeFn: (value: unknown[]) => void = () => {};
     protected onTouched: () => void = () => {};
 
     // ─── ControlValueAccessor ────────────────────────────────────────────────
+    public constructor() {
+        effect(() => {
+            const isPhone = this.viewport.isPhone();
+            untracked(() => {
+                if (this.isOpen() && isPhone !== this.isSheet()) {
+                    this.close(false);
+                }
+            });
+        });
+    }
+
     public ngOnDestroy(): void {
         // Dispose directly (not close(), which refocuses a now-gone trigger): a
         // component destroyed while open would orphan the CDK overlay pane in the
         // DOM — invisible but pointer-events:auto, eating later clicks.
+        this.stopFollowingKeyboard?.();
         this.overlayRef?.dispose();
         this.overlayRef = null;
     }
@@ -215,6 +235,8 @@ export class UiMultiSelectComponent<T> implements ControlValueAccessor, OnDestro
             case 'Escape':
                 if (this.isOpen()) {
                     event.preventDefault();
+                    // Closes only this panel, not a popover or dialog the select sits in.
+                    event.stopPropagation();
                     this.close();
                 }
                 break;
@@ -249,41 +271,19 @@ export class UiMultiSelectComponent<T> implements ControlValueAccessor, OnDestro
         }
     }
 
+    protected onSheetDismissed(): void {
+        this.close();
+    }
+
     // ─── Overlay ─────────────────────────────────────────────────────────────
     private open(): void {
         if (this.isDisabled() || this.isOpen() || this.overlayRef) {
             return;
         }
-        const triggerEl = this.trigger().nativeElement;
-        const positionStrategy = this.overlay
-            .position()
-            .flexibleConnectedTo(triggerEl)
-            .withFlexibleDimensions(false)
-            .withPush(false)
-            .withPositions([
-                {
-                    originX: 'start',
-                    originY: 'bottom',
-                    overlayX: 'start',
-                    overlayY: 'top',
-                    offsetY: 4
-                },
-                {
-                    originX: 'start',
-                    originY: 'top',
-                    overlayX: 'start',
-                    overlayY: 'bottom',
-                    offsetY: -4
-                }
-            ]);
-
-        this.overlayRef = this.overlay.create({
-            positionStrategy,
-            scrollStrategy: this.overlay.scrollStrategies.reposition(),
-            // minWidth (not width): grow to fit longer option labels.
-            minWidth: triggerEl.offsetWidth,
-            hasBackdrop: false
-        });
+        this.isSheet.set(this.viewport.isPhone());
+        this.overlayRef = this.overlay.create(
+            this.isSheet() ? UiSheet.config(this.overlay) : this.anchoredConfig()
+        );
         this.overlayRef.attach(new TemplatePortal(this.panelTpl(), this.vcr));
         this.overlayRef.outsidePointerEvents().subscribe(event => {
             // Ignore pointer events on the trigger: its own (click) toggles. Without
@@ -291,8 +291,12 @@ export class UiMultiSelectComponent<T> implements ControlValueAccessor, OnDestro
             if (this.trigger().nativeElement.contains(event.target as Node)) {
                 return;
             }
-            this.close(false); // outside click: don't yank focus back to the trigger
+            // Only a sheet hides the field behind its backdrop, so only there the focus goes back.
+            this.close(this.isSheet());
         });
+        if (this.isSheet()) {
+            this.stopFollowingKeyboard = UiSheet.followKeyboard(this.overlayRef);
+        }
 
         this.isOpen.set(true);
         this.nav.initHighlight();
@@ -302,6 +306,8 @@ export class UiMultiSelectComponent<T> implements ControlValueAccessor, OnDestro
         if (!this.overlayRef) {
             return;
         }
+        this.stopFollowingKeyboard?.();
+        this.stopFollowingKeyboard = null;
         this.overlayRef.dispose();
         this.overlayRef = null;
         this.isOpen.set(false);
@@ -310,6 +316,37 @@ export class UiMultiSelectComponent<T> implements ControlValueAccessor, OnDestro
         if (restoreFocus) {
             this.trigger().nativeElement.focus();
         }
+    }
+
+    private anchoredConfig(): OverlayConfig {
+        const triggerEl = this.trigger().nativeElement;
+        return {
+            positionStrategy: this.overlay
+                .position()
+                .flexibleConnectedTo(triggerEl)
+                .withFlexibleDimensions(false)
+                .withPush(false)
+                .withPositions([
+                    {
+                        originX: 'start',
+                        originY: 'bottom',
+                        overlayX: 'start',
+                        overlayY: 'top',
+                        offsetY: 4
+                    },
+                    {
+                        originX: 'start',
+                        originY: 'top',
+                        overlayX: 'start',
+                        overlayY: 'bottom',
+                        offsetY: -4
+                    }
+                ]),
+            scrollStrategy: this.overlay.scrollStrategies.reposition(),
+            // minWidth (not width): grow to fit longer option labels.
+            minWidth: triggerEl.offsetWidth,
+            hasBackdrop: false
+        };
     }
 
     // ─── Option resolution ───────────────────────────────────────────────────

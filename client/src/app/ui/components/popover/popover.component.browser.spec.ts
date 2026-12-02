@@ -288,6 +288,18 @@ describe('UiPopoverComponent on a phone (browser)', () => {
         expect(document.activeElement).toBe(opener);
     });
 
+    it('closes on Escape that its content has handled too', async () => {
+        // An inline flatpickr calendar calls preventDefault on every Escape.
+        open();
+        await settledSheet();
+        inside('.first').addEventListener('keydown', event => event.preventDefault());
+        inside('.first').focus();
+
+        await userEvent.keyboard('{Escape}');
+
+        expect(panel()).toBeNull();
+    });
+
     it('closes when dragged down, not on a short drag', () => {
         const { host, opener } = open();
 

@@ -35,6 +35,9 @@
 </div>
 
 <ng-template #panelTpl>
+    @if (isSheet()) {
+        <ui-sheet-grab (dismissed)="onSheetDismissed()" />
+    }
     <!-- stopPropagation: keep a surrounding <ui-popover> open when
          clicking options in this body-level CDK overlay. See ui-select. -->
     <div class="ui-select-panel" (pointerdown)="$event.stopPropagation()">
