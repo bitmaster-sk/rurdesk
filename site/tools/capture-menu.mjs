@@ -63,8 +63,14 @@ function onLoginPage(page) {
     return new URL(page.url()).pathname.replace(/\/+$/, "").endsWith("/login");
 }
 
+async function showEmailForm(page) {
+    const emailMode = page.getByText("Sign in with email and password");
+    if (await emailMode.isVisible()) await emailMode.click();
+}
+
 async function login(page) {
     await page.goto(`${BASE}/login`, { waitUntil: "networkidle" });
+    await showEmailForm(page);
     await page.waitForSelector('[formcontrolname="email"]');
     await page.fill('[formcontrolname="email"]', EMAIL);
     await page.fill('[formcontrolname="password"]', PASSWORD);
@@ -94,6 +100,7 @@ async function loginAs(page, email, password) {
     await page.goto(`${BASE}/login`, { waitUntil: "domcontentloaded" });
     await page.evaluate(() => localStorage.removeItem("Authorization"));
     await page.goto(`${BASE}/login`, { waitUntil: "networkidle" });
+    await showEmailForm(page);
     await page.waitForSelector('[formcontrolname="email"]');
     await page.fill('[formcontrolname="email"]', email);
     await page.fill('[formcontrolname="password"]', password);
