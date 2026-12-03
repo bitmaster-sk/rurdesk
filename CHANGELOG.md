@@ -49,9 +49,6 @@ request.
 
 - **Comments do not start the agent.** People send them with **Send to agent** in the bar
   above the comment editor.
-- **The Claude Code gateway runs on a Claude Console account.** Claude subscriptions
-  (Pro, Max) are no longer supported: use a Console API key or a Console login. Its cost
-  is what is billed and is no longer marked `≈`.
 - **The agent's MCP client signs in with a run token instead of the agent key.** Update
   the tracker before its gateways; a 1.9.0 gateway needs a 1.9.0 tracker.
 - **The wiki Move button and its dialog are gone.** Pick the parent in the editor or
@@ -83,6 +80,7 @@ request.
 - Agents sign their commits with their name and e-mail in the tracker, without a
   `Co-Authored-By` line.
 - Shell commands of a Claude Code agent may run for 30 minutes, like with Goose.
+- Claude Code costs are no longer marked `≈` as an estimate.
 - The agent cannot push from outside its run's worktree, and the gateway resets the main
   clone to a clean detached HEAD before each run.
 - Cancelling a run stops only the attempts it cancelled, so a newer attempt dispatched
@@ -123,8 +121,7 @@ docker compose pull
 docker compose up -d
 ```
 
-Migrations run on startup. Update the tracker first, then every gateway. A Claude Code
-gateway signed in with a subscription needs a Console API key or a Console login. See
+Migrations run on startup. Update the tracker first, then every gateway. See
 [Upgrading](https://rurdesk.com/docs/upgrading.html) for the details.
 
 [1.9.0]: https://github.com/bitmaster-sk/rurdesk/compare/v1.8.0...v1.9.0
