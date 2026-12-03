@@ -320,6 +320,27 @@ A fast, filterable grid. Sort and filter across task fields.
 
 ![Task table with filters](../../site/assets/img/view-table.png)
 
+On a phone the table becomes a list. Each task takes three lines: its number,
+type, state, severity and the date of the last change; the title; up to two tags
+and the assignee. Tap a task to open it, or **⋮** for its quick actions. The bar
+above the list holds **Views**, **Filter**, **Sort**, **Select tasks** and **+**
+for a new task. A number on Filter counts the conditions you set; hiding closed
+tasks, which the list does by default, is not one of them.
+
+- **Filter** opens the filter from the bottom of the screen, one field per row.
+  Changes apply at once; **Reset** goes back to the default filter and leaves
+  a saved view.
+- **Sort** offers the direction on top, named after the field (_Newest first_,
+  _A → Z_), and the field below. Every tap applies.
+- **Select tasks**, or holding a task, switches the list to selection mode: a tap
+  adds or removes a task, the bar shows how many are selected, **Select all** and
+  **Bulk edit**. The cross leaves selection mode. The selection stays when the
+  phone turns to a wider layout.
+
+Relation mode is only on a computer; add relations in the task detail.
+
+![The task list, its filter and selection mode on a phone](../../site/assets/img/table-phone.png)
+
 #### Bulk edit
 
 In the table and on the Kanban board you can change many tasks at once.

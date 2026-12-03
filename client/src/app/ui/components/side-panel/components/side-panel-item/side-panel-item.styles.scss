@@ -55,6 +55,11 @@
     .ui-side-panel-item-actions {
         top: 0;
         right: 0;
+
+        // As tall as the row.
+        .ui-side-panel-button {
+            height: 36px;
+        }
     }
 
     // The label keeps clear of the 44px button.

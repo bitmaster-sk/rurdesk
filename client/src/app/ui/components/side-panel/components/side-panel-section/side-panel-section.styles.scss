@@ -30,11 +30,12 @@
 
 @media (max-width: 768px), (pointer: coarse) {
     .ui-side-panel-section-head {
-        height: 44px;
+        height: 36px;
         padding: 0 0 0 8px;
 
         // The icon of the 44px button still ends level with the row trails.
         .ui-side-panel-button {
+            height: 36px;
             margin-right: -6px;
         }
     }

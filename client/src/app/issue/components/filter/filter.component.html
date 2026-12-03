@@ -1,11 +1,11 @@
 <div class="grid grid-cols-12 gap-2 w-full m-0" [formGroup]="form">
     <div class="col-span-12 grid grid-cols-12 gap-2 m-0 p-0">
-        <div class="ui-field col-span-3">
+        <div class="ui-field" [class.col-span-3]="!isStacked()" [class.col-span-12]="isStacked()">
             <label for="title-filter">{{ 'TITLE' | translate }}</label>
             <input id="title-filter" type="text" uiInput class="w-full" formControlName="title" />
         </div>
 
-        <div class="ui-field col-span-3">
+        <div class="ui-field" [class.col-span-3]="!isStacked()" [class.col-span-12]="isStacked()">
             <label for="create-at-filter">{{ 'ISSUE.CREATED.AT' | translate }}</label>
             <ui-date-range-select
                 inputId="create-at-filter"
@@ -15,7 +15,7 @@
             />
         </div>
 
-        <div class="ui-field col-span-3">
+        <div class="ui-field" [class.col-span-3]="!isStacked()" [class.col-span-12]="isStacked()">
             <label for="update-at-filter">{{ 'ISSUE.LAST.UPDATE.AT' | translate }}</label>
             <ui-date-range-select
                 inputId="update-at-filter"
@@ -25,7 +25,7 @@
             />
         </div>
 
-        <div class="ui-field col-span-3">
+        <div class="ui-field" [class.col-span-3]="!isStacked()" [class.col-span-12]="isStacked()">
             <label for="tag-filter">{{ 'TAG.PLURAL' | translate }}</label>
             <app-tag-dropdown
                 inputId="tag-filter"
@@ -48,7 +48,7 @@
     </div>
 
     <div class="col-span-12 grid grid-cols-12 gap-2 m-0 p-0">
-        <div class="ui-field col-span-3">
+        <div class="ui-field" [class.col-span-3]="!isStacked()" [class.col-span-12]="isStacked()">
             <label for="state-filter">{{ 'STATE.SINGULAR' | translate }}</label>
             <app-state-dropdown
                 inputId="state-filter"
@@ -69,7 +69,7 @@
             </div>
         </div>
 
-        <div class="ui-field col-span-3">
+        <div class="ui-field" [class.col-span-3]="!isStacked()" [class.col-span-12]="isStacked()">
             <label for="severity-filter">{{ 'SEVERITY.SINGULAR' | translate }}</label>
             <app-severity-dropdown
                 inputId="severity-filter"
@@ -90,7 +90,7 @@
             </div>
         </div>
 
-        <div class="ui-field col-span-3">
+        <div class="ui-field" [class.col-span-3]="!isStacked()" [class.col-span-12]="isStacked()">
             <label for="issue-type-filter">{{ 'ISSUE_TYPE.SINGULAR' | translate }}</label>
             <app-issue-type-dropdown
                 inputId="issue-type-filter"
@@ -111,7 +111,7 @@
             </div>
         </div>
 
-        <div class="ui-field col-span-3">
+        <div class="ui-field" [class.col-span-3]="!isStacked()" [class.col-span-12]="isStacked()">
             <label for="assigned-to-filter">{{ 'ISSUE.ASSIGNED.TO' | translate }}</label>
             <app-user-dropdown
                 inputId="assigned-to-filter"

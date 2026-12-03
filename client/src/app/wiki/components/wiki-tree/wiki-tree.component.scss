@@ -19,16 +19,22 @@
     cursor: pointer;
 }
 
+// The count sits under the centre of the icons in the other rows and of the + of a section.
+.ui-side-panel-meta {
+    min-width: 16px;
+    text-align: center;
+}
+
 @media (max-width: 768px), (pointer: coarse) {
     .wiki-tree__chevron,
     .wiki-tree__chevron-space {
         width: 44px;
         // The target takes the padding of the row, up to the icon.
-        margin: -12px -8px;
+        margin: -8px;
     }
 
     .wiki-tree__chevron {
-        height: 44px;
+        height: 36px;
     }
 }
 

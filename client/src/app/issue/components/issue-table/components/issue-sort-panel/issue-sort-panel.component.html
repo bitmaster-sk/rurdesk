@@ -1,0 +1,59 @@
+<div class="sort-panel" role="dialog" [attr.aria-label]="'ISSUE.SORT.TITLE' | translate">
+    <h3 class="sort-panel__title">{{ 'ISSUE.SORT.TITLE' | translate }}</h3>
+    <div
+        class="ui-button-group sort-panel__direction"
+        role="group"
+        [attr.aria-label]="'ISSUE.SORT.DIRECTION' | translate"
+    >
+        <button
+            type="button"
+            class="ui-button"
+            data-testid="sort-asc"
+            [class.ui-button--primary]="sortOrder() === 1"
+            [class.ui-button--outlined]="sortOrder() !== 1"
+            [class.ui-button--secondary]="sortOrder() !== 1"
+            [attr.aria-pressed]="sortOrder() === 1"
+            (click)="onDirection(1)"
+        >
+            <tabler-icon icon="arrow-up" [size]="16" />
+            <span>{{ directionKeys()[0] | translate }}</span>
+        </button>
+        <button
+            type="button"
+            class="ui-button"
+            data-testid="sort-desc"
+            [class.ui-button--primary]="sortOrder() === -1"
+            [class.ui-button--outlined]="sortOrder() !== -1"
+            [class.ui-button--secondary]="sortOrder() !== -1"
+            [attr.aria-pressed]="sortOrder() === -1"
+            (click)="onDirection(-1)"
+        >
+            <tabler-icon icon="arrow-down" [size]="16" />
+            <span>{{ directionKeys()[1] | translate }}</span>
+        </button>
+    </div>
+    <ul
+        class="sort-panel__fields"
+        role="radiogroup"
+        [attr.aria-label]="'ISSUE.SORT.FIELD' | translate"
+    >
+        @for (field of fields; track field.column) {
+            <li>
+                <button
+                    type="button"
+                    role="radio"
+                    class="sort-panel__field"
+                    [attr.data-column]="field.column"
+                    [class.sort-panel__field--active]="field.column === sortField()"
+                    [attr.aria-checked]="field.column === sortField()"
+                    (click)="onField(field.column)"
+                >
+                    <span>{{ field.labelKey | translate }}</span>
+                    @if (field.column === sortField()) {
+                        <tabler-icon icon="check" [size]="18" />
+                    }
+                </button>
+            </li>
+        }
+    </ul>
+</div>

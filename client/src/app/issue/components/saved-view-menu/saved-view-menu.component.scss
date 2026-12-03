@@ -273,3 +273,12 @@
         font-size: var(--font-size-s);
     }
 }
+
+// On a phone the panel is a bottom sheet: full width, finger-sized rows.
+::ng-deep .ui-sheet-pane .sv-panel.ui-popover {
+    width: auto;
+
+    .sv-apply {
+        min-height: 44px;
+    }
+}

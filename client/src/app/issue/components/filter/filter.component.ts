@@ -4,6 +4,7 @@ import {
     DestroyRef,
     OnInit,
     inject,
+    input,
     signal
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -52,6 +53,9 @@ interface IssueFilterForm {
     standalone: false
 })
 export class FilterComponent implements OnInit {
+    /** One field per row, for a narrow panel. */
+    public readonly isStacked = input(false);
+
     private readonly fb = inject(FormBuilder);
     private readonly severityStore = inject(SeverityStore);
     private readonly issueTypeStore = inject(IssueTypeStore);

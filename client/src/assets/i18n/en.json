@@ -902,6 +902,33 @@
             "SHARED_GROUP": "Shared",
             "PRIVATE_GROUP": "Private"
         },
+        "SORT": {
+            "TITLE": "Sort by",
+            "DIRECTION": "Direction",
+            "FIELD": "Field",
+            "ID": "Id",
+            "LIST_ORDER": "List order",
+            "REVERSE_ORDER": "Reverse order",
+            "LOWEST_FIRST": "Lowest first",
+            "HIGHEST_FIRST": "Highest first",
+            "A_TO_Z": "A → Z",
+            "Z_TO_A": "Z → A",
+            "OLDEST_FIRST": "Oldest first",
+            "NEWEST_FIRST": "Newest first"
+        },
+        "PHONE": {
+            "QUICK_ACTIONS": "Quick actions for #{{id}}",
+            "FILTER_ACTIVE": "Filter, {{count}} active",
+            "SORT_LABEL": "Sort: {{field}}, {{direction}}",
+            "SELECT": "Select tasks",
+            "SELECTED": "{{count}} selected",
+            "SELECT_ALL": "Select all",
+            "DESELECT_ALL": "Deselect all",
+            "CLEAR_SELECTION": "Clear the selection",
+            "EMPTY_FILTERED": "No task matches the filter",
+            "RESET_FILTER": "Reset filter",
+            "DONE": "Done"
+        },
         "KANBAN": {
             "SPRINTS": {
                 "BACKLOG": "Backlog",

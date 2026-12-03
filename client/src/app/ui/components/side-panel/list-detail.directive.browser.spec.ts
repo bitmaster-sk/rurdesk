@@ -210,23 +210,23 @@ describe('UiListDetailDirective', () => {
         '[data-testid="row-actions"]'
     ];
 
-    it('has targets of 44px on a phone', async () => {
+    it('has targets of at least 36px on a phone', async () => {
         await render(390, false);
 
         for (const target of TARGETS) {
-            expect(box(target).height, target).toBeGreaterThanOrEqual(44);
+            expect(box(target).height, target).toBeGreaterThanOrEqual(36);
         }
         expect(box('[data-testid="section-add"]').bottom).toBeLessThanOrEqual(
             box('[uiSidePanelRow]').top
         );
     });
 
-    it('has targets of 44px on a touch screen, also to hide and show the panel', async () => {
+    it('has targets of at least 36px on a touch screen, also to hide and show the panel', async () => {
         await render(1024, true);
         onTestFinished(applyTouchStyles());
 
         for (const target of [...TARGETS, '[data-testid="side-panel-hide"]']) {
-            expect(box(target).height, target).toBeGreaterThanOrEqual(44);
+            expect(box(target).height, target).toBeGreaterThanOrEqual(36);
         }
         element.querySelector<HTMLElement>('[data-testid="side-panel-hide"]')!.click();
         fixture.detectChanges();

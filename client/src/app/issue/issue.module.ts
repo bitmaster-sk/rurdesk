@@ -27,6 +27,8 @@ import { IssueToolbarService } from './issue-toolbar.service';
 import { KanbanTileComponent } from './components/issue-kanban/components/issue-kanban-tile/issue-kanban-tile.component';
 import { FullCalendarModule } from '@fullcalendar/angular';
 import { IssueTableDropZoneComponent } from './components/issue-table/components/issue-table-drop-zone/issue-table-drop-zone.component';
+import { IssuePhoneListComponent } from './components/issue-table/components/issue-phone-list/issue-phone-list.component';
+import { IssueSortPanelComponent } from './components/issue-table/components/issue-sort-panel/issue-sort-panel.component';
 import { SplitDialogComponent } from './components/split-dialog/split-dialog.component';
 import { SplitDialogHostComponent } from './components/split-dialog/split-dialog-host.component';
 import { SplitInputStepComponent } from './components/split-dialog/split-input-step/split-input-step.component';
@@ -82,6 +84,8 @@ import { AgentModule } from '../agent/agent.module';
         KanbanTileComponent,
         FilterComponent,
         IssueTableDropZoneComponent,
+        IssuePhoneListComponent,
+        IssueSortPanelComponent,
         SplitDialogComponent,
         SplitDialogHostComponent,
         SplitInputStepComponent,

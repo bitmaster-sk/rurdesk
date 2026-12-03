@@ -23,6 +23,15 @@ import { NoticeAction } from 'src/app/shared/notice/constant/notice-action.enum'
 import { NoticeService } from 'src/app/shared/notice/notice.service';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { first, map, switchMap } from 'rxjs/operators';
+import { UiViewportService } from 'src/app/ui/service/ui-viewport.service';
+import { AclStore } from 'src/app/project/store/acl.store';
+import { IssueTableFilter } from '../../util/issue-table-filter';
+import { SavedViewApplyService } from '../../service/saved-view-apply.service';
+import {
+    IssuePhoneListComponent,
+    IssueQuickActionsRequest
+} from './components/issue-phone-list/issue-phone-list.component';
+import { ISSUE_SORT_FIELDS } from './components/issue-sort-panel/issue-sort-panel.component';
 
 import { Project } from 'src/app/project/model/project.model';
 import { ProjectStore } from 'src/app/project/project.store';
@@ -62,6 +71,7 @@ import {
 })
 export class IssueTableComponent implements OnInit, AfterViewInit, OnDestroy {
     private readonly toolbarRef = viewChild.required<TemplateRef<unknown>>('toolbar');
+    private readonly phoneToolbarRef = viewChild.required<TemplateRef<unknown>>('phoneToolbar');
 
     private readonly quickActionsRef =
         viewChild.required<IssueQuickActionsComponent>('quickActions');
@@ -81,16 +91,59 @@ export class IssueTableComponent implements OnInit, AfterViewInit, OnDestroy {
     private readonly listState = inject(IssueListStateStore);
     private readonly injector = inject(Injector);
     private readonly limitToast = inject(SelectionLimitToastService);
+    private readonly savedViewApply = inject(SavedViewApplyService);
     protected readonly selection = inject(IssueSelectionStore);
+    protected readonly aclStore = inject(AclStore);
+    protected readonly isPhone = inject(UiViewportService).isPhone;
+    protected readonly project$ = this.projectStore.project$;
+
+    private readonly isSelectMode = signal(false);
+    protected readonly isSelecting = computed(
+        () => this.isSelectMode() || this.selection.count() > 0
+    );
+
+    private readonly states = toSignal(
+        this.projectStore.project$.pipe(
+            switchMap(project => this.stateStore.statesByProject$(project.idProject))
+        ),
+        { initialValue: [] as IssueState[] }
+    );
+
+    private readonly filter = toSignal(this.issueFilterStore.actualFilter$, {
+        initialValue: null
+    });
+
+    protected readonly activeFilterCount = computed(() => {
+        const filter = this.filter();
+        return filter ? IssueTableFilter.activeCount(filter, this.states()) : 0;
+    });
+
+    protected readonly sortDirectionKey = computed(() => {
+        const field = ISSUE_SORT_FIELDS.find(candidate => candidate.column === this.sortField());
+        return field?.directionKeys[this.sortOrder() > 0 ? 0 : 1] ?? '';
+    });
+
+    protected readonly sortFieldKey = computed(
+        () =>
+            ISSUE_SORT_FIELDS.find(candidate => candidate.column === this.sortField())?.labelKey ??
+            ''
+    );
 
     public readonly bulkEditIssues = signal<readonly Issue[] | null>(null);
 
     private readonly tableScrollRef = viewChild<ElementRef<HTMLElement>>('tableScroll');
 
+    private readonly phoneListRef = viewChild(IssuePhoneListComponent);
+
+    private readonly scrollElement = (): HTMLElement | undefined =>
+        this.isPhone()
+            ? this.phoneListRef()?.scrollElement()
+            : this.tableScrollRef()?.nativeElement;
+
     private pendingScroll: { top: number; left: number } | null = null;
 
     private readonly readPosition = (): IssueListPosition => {
-        const scrollEl = this.tableScrollRef()?.nativeElement;
+        const scrollEl = this.scrollElement();
         return {
             loadedCount: this.rows().length,
             scrollTop: scrollEl?.scrollTop ?? 0,
@@ -197,7 +250,7 @@ export class IssueTableComponent implements OnInit, AfterViewInit, OnDestroy {
     } | null = null;
 
     public ngAfterViewInit(): void {
-        this.issueToolbarService.register(this.toolbarRef());
+        this.issueToolbarService.register(this.toolbarRef(), this.phoneToolbarRef());
     }
 
     private readonly restoreScrollOnLoad = effect(() => {
@@ -207,7 +260,7 @@ export class IssueTableComponent implements OnInit, AfterViewInit, OnDestroy {
         if (!scroll || this.rows().length === 0) return;
         afterNextRender(
             () => {
-                const scrollEl = this.tableScrollRef()?.nativeElement;
+                const scrollEl = this.scrollElement();
                 if (!scrollEl) return;
                 scrollEl.scrollTop = scroll.top;
                 scrollEl.scrollLeft = scroll.left;
@@ -359,6 +412,7 @@ export class IssueTableComponent implements OnInit, AfterViewInit, OnDestroy {
     public onBulkEditApplied(updated: Issue[]): void {
         this.bulkEditIssues.set(null);
         this.selection.clear();
+        this.isSelectMode.set(false);
         updated.forEach(issue => this.markPulsed(issue.idIssuePublic));
         this.issueFilterStore.refresh();
     }
@@ -372,9 +426,55 @@ export class IssueTableComponent implements OnInit, AfterViewInit, OnDestroy {
     }
 
     private clearSelection(): boolean {
-        if (this.selection.count() === 0) return false;
+        if (this.selection.count() === 0 && !this.isSelectMode()) return false;
         this.selection.clear();
+        this.isSelectMode.set(false);
         return true;
+    }
+
+    // --- Phone ---
+
+    protected onEnterSelectMode(): void {
+        this.isSelectMode.set(true);
+    }
+
+    protected onExitSelectMode(): void {
+        this.clearSelection();
+    }
+
+    protected readonly isAllSelected = computed(() => {
+        const loaded = this.loadedIssues();
+        return (
+            loaded.length > 0 &&
+            loaded.every(issue => this.selection.isSelected(issue.idIssuePublic))
+        );
+    });
+
+    protected onSelectAll(): void {
+        this.notifyLimit(this.selection.toggleAll(this.loadedIssues()));
+    }
+
+    protected onToggleSelected(issue: Issue): void {
+        this.notifyLimit(this.selection.toggle(issue));
+    }
+
+    protected onHold(issue: Issue): void {
+        this.isSelectMode.set(true);
+        this.onToggleSelected(issue);
+    }
+
+    protected onPhoneQuickActions(request: IssueQuickActionsRequest): void {
+        this.quickActionsRef().show(request.event, request.issue, {
+            showReschedule: !request.issue.isSummary
+        });
+    }
+
+    protected onResetFilter(): void {
+        if (this.savedViewStore.idAppliedView() !== null) {
+            this.savedViewStore.clearApplied();
+            this.savedViewApply.markUrl(null);
+        }
+        this.savedViewStore.sendFilterResetSignal();
     }
 
     private toggleHighlighted(): void {

@@ -203,3 +203,147 @@ tr.row--pulsed {
     padding: var(--ui-space-l);
     color: var(--ui-color-text-muted);
 }
+
+// ── Phone (≤ 768 px) ──
+
+.phone-toolbar {
+    display: flex;
+    align-items: center;
+    gap: var(--ui-space-s);
+    min-height: 48px;
+    padding: var(--ui-space-s) var(--ui-space-m) var(--ui-space-s) var(--ui-space-l);
+
+    .ui-button {
+        position: relative;
+        min-height: 36px;
+
+        // The button looks 36px tall but takes a 44px touch.
+        &::after {
+            content: '';
+            position: absolute;
+            inset: -4px;
+        }
+    }
+
+    .ui-button--icon-only {
+        width: 40px;
+        justify-content: center;
+    }
+}
+
+.phone-toolbar--select {
+    background: var(--ui-color-selected-bg);
+}
+
+.phone-toolbar__title {
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    font-weight: bold;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.phone-toolbar__views {
+    flex: 1 1 auto;
+    min-width: 0;
+
+    ::ng-deep .ui-button-group {
+        display: flex;
+        flex: 1 1 auto;
+        min-width: 0;
+    }
+
+    ::ng-deep .ui-button-group > .ui-button:first-child {
+        flex: 1 1 auto;
+        min-width: 0;
+        justify-content: flex-start;
+    }
+
+    ::ng-deep .ui-button {
+        min-height: 36px;
+    }
+
+    ::ng-deep .view-name {
+        flex: 1 1 auto;
+        max-width: none;
+        min-width: 0;
+        text-align: left;
+    }
+}
+
+.phone-toolbar__count {
+    position: absolute;
+    top: -6px;
+    right: -6px;
+    min-width: 18px;
+    height: 18px;
+    padding: 0 var(--ui-space-xs);
+    border-radius: 999px;
+    box-shadow: 0 0 0 2px var(--ui-surface-0);
+    background: var(--ui-color-primary);
+    color: var(--ui-brand-50);
+    font-size: 11px;
+    font-weight: bold;
+    line-height: 18px;
+    text-align: center;
+}
+
+.phone-sheet {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    max-height: 100%;
+}
+
+.phone-sheet__head {
+    display: flex;
+    flex-shrink: 0;
+    align-items: center;
+    gap: var(--ui-space);
+    min-height: 44px;
+    padding: 0 var(--ui-space) 0 var(--ui-space-l);
+
+    h3 {
+        flex: 1 1 auto;
+        margin: 0;
+        font-size: var(--font-size-m);
+    }
+
+    .ui-button {
+        min-height: 44px;
+    }
+}
+
+.phone-sheet__body {
+    flex: 1 1 auto;
+    min-height: 0;
+    padding: 0 var(--ui-space-l) var(--ui-space-l);
+    overflow: auto;
+    overscroll-behavior: contain;
+}
+
+.phone-sheet__foot {
+    display: flex;
+    flex-shrink: 0;
+    padding: var(--ui-space-m) var(--ui-space-l);
+    border-top: 1px solid var(--ui-color-border);
+
+    .ui-button {
+        flex: 1 1 0;
+        justify-content: center;
+        min-height: 44px;
+    }
+}
+
+// The filter sheet scrolls its fields and keeps the head and the Done button in view.
+::ng-deep .ui-sheet-pane.phone-filter-sheet > .ui-popover {
+    display: flex;
+    flex-direction: column;
+    padding: 0;
+    overflow: hidden;
+}
+
+.phone-sheet {
+    flex: 1 1 auto;
+}
