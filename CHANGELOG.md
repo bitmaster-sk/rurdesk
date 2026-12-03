@@ -5,6 +5,130 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.9.0] - 2026-12-03
+
+Chat with an agent outside the task workflow, a new side menu, the tracker on phones and
+tablets, reply threads on any part of a comment, and comments sent to the agent on
+request.
+
+### Highlights
+
+- **Agent chat** — pick an agent, start or pin a conversation, scope it to projects and
+  choose the model and effort for it. The agent answers as soon as its gateway takes the
+  turn and streams its thinking live; an answer can become a task draft in a project. A
+  chat turn reads the conversation's projects through a read-only MCP subset, gets no
+  git token and keeps no transcript. Conversations stay private to their owner.
+- **Side menu** — the top bar is gone. The side menu holds the project picker
+  (<kbd>P</kbd>), the search, notifications, Messages, Agent chat, the timer and the user
+  menu, and folds into an icon rail with <kbd>[</kbd>. Wiki, Messages and Agent chat
+  share one side panel, and every signed-in page, admin and user settings included, gets
+  the menu.
+- **Phones and tablets** — phones get a top bar, a bottom bar and the side menu as a
+  bottom sheet. Menus, popovers, selects and date pickers open from the bottom, Wiki,
+  Messages and Agent chat show either the list or the detail, and the task table becomes
+  a list. Tablets get the icon rail, and touch targets are 44px.
+- **Reply threads** — select any text of a comment to reply to it. The thread appears
+  inline under the referenced line with its own unread count, survives edits to the
+  parent and is marked outdated when its text is gone. Agents see and write threads over
+  MCP.
+- **Send to agent** — comments no longer start the agent. A bar above the comment editor
+  shows what the agent waits for and how many comments it has not seen, and offers
+  **Send to agent**, **Approve** or **Approve anyway**. The agent gets the unseen comments
+  marked `[NEW]`.
+- **Assigning an agent continues its run** — a failed or cancelled run continues where
+  it stopped instead of starting over, and a run stopped while it waited for a person
+  waits again.
+- **A run token for every agent run** — the agent's MCP client signs in with a token made
+  for each stage attempt and valid at most 24 hours, in issue, release notes and chat
+  runs. No agent process inherits the gateway's tokens.
+- **Move wiki pages by dragging** — drop a page before, after or into another one, or
+  below the tree for the top level. The parent is also picked in the editor and saved
+  with the page.
+
+### Breaking changes
+
+- **Comments do not start the agent.** People send them with **Send to agent** in the bar
+  above the comment editor.
+- **The Claude Code gateway runs on a Claude Console account.** Claude subscriptions
+  (Pro, Max) are no longer supported: use a Console API key or a Console login. Its cost
+  is what is billed and is no longer marked `≈`.
+- **The agent's MCP client signs in with a run token instead of the agent key.** Update
+  the tracker before its gateways; a 1.9.0 gateway needs a 1.9.0 tracker.
+- **The wiki Move button and its dialog are gone.** Pick the parent in the editor or
+  drag the page in the tree.
+
+### Added
+
+- Agent chat at `/agent/conversation` in the private API, its page and its row in the
+  side menu, and the read-only `/mcp/chat/http` MCP subset for chat turns.
+- `CLAUDE_THINKING_DISPLAY` (`summarized` or `omitted`) on the Claude Code gateway, which
+  now streams summarised thinking and tool calls live.
+- Anchored reply threads with selected quotes and per-reader read state of tasks. The MCP
+  message tools return `anchorText`, `quote` and `idThreadMessage`, and `post_message`
+  takes `anchor_quote` and `thread_message_id`.
+- The feedback bar above the comment editor and `POST /agent/run/:idRun/feedback`.
+- The icon rail of the side menu, remembered apart on desktops and tablets, and the
+  project picker with recent projects, search and **New project**.
+- Saving a wiki page can change its parent in the same transaction; other users' trees
+  reload after a move.
+- The image position and total in the attachment lightbox.
+- Field validation messages on the login form.
+- Tooltips with structured content.
+
+### Changed
+
+- The gateway runs Goose 1.61 and Claude Code 2.1.332. A turn limit reached under Goose
+  1.61 is still reported as `turn_limit_exhausted`, and a stage submitted before the
+  limit still succeeds.
+- Agents sign their commits with their name and e-mail in the tracker, without a
+  `Co-Authored-By` line.
+- Shell commands of a Claude Code agent may run for 30 minutes, like with Goose.
+- The agent cannot push from outside its run's worktree, and the gateway resets the main
+  clone to a clean detached HEAD before each run.
+- Cancelling a run stops only the attempts it cancelled, so a newer attempt dispatched
+  right after keeps running.
+- Messages and Agent chat open as pages, and `/message` opens the chat used last.
+- Toasts show at the bottom centre.
+- Tablets are touch screens up to 1199px; a narrow window on a notebook keeps the desktop
+  layout.
+
+### Fixed
+
+- A time record in the activity feed showed _Unknown_ when its author was not a project
+  member.
+- Kanban, table and wiki kept showing the previous project after another one was opened.
+- Project settings were missing from the menu on pages outside a project.
+- Repeated clicks on **Sign in** sent the login request more than once.
+- A tooltip stayed behind when its button moved or changed its label.
+- Inline code in chat messages filled the whole line.
+- Thinking lines of an agent run showed twice when the stored copy raced the stream.
+- An API error of Claude Code was reported as success.
+
+### Database
+
+Three migrations, applied automatically on startup:
+
+| Migration                                    | Purpose                                                  |
+| -------------------------------------------- | -------------------------------------------------------- |
+| `20261116120000_agent_conversation.sql`      | agent chat conversations and the run token of agent runs |
+| `20261123120000_anchored_replies.sql`        | anchored reply threads and the read state of tasks       |
+| `20261124120000_agent_task_message_seen.sql` | the last comment each agent attempt has seen             |
+
+Rolling back to 1.8.0 requires `goose down`; removing the image is not enough.
+
+### Upgrading
+
+```bash
+docker compose pull
+docker compose up -d
+```
+
+Migrations run on startup. Update the tracker first, then every gateway. A Claude Code
+gateway signed in with a subscription needs a Console API key or a Console login. See
+[Upgrading](https://rurdesk.com/docs/upgrading.html) for the details.
+
+[1.9.0]: https://github.com/bitmaster-sk/rurdesk/compare/v1.8.0...v1.9.0
+
 ## [1.8.0] - 2026-11-15
 
 Single sign-on for the commercial build, the change history of every task, bulk edit,
