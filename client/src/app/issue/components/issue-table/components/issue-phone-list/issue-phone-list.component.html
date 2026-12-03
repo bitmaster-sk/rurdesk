@@ -1,0 +1,144 @@
+@if (!hasLoaded() || (isLoading() && rows().length === 0)) {
+    <ul class="phone-list" aria-busy="true" [attr.aria-label]="'UI.LOADING' | translate">
+        @for (row of skeletonRows; track row) {
+            <li class="phone-skeleton" aria-hidden="true">
+                <i class="w-2/5"></i>
+                <i class="phone-skeleton__title w-11/12"></i>
+                <i class="w-1/2"></i>
+            </li>
+        }
+    </ul>
+} @else if (rows().length === 0) {
+    <div class="phone-empty" data-testid="issue-phone-empty">
+        @if (isFiltered()) {
+            <tabler-icon icon="filter-off" [size]="32" />
+            <strong>{{ 'ISSUE.PHONE.EMPTY_FILTERED' | translate }}</strong>
+            <button
+                type="button"
+                class="ui-button ui-button--outlined ui-button--secondary"
+                (click)="resetFilter.emit()"
+            >
+                {{ 'ISSUE.PHONE.RESET_FILTER' | translate }}
+            </button>
+        } @else {
+            <strong>{{ 'NO_DATA' | translate }}</strong>
+        }
+    </div>
+} @else {
+    <ul #scroll class="phone-list" [attr.aria-label]="'ISSUE.TITLE' | translate">
+        @for (row of rows(); track row.issue.idIssuePublic) {
+            @let issue = row.issue;
+            @let isSelected = selection.isSelected(issue.idIssuePublic);
+            <li
+                class="phone-row"
+                data-testid="issue-phone-row"
+                [attr.data-id]="issue.idIssuePublic"
+                [class.phone-row--selected]="isSelected"
+                [class.phone-row--selecting]="isSelecting()"
+                [class.phone-row--pulsed]="pulsedIds().has(issue.idIssuePublic)"
+                (pointerdown)="onPointerDown($event, issue)"
+                (pointermove)="onPointerMove($event)"
+                (pointerup)="cancelHold()"
+                (pointercancel)="cancelHold()"
+                (contextmenu)="onContextMenu($event, issue)"
+            >
+                @if (isSelecting()) {
+                    <span class="phone-row__check" aria-hidden="true">
+                        <input type="checkbox" uiCheckbox tabindex="-1" [checked]="isSelected" />
+                    </span>
+                }
+                <a
+                    class="phone-row__link"
+                    [routerLink]="
+                        isSelecting()
+                            ? null
+                            : ['/project', issue.idProject, 'issue', issue.idIssuePublic]
+                    "
+                    [attr.tabindex]="isSelecting() ? 0 : null"
+                    [attr.aria-label]="'#' + issue.idIssuePublic + ' ' + issue.title"
+                    [attr.role]="isSelecting() ? 'checkbox' : null"
+                    [attr.aria-checked]="isSelecting() ? isSelected : null"
+                    (click)="onLinkClick($event, issue)"
+                    (keydown.space)="onSpace($event, issue)"
+                ></a>
+                <div class="phone-row__body">
+                    <div class="phone-row__meta">
+                        <span class="phone-row__id">#{{ issue.idIssuePublic }}</span>
+                        @if (row.issueType) {
+                            <app-issue-type-badge [issueType]="row.issueType" size="xs" />
+                        }
+                        <app-state-badge [state]="row.state" size="xs" />
+                        <span class="phone-row__severity">
+                            <app-severity-circle [color]="row.severity?.color" [size]="0.6" />
+                            {{ row.severity?.title ?? ('NONE' | translate) }}
+                        </span>
+                        @if (issue.updateAt) {
+                            <span class="phone-row__date" [title]="issue.updateAt | date: 'medium'">
+                                {{ issue.updateAt | date: dateFormatOf(issue.updateAt) }}
+                            </span>
+                        }
+                    </div>
+                    <div class="phone-row__title">{{ issue.title }}</div>
+                    <div class="phone-row__foot">
+                        <span
+                            class="phone-row__who"
+                            [class.phone-row__who--inactive]="row.assigned?.isActive === false"
+                        >
+                            @if (row.assigned) {
+                                <app-avatar
+                                    [height]="1.25"
+                                    [width]="1.25"
+                                    [disabled]="row.assigned.isActive === false"
+                                    [name]="row.assigned.name"
+                                    [bgColor]="row.assigned.colorAvatarBg"
+                                    [manualInitials]="row.assigned.avatarInitials"
+                                />
+                                <span class="phone-row__name">{{ row.assigned.name }}</span>
+                            } @else {
+                                <span class="phone-row__nobody" aria-hidden="true">?</span>
+                                <span class="phone-row__name">
+                                    {{ 'KANBAN.UNASSIGNED' | translate }}
+                                </span>
+                            }
+                        </span>
+                        @if (issue.idsTag?.length) {
+                            <span class="ml-auto flex min-w-0 justify-end">
+                                <app-issue-tags [idsTag]="issue.idsTag" [max]="2" />
+                            </span>
+                        }
+                    </div>
+                </div>
+                @if (!isSelecting()) {
+                    <button
+                        type="button"
+                        class="ui-button ui-button--text ui-button--secondary ui-button--icon-only phone-row__more"
+                        aria-haspopup="dialog"
+                        [attr.aria-label]="
+                            'ISSUE.PHONE.QUICK_ACTIONS' | translate: { id: issue.idIssuePublic }
+                        "
+                        (click)="onQuickActions($event, issue)"
+                    >
+                        <tabler-icon icon="dots-vertical" [size]="20" />
+                    </button>
+                }
+            </li>
+        }
+        <li class="phone-foot">
+            @if (canLoadMore()) {
+                <ui-button
+                    variant="outlined"
+                    severity="secondary"
+                    [fluid]="true"
+                    [loading]="isLoading()"
+                    [label]="'LOAD_MORE' | translate"
+                    (click)="loadMore.emit()"
+                >
+                    <tabler-icon icon="plus" [size]="14" />
+                </ui-button>
+            }
+            <span class="text-sm ui-color-text-muted" data-testid="issue-table-count">
+                {{ rows().length }} / {{ total() }}
+            </span>
+        </li>
+    </ul>
+}

@@ -24,7 +24,10 @@ import { SavedViewApi } from 'src/app/project/api/saved-view.api.service';
 
 import { signal } from '@angular/core';
 import { IssueListStateStore } from '../../store/issue-list-state.store';
-import { IssueTagsStub, SplitDialogStub } from 'src/testing/stubs';
+import { IssueTagsStub, IssueTypeBadgeStub, SplitDialogStub } from 'src/testing/stubs';
+import { SavedViewApplyService } from '../../service/saved-view-apply.service';
+import { IssuePhoneListComponent } from './components/issue-phone-list/issue-phone-list.component';
+import { IssueSortPanelComponent } from './components/issue-sort-panel/issue-sort-panel.component';
 import { SplitDialogHostComponent } from '../split-dialog/split-dialog-host.component';
 
 export function makeIssue(over: Partial<Issue> = {}): Issue {
@@ -48,7 +51,14 @@ export class TablerIconStub {
 }
 
 @Component({ selector: 'app-filter', template: '', standalone: true })
-export class FilterStub {}
+export class FilterStub {
+    public readonly isStacked = input(false);
+}
+
+@Component({ selector: 'app-saved-view-menu', template: '', standalone: true })
+export class SavedViewMenuStub {
+    public readonly idProject = input<number>(0);
+}
 
 @Component({ selector: 'app-issue-quick-actions', template: '', standalone: true })
 export class QuickActionsStub {
@@ -58,7 +68,8 @@ export class QuickActionsStub {
 
 @Component({ selector: 'app-severity-circle', template: '', standalone: true })
 export class SeverityCircleStub {
-    public readonly color = input<string | null>(null);
+    public readonly color = input<string | null | undefined>(null);
+    public readonly size = input<number>(1);
 }
 
 @Component({ selector: 'app-state-badge', template: '', standalone: true })
@@ -73,6 +84,8 @@ export class AvatarStub {
     public readonly bgColor = input<string>('');
     public readonly height = input<number>(0);
     public readonly width = input<number>(0);
+    public readonly disabled = input<boolean>(false);
+    public readonly manualInitials = input<string | null | undefined>(null);
 }
 
 @Component({ selector: 'app-quality-badge', template: '', standalone: true })
@@ -127,6 +140,7 @@ export function configureTableTestBed(): TableMocks {
         showFilter$: of(false),
         toggleShowFilter: vi.fn(),
         setFilter: vi.fn(),
+        setOrder: vi.fn(),
         setInitialFilter: vi.fn(),
         refresh: vi.fn(),
         clear: vi.fn(),
@@ -179,9 +193,16 @@ export function configureTableTestBed(): TableMocks {
             IssueTagsStub,
             BulkEditButtonStub,
             BulkEditDialogStub,
+            SavedViewMenuStub,
+            IssueTypeBadgeStub,
             RouterLink
         ],
-        declarations: [IssueTableComponent, SplitDialogHostComponent],
+        declarations: [
+            IssueTableComponent,
+            SplitDialogHostComponent,
+            IssuePhoneListComponent,
+            IssueSortPanelComponent
+        ],
         providers: [
             { provide: IssueTableService, useValue: issueTableServiceMock },
             { provide: IssueFilterStore, useValue: issueFilterStoreMock },
@@ -196,6 +217,7 @@ export function configureTableTestBed(): TableMocks {
                 useValue: { show: vi.fn(), relation$: EMPTY, issue$: issueNotice$ }
             },
             { provide: ToastNotificationService, useValue: { showError: vi.fn() } },
+            { provide: SavedViewApplyService, useValue: { markUrl: vi.fn() } },
             // The real root-scoped SavedViewStore is used, so its api needs a stub.
             { provide: SavedViewApi, useValue: { loadByProject$: () => of([]) } },
             provideRouter([]),

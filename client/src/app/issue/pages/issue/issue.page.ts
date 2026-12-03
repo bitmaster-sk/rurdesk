@@ -14,6 +14,7 @@ import { ProjectStore } from 'src/app/project/project.store';
 import { AclStore } from 'src/app/project/store/acl.store';
 import { SavedViewStore } from 'src/app/project/store/saved-view.store';
 import { UiToastService } from 'src/app/ui/service/ui-toast.service';
+import { UiViewportService } from 'src/app/ui/service/ui-viewport.service';
 import { IssueToolbarService } from '../../issue-toolbar.service';
 import { SavedViewApplyService } from '../../service/saved-view-apply.service';
 
@@ -38,6 +39,8 @@ export class IssuePage implements OnInit {
 
     public project$ = this.projectStore.project$;
     public toolbarTemplate = this.issueToolbarService.toolbarTemplate;
+    protected readonly phoneToolbarTemplate = this.issueToolbarService.phoneToolbarTemplate;
+    protected readonly isPhone = inject(UiViewportService).isPhone;
 
     public ngOnInit(): void {
         this.loadSavedViews();

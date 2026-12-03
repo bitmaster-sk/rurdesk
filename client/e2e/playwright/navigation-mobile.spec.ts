@@ -1,7 +1,7 @@
 import { APIRequestContext, devices, expect, Page, test } from '@playwright/test';
 import { authHeaders } from './support/auth';
 import { Interaction } from './support/interaction';
-import { tokenOf } from './support/sprint';
+import { stateIdOf, tokenOf } from './support/sprint';
 import { createUser, TestUser } from './support/user';
 
 async function createProject(
@@ -126,6 +126,48 @@ test.describe('on a phone', () => {
         await page.waitForURL(/\/message\/list$/);
         await expect(chats.first()).toBeVisible();
         await expect(page.getByTestId('mobile-top-bar')).toBeVisible();
+    });
+
+    // Scenario:
+    // - create a dedicated user, log in, create a blank project and three tasks through the API
+    // - open the task list and assert the rows replace the table without scrolling sideways
+    // - filter the title by "Invoice" in the filter sheet and assert one task and one active condition
+    // - open the task from its row and come back
+    // - hold a row, assert selection mode, then leave it
+    test('the task list filters, opens and selects tasks', async ({ page, request, baseURL }) => {
+        const { user, idProject } = await signIn(page, request, baseURL!, 'mob-list', 'Phone List');
+        const token = await tokenOf(request, baseURL!, user);
+        const idNew = await stateIdOf(request, baseURL!, token, idProject, 'New');
+        await Interaction.createIssuesViaApi(request, baseURL!, token, idProject, idNew, [
+            'Invoice export is empty',
+            'Login fails on Safari',
+            'Dark mode for the wiki'
+        ]);
+        const rows = page.getByTestId('issue-phone-row');
+
+        await page.goto(`/project/${idProject}/issue/view/table`);
+        await expect(rows).toHaveCount(3);
+        await expect(page.locator('table')).toHaveCount(0);
+        await expectNoHorizontalScroll(page);
+
+        await page.getByTestId('phone-filter').tap();
+        await page.locator('#title-filter').fill('Invoice');
+        await expect(rows).toHaveCount(1);
+        await page.getByRole('button', { name: 'Done' }).tap();
+        await expect(page.locator('.phone-toolbar__count')).toHaveText('1');
+
+        await rows.first().getByRole('link').tap();
+        await page.waitForURL(/\/issue\/\d+$/);
+        await page.goBack();
+        await expect(rows).toHaveCount(1);
+
+        await rows.first().locator('.phone-row__title').dispatchEvent('pointerdown', {
+            button: 0,
+            pointerType: 'touch'
+        });
+        await expect(page.getByTestId('phone-select-bar')).toContainText('1 selected');
+        await page.getByRole('button', { name: 'Clear the selection' }).tap();
+        await expect(page.getByTestId('phone-select-bar')).toHaveCount(0);
     });
 
     // Scenario:

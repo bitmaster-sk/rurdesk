@@ -575,6 +575,35 @@ const SHOTS = [
     },
 
     {
+        id: "table-phone",
+        file: "table-phone.png",
+        kind: "png",
+        desc: "Phone: the task list, its filter sheet and selection mode",
+        run: async (page) => {
+            const viewport = { width: 390, height: 844 };
+            const screens = await onTouchDevice(page, viewport, async (phone) => {
+                const shots = [];
+                const shot = async () => {
+                    await settle(phone);
+                    shots.push(await phone.screenshot());
+                };
+                await gotoApp(phone, `${BASE}/project/${PROJECT}/issue/view/table`);
+                await shot();
+                await phone.getByTestId("phone-filter").tap();
+                await shot();
+                await phone.keyboard.press("Escape");
+                await phone.getByTestId("phone-select").tap();
+                const links = phone.locator(".phone-row__link");
+                await links.nth(0).tap();
+                await links.nth(2).tap();
+                await shot();
+                return shots;
+            });
+            await shootScreens(page, screens, 390, "table-phone.png");
+        },
+    },
+
+    {
         id: "project-overview",
         file: "project-overview.png",
         kind: "png",

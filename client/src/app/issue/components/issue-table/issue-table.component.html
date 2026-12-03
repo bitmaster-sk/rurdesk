@@ -1,8 +1,154 @@
 <div class="h-full flex flex-col">
     <!-- Filter (existing) -->
-    <div class="issue-filter" [hidden]="!showFilter()">
-        <app-filter></app-filter>
-    </div>
+    @if (!isPhone()) {
+        <div class="issue-filter" [hidden]="!showFilter()">
+            <app-filter></app-filter>
+        </div>
+    }
+
+    <!-- Replaces the page header on a phone -->
+    <ng-template #phoneToolbar>
+        @if (isSelecting()) {
+            <div class="phone-toolbar phone-toolbar--select" data-testid="phone-select-bar">
+                <button
+                    type="button"
+                    class="ui-button ui-button--text ui-button--secondary ui-button--icon-only"
+                    [attr.aria-label]="'ISSUE.PHONE.CLEAR_SELECTION' | translate"
+                    (click)="onExitSelectMode()"
+                >
+                    <tabler-icon icon="x" [size]="20" />
+                </button>
+                <span class="phone-toolbar__title" aria-live="polite">
+                    {{ 'ISSUE.PHONE.SELECTED' | translate: { count: selection.count() } }}
+                </span>
+                <button
+                    type="button"
+                    class="ui-button ui-button--text ui-button--primary ui-button--small"
+                    data-testid="phone-select-all"
+                    (click)="onSelectAll()"
+                >
+                    {{
+                        (isAllSelected() ? 'ISSUE.PHONE.DESELECT_ALL' : 'ISSUE.PHONE.SELECT_ALL')
+                            | translate
+                    }}
+                </button>
+                <button
+                    type="button"
+                    class="ui-button ui-button--primary ui-button--small"
+                    data-testid="bulk-edit-open"
+                    [disabled]="selection.count() === 0"
+                    (click)="openBulkEdit()"
+                >
+                    {{ 'ISSUE.BULK_EDIT.BUTTON' | translate: { count: selection.count() } }}
+                </button>
+            </div>
+        } @else if (project$ | async; as project) {
+            <div class="phone-toolbar">
+                <app-saved-view-menu class="phone-toolbar__views" [idProject]="project.idProject" />
+                <button
+                    type="button"
+                    class="ui-button ui-button--small ui-button--icon-only"
+                    data-testid="phone-filter"
+                    aria-haspopup="dialog"
+                    [class.ui-button--outlined]="activeFilterCount() > 0"
+                    [class.ui-button--primary]="activeFilterCount() > 0"
+                    [class.ui-button--text]="activeFilterCount() === 0"
+                    [class.ui-button--secondary]="activeFilterCount() === 0"
+                    [attr.aria-label]="
+                        activeFilterCount() > 0
+                            ? ('ISSUE.PHONE.FILTER_ACTIVE'
+                              | translate: { count: activeFilterCount() })
+                            : ('FILTER.SINGULAR' | translate)
+                    "
+                    (click)="filterSheet.toggle($event)"
+                >
+                    <tabler-icon icon="filter" [size]="20" />
+                    @if (activeFilterCount() > 0) {
+                        <span class="phone-toolbar__count" aria-hidden="true">
+                            {{ activeFilterCount() }}
+                        </span>
+                    }
+                </button>
+                <button
+                    type="button"
+                    class="ui-button ui-button--small ui-button--icon-only ui-button--text ui-button--secondary"
+                    data-testid="phone-sort"
+                    aria-haspopup="dialog"
+                    [attr.aria-label]="
+                        'ISSUE.PHONE.SORT_LABEL'
+                            | translate
+                                : {
+                                      field: sortFieldKey() | translate,
+                                      direction: sortDirectionKey() | translate
+                                  }
+                    "
+                    (click)="sortSheet.toggle($event)"
+                >
+                    <tabler-icon icon="arrows-sort" [size]="20" />
+                </button>
+                <button
+                    type="button"
+                    class="ui-button ui-button--small ui-button--icon-only ui-button--text ui-button--secondary"
+                    data-testid="phone-select"
+                    [attr.aria-label]="'ISSUE.PHONE.SELECT' | translate"
+                    (click)="onEnterSelectMode()"
+                >
+                    <tabler-icon icon="square-check" [size]="20" />
+                </button>
+                @if (aclStore.canCreateIssue()) {
+                    <a
+                        class="ui-button ui-button--small ui-button--icon-only ui-button--primary"
+                        [routerLink]="['/project', project.idProject, 'issue', 0]"
+                        [attr.aria-label]="'ISSUE.ADD' | translate"
+                    >
+                        <tabler-icon icon="plus" [size]="20" />
+                    </a>
+                }
+            </div>
+        }
+    </ng-template>
+
+    <ui-popover #filterSheet panelClass="phone-filter-sheet">
+        @if (isPhone()) {
+            <div
+                class="phone-sheet"
+                role="dialog"
+                [attr.aria-label]="'FILTER.SINGULAR' | translate"
+            >
+                <div class="phone-sheet__head">
+                    <h3>{{ 'FILTER.SINGULAR' | translate }}</h3>
+                    <button
+                        type="button"
+                        class="ui-button ui-button--text ui-button--primary ui-button--small"
+                        data-testid="phone-filter-reset"
+                        (click)="onResetFilter()"
+                    >
+                        {{ 'RESET' | translate }}
+                    </button>
+                </div>
+                <div class="phone-sheet__body">
+                    <app-filter [isStacked]="true" />
+                </div>
+                <div class="phone-sheet__foot">
+                    <button
+                        type="button"
+                        class="ui-button ui-button--primary"
+                        (click)="filterSheet.hide()"
+                    >
+                        {{ 'ISSUE.PHONE.DONE' | translate }}
+                    </button>
+                </div>
+            </div>
+        }
+    </ui-popover>
+
+    <ui-popover #sortSheet>
+        <app-issue-sort-panel
+            [sortField]="sortField()"
+            [sortOrder]="sortOrder()"
+            (sortChange)="onLazyLoad($event)"
+        />
+    </ui-popover>
 
     <!-- Toolbar portal — rendered in the page header via IssueToolbarService -->
     <ng-template #toolbar>
@@ -43,358 +189,400 @@
         </ui-popover>
     </ng-template>
 
-    <!-- Table -->
-    <div class="flex-auto min-h-0 flex flex-col ui-box overflow-hidden">
-        <div class="ui-table-scroll" #tableScroll>
-            <table
-                class="ui-table"
-                uiTableSort
-                [sortField]="sortField()"
-                [sortOrder]="sortOrder()"
-                (sortChange)="onLazyLoad($event)"
-            >
-                <thead>
-                    <tr>
-                        @if (isRelationMode()) {
-                            <th scope="col" class="drag-col"></th>
-                        }
-                        <th
-                            scope="col"
-                            class="id-col"
-                            uiSortColumn="idIssue"
-                            #idSort="uiSortColumn"
-                        >
-                            Id
-                            <tabler-icon [icon]="idSort.icon()" [size]="14" />
-                        </th>
-                        <th scope="col" uiSortColumn="issueType" #typeSort="uiSortColumn">
-                            {{ 'ISSUE_TYPE.SINGULAR' | translate }}
-                            <tabler-icon [icon]="typeSort.icon()" [size]="14" />
-                        </th>
-                        <th scope="col" uiSortColumn="title" #titleSort="uiSortColumn">
-                            {{ 'TITLE' | translate }}
-                            <tabler-icon [icon]="titleSort.icon()" [size]="14" />
-                        </th>
-                        <th scope="col" uiSortColumn="severity" #sevSort="uiSortColumn">
-                            {{ 'SEVERITY.SINGULAR' | translate }}
-                            <tabler-icon [icon]="sevSort.icon()" [size]="14" />
-                        </th>
-                        <th scope="col" uiSortColumn="state" #stateSort="uiSortColumn">
-                            {{ 'STATE.SINGULAR' | translate }}
-                            <tabler-icon [icon]="stateSort.icon()" [size]="14" />
-                        </th>
-                        <th scope="col" uiSortColumn="assignedToName" #assignedSort="uiSortColumn">
-                            {{ 'ISSUE.ASSIGNED.TO' | translate }}
-                            <tabler-icon [icon]="assignedSort.icon()" [size]="14" />
-                        </th>
-                        <th scope="col" uiSortColumn="updateAt" #updateSort="uiSortColumn">
-                            {{ 'UPDATED.AT' | translate }}
-                            <tabler-icon [icon]="updateSort.icon()" [size]="14" />
-                        </th>
-                        <th
-                            scope="col"
-                            class="text-center"
-                            uiSortColumn="qualityScore"
-                            #qualitySort="uiSortColumn"
-                        >
-                            {{ 'QUALITY.SINGULAR' | translate }}
-                            <tabler-icon [icon]="qualitySort.icon()" [size]="14" />
-                        </th>
-                        @if (isRelationMode()) {
-                            <th scope="col" class="action-column"></th>
-                        }
-                    </tr>
-                </thead>
-
-                <tbody uiFlipList>
-                    @if (!hasLoaded() || (isLoading() && rows().length === 0)) {
-                        <tr class="table-loading-row">
-                            <td [attr.colspan]="colCount()">
-                                <ui-loader [size]="32" [ariaLabel]="'UI.LOADING' | translate" />
-                            </td>
-                        </tr>
-                    } @else if (rows().length === 0) {
-                        <tr class="table-empty-row">
-                            <td [attr.colspan]="colCount()">
-                                {{ 'NO_DATA' | translate }}
-                            </td>
-                        </tr>
-                    } @else {
-                        @for (row of rows(); track row.issue.idIssuePublic; let i = $index) {
-                            <tr
-                                #rowRef
-                                [attr.data-flip-id]="row.issue.idIssuePublic"
-                                [tabindex]="highlightedIndex() === i ? 0 : -1"
-                                [class.row--active]="highlightedIndex() === i"
-                                [class.row--pulsed]="pulsedIds().has(row.issue.idIssuePublic)"
-                                [class.row--selected]="
-                                    selection.isSelected(row.issue.idIssuePublic)
-                                "
-                                [attr.aria-selected]="selection.isSelected(row.issue.idIssuePublic)"
-                                (click)="onRowClick($event, row.issue)"
-                                (mousedown)="onRowMouseDown($event)"
-                                (keydown.enter)="onOpenHighlighted(row.issue)"
-                                (contextmenu)="onContextMenu($event, row.issue)"
-                                (dragenter)="onDragEnter($event, row.issue)"
-                                (dragleave)="onDragLeave($event)"
-                                (dragover)="$event.preventDefault()"
-                                (dragend)="onDragEnd()"
-                                [class.relation-drag-source]="
-                                    draggingFromIssue()?.idIssuePublic === row.issue.idIssuePublic
-                                "
+    @if (isPhone()) {
+        <app-issue-phone-list
+            [rows]="rows()"
+            [total]="total()"
+            [isLoading]="isLoading()"
+            [hasLoaded]="hasLoaded()"
+            [canLoadMore]="canLoadMore()"
+            [isSelecting]="isSelecting()"
+            [isFiltered]="activeFilterCount() > 0"
+            [pulsedIds]="pulsedIds()"
+            (quickActions)="onPhoneQuickActions($event)"
+            (toggled)="onToggleSelected($event)"
+            (held)="onHold($event)"
+            (loadMore)="onLoadMore()"
+            (resetFilter)="onResetFilter()"
+        />
+    } @else {
+        <!-- Table -->
+        <div class="flex-auto min-h-0 flex flex-col ui-box overflow-hidden">
+            <div class="ui-table-scroll" #tableScroll>
+                <table
+                    class="ui-table"
+                    uiTableSort
+                    [sortField]="sortField()"
+                    [sortOrder]="sortOrder()"
+                    (sortChange)="onLazyLoad($event)"
+                >
+                    <thead>
+                        <tr>
+                            @if (isRelationMode()) {
+                                <th scope="col" class="drag-col"></th>
+                            }
+                            <th
+                                scope="col"
+                                class="id-col"
+                                uiSortColumn="idIssue"
+                                #idSort="uiSortColumn"
                             >
-                                @if (isRelationMode()) {
-                                    <td class="drag-col">
-                                        <span
-                                            class="drag-handle"
-                                            draggable="true"
-                                            (dragstart)="onDragStart($event, row.issue)"
-                                        >
-                                            <tabler-icon icon="grip-vertical" [size]="16" />
-                                        </span>
-                                    </td>
-                                }
-                                <td class="id-col ui-color-text-muted">
-                                    #{{ row.issue.idIssuePublic }}
-                                </td>
-                                <td data-testid="issue-type-cell">
-                                    @if (row.issueType) {
-                                        <app-issue-type-badge
-                                            [issueType]="row.issueType"
-                                            size="s"
-                                        ></app-issue-type-badge>
-                                    } @else {
-                                        <span class="ui-color-text-muted">
-                                            {{ 'NONE' | translate }}
-                                        </span>
-                                    }
-                                </td>
-                                <td>
-                                    <span class="title-cell">
-                                        <a
-                                            [routerLink]="[
-                                                '/project',
-                                                row.issue.idProject,
-                                                'issue',
-                                                row.issue.idIssuePublic
-                                            ]"
-                                        >
-                                            {{ row.issue.title }}
-                                        </a>
-                                        @if (
-                                            isRelationMode() && (row.issue.relationCount ?? 0) > 0
-                                        ) {
-                                            <button
-                                                type="button"
-                                                class="relation-badge"
-                                                [attr.aria-expanded]="
-                                                    isRelationsExpanded(row.issue.idIssuePublic)
-                                                "
-                                                [attr.aria-label]="
-                                                    'RELATION.TOGGLE'
-                                                        | translate
-                                                            : { count: row.issue.relationCount }
-                                                "
-                                                (click)="onToggleRelations(row.issue.idIssuePublic)"
-                                            >
-                                                <tabler-icon icon="link" [size]="12" />
-                                                {{ row.issue.relationCount }}
-                                            </button>
-                                        }
-                                        <app-issue-tags [idsTag]="row.issue.idsTag" />
-                                    </span>
-                                </td>
-                                <td>
-                                    <div class="flex items-center gap-1">
-                                        <app-severity-circle
-                                            [color]="$safeNavigationMigration(row.severity?.color)"
-                                        ></app-severity-circle>
-                                        <span>
-                                            {{ row.severity?.title ?? ('NONE' | translate) }}
-                                        </span>
-                                    </div>
-                                </td>
-                                <td>
-                                    <app-state-badge [state]="row.state" size="s"></app-state-badge>
-                                </td>
-                                <td>
-                                    <span class="flex items-center gap-1">
-                                        @if (row.assigned) {
-                                            <app-avatar
-                                                [height]="1.75"
-                                                [width]="1.75"
-                                                [disabled]="row.assigned.isActive === false"
-                                                [name]="row.assigned.name"
-                                                [bgColor]="row.assigned.colorAvatarBg"
-                                                [manualInitials]="row.assigned.avatarInitials"
-                                            ></app-avatar>
-                                            <span
-                                                [class.ui-color-text-muted]="
-                                                    row.assigned.isActive === false
-                                                "
-                                            >
-                                                {{ row.assigned.name }}
-                                            </span>
-                                        } @else {
-                                            <span class="unknown-avatar">?</span>
-                                            <span>{{ 'KANBAN.UNASSIGNED' | translate }}</span>
-                                        }
-                                    </span>
-                                </td>
-                                <td>
-                                    {{ row.issue.updateAt | date: 'mediumDate' }}&nbsp;{{
-                                        row.issue.updateAt | date: 'shortTime'
-                                    }}
-                                </td>
-                                <td class="text-center">
-                                    <app-quality-badge
-                                        [score]="row.issue.qualityScore"
-                                    ></app-quality-badge>
-                                </td>
-                                @if (isRelationMode()) {
-                                    <td class="action-column"></td>
-                                }
-                            </tr>
+                                Id
+                                <tabler-icon [icon]="idSort.icon()" [size]="14" />
+                            </th>
+                            <th scope="col" uiSortColumn="issueType" #typeSort="uiSortColumn">
+                                {{ 'ISSUE_TYPE.SINGULAR' | translate }}
+                                <tabler-icon [icon]="typeSort.icon()" [size]="14" />
+                            </th>
+                            <th scope="col" uiSortColumn="title" #titleSort="uiSortColumn">
+                                {{ 'TITLE' | translate }}
+                                <tabler-icon [icon]="titleSort.icon()" [size]="14" />
+                            </th>
+                            <th scope="col" uiSortColumn="severity" #sevSort="uiSortColumn">
+                                {{ 'SEVERITY.SINGULAR' | translate }}
+                                <tabler-icon [icon]="sevSort.icon()" [size]="14" />
+                            </th>
+                            <th scope="col" uiSortColumn="state" #stateSort="uiSortColumn">
+                                {{ 'STATE.SINGULAR' | translate }}
+                                <tabler-icon [icon]="stateSort.icon()" [size]="14" />
+                            </th>
+                            <th
+                                scope="col"
+                                uiSortColumn="assignedToName"
+                                #assignedSort="uiSortColumn"
+                            >
+                                {{ 'ISSUE.ASSIGNED.TO' | translate }}
+                                <tabler-icon [icon]="assignedSort.icon()" [size]="14" />
+                            </th>
+                            <th scope="col" uiSortColumn="updateAt" #updateSort="uiSortColumn">
+                                {{ 'UPDATED.AT' | translate }}
+                                <tabler-icon [icon]="updateSort.icon()" [size]="14" />
+                            </th>
+                            <th
+                                scope="col"
+                                class="text-center"
+                                uiSortColumn="qualityScore"
+                                #qualitySort="uiSortColumn"
+                            >
+                                {{ 'QUALITY.SINGULAR' | translate }}
+                                <tabler-icon [icon]="qualitySort.icon()" [size]="14" />
+                            </th>
+                            @if (isRelationMode()) {
+                                <th scope="col" class="action-column"></th>
+                            }
+                        </tr>
+                    </thead>
 
-                            @if (isDragging() && idIssueDragOver() === row.issue.idIssuePublic) {
+                    <tbody uiFlipList>
+                        @if (!hasLoaded() || (isLoading() && rows().length === 0)) {
+                            <tr class="table-loading-row">
+                                <td [attr.colspan]="colCount()">
+                                    <ui-loader [size]="32" [ariaLabel]="'UI.LOADING' | translate" />
+                                </td>
+                            </tr>
+                        } @else if (rows().length === 0) {
+                            <tr class="table-empty-row">
+                                <td [attr.colspan]="colCount()">
+                                    {{ 'NO_DATA' | translate }}
+                                </td>
+                            </tr>
+                        } @else {
+                            @for (row of rows(); track row.issue.idIssuePublic; let i = $index) {
                                 <tr
-                                    class="drop-zone-row"
-                                    (dragenter)="clearDragLeaveTimer()"
+                                    #rowRef
+                                    [attr.data-flip-id]="row.issue.idIssuePublic"
+                                    [tabindex]="highlightedIndex() === i ? 0 : -1"
+                                    [class.row--active]="highlightedIndex() === i"
+                                    [class.row--pulsed]="pulsedIds().has(row.issue.idIssuePublic)"
+                                    [class.row--selected]="
+                                        selection.isSelected(row.issue.idIssuePublic)
+                                    "
+                                    [attr.aria-selected]="
+                                        selection.isSelected(row.issue.idIssuePublic)
+                                    "
+                                    (click)="onRowClick($event, row.issue)"
+                                    (mousedown)="onRowMouseDown($event)"
+                                    (keydown.enter)="onOpenHighlighted(row.issue)"
+                                    (contextmenu)="onContextMenu($event, row.issue)"
+                                    (dragenter)="onDragEnter($event, row.issue)"
                                     (dragleave)="onDragLeave($event)"
                                     (dragover)="$event.preventDefault()"
+                                    (dragend)="onDragEnd()"
+                                    [class.relation-drag-source]="
+                                        draggingFromIssue()?.idIssuePublic ===
+                                        row.issue.idIssuePublic
+                                    "
                                 >
-                                    <td [attr.colspan]="colCount()">
-                                        <app-issue-table-drop-zone
-                                            [targetIssue]="row.issue"
-                                            (relationDrop)="onDropZone($event)"
-                                            (zoneEnter)="clearDragLeaveTimer()"
-                                        ></app-issue-table-drop-zone>
-                                    </td>
-                                </tr>
-                            }
-
-                            @if (!isDragging() && idsExtendedIssue().has(row.issue.idIssuePublic)) {
-                                @for (
-                                    rel of row.relations;
-                                    track rel.idIssueRelation;
-                                    let isLast = $last
-                                ) {
-                                    <tr class="relation-row" [class.relation-row--last]="isLast">
-                                        @if (isRelationMode()) {
-                                            <td class="drag-col tree-line"></td>
-                                        }
-                                        <td class="id-col ui-color-text-muted">
-                                            #{{ rel.ref.idIssuePublic }}
-                                        </td>
-                                        <td></td>
-                                        <td>
-                                            <span class="relation-label-text">
-                                                {{ rel.labelKey | translate }}
+                                    @if (isRelationMode()) {
+                                        <td class="drag-col">
+                                            <span
+                                                class="drag-handle"
+                                                draggable="true"
+                                                (dragstart)="onDragStart($event, row.issue)"
+                                            >
+                                                <tabler-icon icon="grip-vertical" [size]="16" />
                                             </span>
+                                        </td>
+                                    }
+                                    <td class="id-col ui-color-text-muted">
+                                        #{{ row.issue.idIssuePublic }}
+                                    </td>
+                                    <td data-testid="issue-type-cell">
+                                        @if (row.issueType) {
+                                            <app-issue-type-badge
+                                                [issueType]="row.issueType"
+                                                size="s"
+                                            ></app-issue-type-badge>
+                                        } @else {
+                                            <span class="ui-color-text-muted">
+                                                {{ 'NONE' | translate }}
+                                            </span>
+                                        }
+                                    </td>
+                                    <td>
+                                        <span class="title-cell">
                                             <a
                                                 [routerLink]="[
                                                     '/project',
-                                                    idProject,
+                                                    row.issue.idProject,
                                                     'issue',
-                                                    rel.ref.idIssuePublic
+                                                    row.issue.idIssuePublic
                                                 ]"
                                             >
-                                                {{ rel.ref.title }}
+                                                {{ row.issue.title }}
                                             </a>
-                                        </td>
-                                        <td>
-                                            <div class="flex items-center gap-1">
-                                                @if (rel.severity) {
-                                                    <app-severity-circle
-                                                        [color]="rel.severity.color"
-                                                    ></app-severity-circle>
-                                                    <span>{{ rel.severity.title }}</span>
-                                                } @else {
-                                                    <app-severity-circle></app-severity-circle>
-                                                    <span>{{ 'NONE' | translate }}</span>
-                                                }
-                                            </div>
-                                        </td>
-                                        <td>
-                                            <app-state-badge
-                                                [state]="rel.state"
-                                                size="s"
-                                            ></app-state-badge>
-                                        </td>
-                                        <td>
-                                            <span class="flex items-center gap-1">
-                                                @if (rel.assigned) {
-                                                    <app-avatar
-                                                        [height]="1.75"
-                                                        [width]="1.75"
-                                                        [disabled]="rel.assigned.isActive === false"
-                                                        [name]="rel.assigned.name"
-                                                        [bgColor]="rel.assigned.colorAvatarBg"
-                                                        [manualInitials]="
-                                                            rel.assigned.avatarInitials
-                                                        "
-                                                    ></app-avatar>
-                                                    <span
-                                                        [class.ui-color-text-muted]="
-                                                            rel.assigned.isActive === false
-                                                        "
-                                                    >
-                                                        {{ rel.assigned.name }}
-                                                    </span>
-                                                } @else {
-                                                    <span class="unknown-avatar">?</span>
-                                                    <span>
-                                                        {{ 'KANBAN.UNASSIGNED' | translate }}
-                                                    </span>
-                                                }
+                                            @if (
+                                                isRelationMode() &&
+                                                (row.issue.relationCount ?? 0) > 0
+                                            ) {
+                                                <button
+                                                    type="button"
+                                                    class="relation-badge"
+                                                    [attr.aria-expanded]="
+                                                        isRelationsExpanded(row.issue.idIssuePublic)
+                                                    "
+                                                    [attr.aria-label]="
+                                                        'RELATION.TOGGLE'
+                                                            | translate
+                                                                : { count: row.issue.relationCount }
+                                                    "
+                                                    (click)="
+                                                        onToggleRelations(row.issue.idIssuePublic)
+                                                    "
+                                                >
+                                                    <tabler-icon icon="link" [size]="12" />
+                                                    {{ row.issue.relationCount }}
+                                                </button>
+                                            }
+                                            <app-issue-tags [idsTag]="row.issue.idsTag" />
+                                        </span>
+                                    </td>
+                                    <td>
+                                        <div class="flex items-center gap-1">
+                                            <app-severity-circle
+                                                [color]="
+                                                    $safeNavigationMigration(row.severity?.color)
+                                                "
+                                            ></app-severity-circle>
+                                            <span>
+                                                {{ row.severity?.title ?? ('NONE' | translate) }}
                                             </span>
-                                        </td>
-                                        <td>
-                                            {{ rel.ref.updateAt | date: 'mediumDate' }}&nbsp;{{
-                                                rel.ref.updateAt | date: 'shortTime'
-                                            }}
-                                        </td>
-                                        <td class="text-center">
-                                            <app-quality-badge
-                                                [score]="rel.ref.qualityScore"
-                                            ></app-quality-badge>
-                                        </td>
-                                        <td class="action-column">
-                                            <ui-button
-                                                variant="text"
-                                                severity="danger"
-                                                size="small"
-                                                (click)="onDeleteRelation(row.issue, rel)"
-                                            >
-                                                <tabler-icon icon="x" [size]="14" />
-                                            </ui-button>
+                                        </div>
+                                    </td>
+                                    <td>
+                                        <app-state-badge
+                                            [state]="row.state"
+                                            size="s"
+                                        ></app-state-badge>
+                                    </td>
+                                    <td>
+                                        <span class="flex items-center gap-1">
+                                            @if (row.assigned) {
+                                                <app-avatar
+                                                    [height]="1.75"
+                                                    [width]="1.75"
+                                                    [disabled]="row.assigned.isActive === false"
+                                                    [name]="row.assigned.name"
+                                                    [bgColor]="row.assigned.colorAvatarBg"
+                                                    [manualInitials]="row.assigned.avatarInitials"
+                                                ></app-avatar>
+                                                <span
+                                                    [class.ui-color-text-muted]="
+                                                        row.assigned.isActive === false
+                                                    "
+                                                >
+                                                    {{ row.assigned.name }}
+                                                </span>
+                                            } @else {
+                                                <span class="unknown-avatar">?</span>
+                                                <span>{{ 'KANBAN.UNASSIGNED' | translate }}</span>
+                                            }
+                                        </span>
+                                    </td>
+                                    <td>
+                                        {{ row.issue.updateAt | date: 'mediumDate' }}&nbsp;{{
+                                            row.issue.updateAt | date: 'shortTime'
+                                        }}
+                                    </td>
+                                    <td class="text-center">
+                                        <app-quality-badge
+                                            [score]="row.issue.qualityScore"
+                                        ></app-quality-badge>
+                                    </td>
+                                    @if (isRelationMode()) {
+                                        <td class="action-column"></td>
+                                    }
+                                </tr>
+
+                                @if (
+                                    isDragging() && idIssueDragOver() === row.issue.idIssuePublic
+                                ) {
+                                    <tr
+                                        class="drop-zone-row"
+                                        (dragenter)="clearDragLeaveTimer()"
+                                        (dragleave)="onDragLeave($event)"
+                                        (dragover)="$event.preventDefault()"
+                                    >
+                                        <td [attr.colspan]="colCount()">
+                                            <app-issue-table-drop-zone
+                                                [targetIssue]="row.issue"
+                                                (relationDrop)="onDropZone($event)"
+                                                (zoneEnter)="clearDragLeaveTimer()"
+                                            ></app-issue-table-drop-zone>
                                         </td>
                                     </tr>
                                 }
+
+                                @if (
+                                    !isDragging() && idsExtendedIssue().has(row.issue.idIssuePublic)
+                                ) {
+                                    @for (
+                                        rel of row.relations;
+                                        track rel.idIssueRelation;
+                                        let isLast = $last
+                                    ) {
+                                        <tr
+                                            class="relation-row"
+                                            [class.relation-row--last]="isLast"
+                                        >
+                                            @if (isRelationMode()) {
+                                                <td class="drag-col tree-line"></td>
+                                            }
+                                            <td class="id-col ui-color-text-muted">
+                                                #{{ rel.ref.idIssuePublic }}
+                                            </td>
+                                            <td></td>
+                                            <td>
+                                                <span class="relation-label-text">
+                                                    {{ rel.labelKey | translate }}
+                                                </span>
+                                                <a
+                                                    [routerLink]="[
+                                                        '/project',
+                                                        idProject,
+                                                        'issue',
+                                                        rel.ref.idIssuePublic
+                                                    ]"
+                                                >
+                                                    {{ rel.ref.title }}
+                                                </a>
+                                            </td>
+                                            <td>
+                                                <div class="flex items-center gap-1">
+                                                    @if (rel.severity) {
+                                                        <app-severity-circle
+                                                            [color]="rel.severity.color"
+                                                        ></app-severity-circle>
+                                                        <span>{{ rel.severity.title }}</span>
+                                                    } @else {
+                                                        <app-severity-circle></app-severity-circle>
+                                                        <span>{{ 'NONE' | translate }}</span>
+                                                    }
+                                                </div>
+                                            </td>
+                                            <td>
+                                                <app-state-badge
+                                                    [state]="rel.state"
+                                                    size="s"
+                                                ></app-state-badge>
+                                            </td>
+                                            <td>
+                                                <span class="flex items-center gap-1">
+                                                    @if (rel.assigned) {
+                                                        <app-avatar
+                                                            [height]="1.75"
+                                                            [width]="1.75"
+                                                            [disabled]="
+                                                                rel.assigned.isActive === false
+                                                            "
+                                                            [name]="rel.assigned.name"
+                                                            [bgColor]="rel.assigned.colorAvatarBg"
+                                                            [manualInitials]="
+                                                                rel.assigned.avatarInitials
+                                                            "
+                                                        ></app-avatar>
+                                                        <span
+                                                            [class.ui-color-text-muted]="
+                                                                rel.assigned.isActive === false
+                                                            "
+                                                        >
+                                                            {{ rel.assigned.name }}
+                                                        </span>
+                                                    } @else {
+                                                        <span class="unknown-avatar">?</span>
+                                                        <span>
+                                                            {{ 'KANBAN.UNASSIGNED' | translate }}
+                                                        </span>
+                                                    }
+                                                </span>
+                                            </td>
+                                            <td>
+                                                {{ rel.ref.updateAt | date: 'mediumDate' }}&nbsp;{{
+                                                    rel.ref.updateAt | date: 'shortTime'
+                                                }}
+                                            </td>
+                                            <td class="text-center">
+                                                <app-quality-badge
+                                                    [score]="rel.ref.qualityScore"
+                                                ></app-quality-badge>
+                                            </td>
+                                            <td class="action-column">
+                                                <ui-button
+                                                    variant="text"
+                                                    severity="danger"
+                                                    size="small"
+                                                    (click)="onDeleteRelation(row.issue, rel)"
+                                                >
+                                                    <tabler-icon icon="x" [size]="14" />
+                                                </ui-button>
+                                            </td>
+                                        </tr>
+                                    }
+                                }
                             }
                         }
-                    }
-                </tbody>
-            </table>
+                    </tbody>
+                </table>
+            </div>
+            <div class="flex flex-col items-center gap-1 py-2">
+                @if (canLoadMore()) {
+                    <ui-button
+                        type="button"
+                        size="small"
+                        variant="text"
+                        [loading]="isLoading()"
+                        [label]="'LOAD_MORE' | translate"
+                        (click)="onLoadMore()"
+                    >
+                        <tabler-icon icon="plus" [size]="14" />
+                    </ui-button>
+                }
+                <span class="text-sm ui-color-text-muted" data-testid="issue-table-count">
+                    {{ rows().length }} / {{ total() }}
+                </span>
+            </div>
         </div>
-        <div class="flex flex-col items-center gap-1 py-2">
-            @if (canLoadMore()) {
-                <ui-button
-                    type="button"
-                    size="small"
-                    variant="text"
-                    [loading]="isLoading()"
-                    [label]="'LOAD_MORE' | translate"
-                    (click)="onLoadMore()"
-                >
-                    <tabler-icon icon="plus" [size]="14" />
-                </ui-button>
-            }
-            <span class="text-sm ui-color-text-muted" data-testid="issue-table-count">
-                {{ rows().length }} / {{ total() }}
-            </span>
-        </div>
-    </div>
+    }
 
     <!-- Quick actions context menu -->
     <app-issue-quick-actions

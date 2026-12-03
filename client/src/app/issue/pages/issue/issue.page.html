@@ -1,5 +1,10 @@
 @if (project$ | async; as project) {
 <div class="h-full flex flex-col">
+    @if (isPhone() && phoneToolbarTemplate()) {
+    <div class="issue-phone-header">
+        <ng-container [ngTemplateOutlet]="phoneToolbarTemplate()"></ng-container>
+    </div>
+    } @else {
     <div class="page-header">
         <h2 class="m-0">{{ 'ISSUE.TITLE' | translate }}</h2>
         <div class="page-toolbar">
@@ -20,8 +25,12 @@
             <ng-container [ngTemplateOutlet]="toolbarTemplate()"></ng-container>
         </div>
     </div>
+    }
 
-    <div class="page-section grow shrink min-h-0 overflow-hidden">
+    <div
+        class="page-section grow shrink min-h-0 overflow-hidden"
+        [class.page-section--phone]="isPhone() && phoneToolbarTemplate()"
+    >
         <router-outlet></router-outlet>
     </div>
 </div>
