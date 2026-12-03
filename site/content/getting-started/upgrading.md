@@ -10,6 +10,21 @@ Most releases need nothing beyond pulling the new images, see
 more. Go through every section between your current version and the one you
 move to, oldest first.
 
+## Upgrading to 1.9.0
+
+The agent's MCP client no longer signs in with the agent's API token. The tracker
+makes a [run token](../agentic-workflow/gateway.md#the-run-token) for every stage
+attempt and sends it to the gateway. Update the tracker first, then every
+gateway. A 1.9.0 gateway fails every stage of an older tracker with
+`tracker_missing_run_token`, because that tracker sends no run token.
+
+Comments on a task no longer start the agent. People send them with **Send to
+agent** in the bar above the comment editor, and the agent gets only the
+comments its last attempt has not seen.
+
+The **Move** button of a wiki page and its dialog are gone. Pick the parent in
+the editor, or drag the page in the tree.
+
 ## Upgrading to 1.8.0
 
 E-mail addresses are now stored in lower case and compared without regard to
