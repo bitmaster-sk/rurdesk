@@ -173,6 +173,18 @@ kbd {
     color: #fff;
 }
 
+.topbar__ext {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+}
+
+.topbar__icon {
+    width: 1.05em;
+    height: 1.05em;
+    flex-shrink: 0;
+}
+
 .topbar__menu {
     display: none;
     margin-left: auto;

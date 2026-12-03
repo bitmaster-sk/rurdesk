@@ -114,6 +114,18 @@ test('sidebar of every page contains all nav entries and marks itself active', (
     }
 });
 
+test('every top bar links to the GitHub repository in a new tab', () => {
+    const pages = ['index.html', ...SIDEBAR.flatMap((g) => g.pages.map((p) => path.join('docs', p.out)))];
+    for (const page of pages) {
+        const nav = read(page).match(/<nav class="topbar__nav">([\s\S]*?)<\/nav>/);
+        assert.ok(nav, `${page} has no topbar nav`);
+        const link = nav[1].match(/<a[^>]*href="https:\/\/github\.com\/bitmaster-sk\/rurdesk"[^>]*>/);
+        assert.ok(link, `${page} top bar does not link to the repository`);
+        assert.match(link[0], /target="_blank"/, `${page} repository link does not open a new tab`);
+        assert.match(link[0], /rel="noreferrer"/, `${page} repository link lacks rel="noreferrer"`);
+    }
+});
+
 test('landing and docs top bars offer the same navigation', () => {
     const topbarNav = (html) => {
         const nav = html.match(/<nav class="topbar__nav">([\s\S]*?)<\/nav>/);
