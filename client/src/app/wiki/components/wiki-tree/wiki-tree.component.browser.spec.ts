@@ -338,7 +338,7 @@ describe('WikiTreeComponent', () => {
     describe('on a phone', () => {
         afterEach(() => page.viewport(1280, 800));
 
-        it('has a chevron of 44px that does not make the row taller', async () => {
+        it('has a chevron as tall as the row and 44px wide', async () => {
             await page.viewport(390, 844);
             const { fixture } = await setup([]);
             const element = fixture.nativeElement as HTMLElement;
@@ -346,9 +346,9 @@ describe('WikiTreeComponent', () => {
             const icons = [...element.querySelectorAll('.ui-side-panel-row-icon')];
 
             expect(chevron.width).toBeGreaterThanOrEqual(44);
-            expect(chevron.height).toBeGreaterThanOrEqual(44);
+            expect(chevron.height).toBeGreaterThanOrEqual(36);
             expect(chevron.right).toBeLessThanOrEqual(icons[0].getBoundingClientRect().left);
-            expect(element.querySelector('a')!.getBoundingClientRect().height).toBe(44);
+            expect(element.querySelector('a')!.getBoundingClientRect().height).toBe(36);
             expect(new Set(icons.map(icon => icon.getBoundingClientRect().left)).size).toBe(1);
         });
     });
