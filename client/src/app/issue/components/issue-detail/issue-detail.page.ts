@@ -1,10 +1,14 @@
 import {
     ChangeDetectionStrategy,
     Component,
+    ElementRef,
     OnDestroy,
+    computed,
     effect,
     inject,
-    signal
+    signal,
+    untracked,
+    viewChild
 } from '@angular/core';
 import { Track } from 'src/app/shared/tracker/model/track.model';
 import { ActivatedRoute, ParamMap, Router } from '@angular/router';
@@ -27,6 +31,25 @@ import { IssueViewMode } from '../../constants/issue-view-modes.enum';
 import { IssueDetailPageParams } from './entity/issue-detail-page-params';
 import { AgentRunStore } from 'src/app/agent/store/agent-run.store';
 import { LinkScope } from 'src/app/link/service/link-scope.service';
+import { UiMenuItem } from 'src/app/ui/components/menu/menu-item.model';
+import { UiPopoverComponent } from 'src/app/ui/components/popover/popover.component';
+import { UiSaveState } from 'src/app/ui/components/save-status/save-status-chip.component';
+import { UiViewportService } from 'src/app/ui/service/ui-viewport.service';
+import { IssueInfoSection } from '../../constants/issue-info-section.enum';
+import { IssueDetailsRequest } from '../../entity/issue-details-request.entity';
+import { IssueInfoComponent } from './components/issue-info/issue-info.component';
+
+interface ListTarget {
+    commands: unknown[];
+    queryParams: Record<string, unknown> | null;
+}
+
+const SECTION_LABELS: Record<IssueInfoSection, string> = {
+    [IssueInfoSection.Properties]: 'ISSUE.DETAIL.PROPERTIES',
+    [IssueInfoSection.Description]: 'DESCRIPTION',
+    [IssueInfoSection.Development]: 'ISSUE.DETAIL.DEVELOPMENT',
+    [IssueInfoSection.Related]: 'ISSUE.DETAIL.RELATED'
+};
 
 @Component({
     selector: 'app-issue-detail',
@@ -86,6 +109,62 @@ export class IssueDetailPage implements OnDestroy {
 
     private readonly issue = toSignal(this.issue$);
 
+    protected readonly isPhone = inject(UiViewportService).isPhone;
+    /** A new task keeps the form on the page; it has no conversation yet. */
+    protected readonly isPhoneDetail = computed(() => this.isPhone() && !!this.issue()?.idIssue);
+
+    // The form owns what the head of the page shows: the task as last saved, the lists of
+    // its project and the actions. On a phone it lives in the Details sheet, open or not.
+    private readonly info = viewChild(IssueInfoComponent);
+    private readonly detailsSheet = viewChild<UiPopoverComponent>('detailsSheet');
+    private readonly detailsBody = viewChild<ElementRef<HTMLElement>>('detailsBody');
+
+    // Turning the phone makes a new form; fed the task as loaded, it would send stale fields
+    // back with the next edit when the notice of its own save was lost.
+    private readonly savedIssue = signal<Issue | null>(null);
+    protected readonly formIssue = computed(() => {
+        const loaded = this.issue() ?? null;
+        const saved = this.savedIssue();
+        const isSavedNewer =
+            !!loaded &&
+            !!saved &&
+            saved.idIssue === loaded.idIssue &&
+            IssueDetailPage.changedAt(saved) > IssueDetailPage.changedAt(loaded);
+        return isSavedNewer ? saved : loaded;
+    });
+
+    /** The number of the task in the address, known before the task is loaded. */
+    protected readonly idIssuePublicOfRoute = toSignal(
+        this.params$.pipe(map(params => params.idIssuePublic)),
+        { initialValue: null }
+    );
+
+    protected readonly shownIssue = computed(
+        () => this.info()?.currentIssue() ?? this.issue() ?? null
+    );
+    protected readonly phoneActions = computed<UiMenuItem[]>(() => this.info()?.actions() ?? []);
+    protected readonly phoneSaveStatus = computed(
+        () => this.info()?.saveStatus() ?? UiSaveState.Idle
+    );
+    protected readonly states = computed(() => this.info()?.states() ?? []);
+    protected readonly severities = computed(() => this.info()?.severities() ?? []);
+    protected readonly issueTypes = computed(() => this.info()?.issueTypes() ?? []);
+    protected readonly usersMap = computed(() => this.info()?.usersMap() ?? new Map());
+
+    protected readonly section = signal<IssueInfoSection>(IssueInfoSection.Properties);
+    protected readonly sectionLabels = SECTION_LABELS;
+    protected readonly segments = computed<IssueInfoSection[]>(() => [
+        IssueInfoSection.Properties,
+        IssueInfoSection.Description,
+        ...(this.info()?.hasDevelopment() ? [IssueInfoSection.Development] : []),
+        IssueInfoSection.Related
+    ]);
+
+    protected readonly backTarget = computed<ListTarget | null>(() => {
+        const idProject = this.project()?.idProject;
+        return idProject ? this.listTarget(idProject) : null;
+    });
+
     // issue$ re-emits a new object for the SAME issue on every SubjectIssue
     // notice (PR link, phase→state mirror). Track the loaded issue id so the
     // agent run is fetched only when the issue identity actually changes —
@@ -110,6 +189,23 @@ export class IssueDetailPage implements OnDestroy {
         });
 
         this.effectBrowserTabTitle();
+
+        effect(() => {
+            const current = this.info()?.currentIssue() ?? null;
+            if (current?.idIssue) {
+                this.savedIssue.set(current);
+            }
+        });
+
+        // Unlinking the PR of a task without a run takes the Development section away.
+        effect(() => {
+            const segments = this.segments();
+            untracked(() => {
+                if (!segments.includes(this.section())) {
+                    this.section.set(IssueInfoSection.Properties);
+                }
+            });
+        });
 
         // Feed the open issue into the palette so `>` actions target it contextually.
         this.issue$.pipe(takeUntilDestroyed()).subscribe(issue => {
@@ -138,6 +234,21 @@ export class IssueDetailPage implements OnDestroy {
         });
     }
 
+    protected onDetailsRequested(request: IssueDetailsRequest): void {
+        this.onSectionChosen(request.section);
+        this.detailsSheet()?.show(request.origin);
+    }
+
+    protected onSectionChosen(section: IssueInfoSection): void {
+        // The fields of the section being left are destroyed; one being edited commits first.
+        const active = document.activeElement;
+        if (active instanceof HTMLElement && this.detailsBody()?.nativeElement.contains(active)) {
+            active.blur();
+        }
+        this.section.set(section);
+        this.detailsBody()?.nativeElement.scrollTo({ top: 0 });
+    }
+
     public onTrackAdded(track: Track): void {
         this.pendingTrack.set(track);
     }
@@ -155,20 +266,29 @@ export class IssueDetailPage implements OnDestroy {
         this.issueApi.delete$(issue.idProject, issue.idIssuePublic).subscribe({
             next: () => {
                 this.toast.showSuccess('ISSUE.DELETE.SUCCESS');
-                const lastView = IssueLastViewStorage.load(issue.idProject) ?? IssueViewMode.TABLE;
-                const idSavedView = this.savedViewStore.idAppliedView();
-                const queryParams = idSavedView !== null ? { view: idSavedView } : undefined;
-                void this.router.navigate(
-                    ['/project', issue.idProject, 'issue', 'view', lastView],
-                    {
-                        queryParams
-                    }
-                );
+                const target = this.listTarget(issue.idProject);
+                void this.router.navigate(target.commands, {
+                    queryParams: target.queryParams ?? undefined
+                });
             },
             error: () => {
                 this.toast.showError('ISSUE.DELETE.FAILED');
             }
         });
+    }
+
+    private static changedAt(issue: Issue): number {
+        return issue.updateAt ? new Date(issue.updateAt).getTime() : 0;
+    }
+
+    /** Where the tasks were left: the last view, with the saved view that was applied. */
+    private listTarget(idProject: number): ListTarget {
+        const lastView = IssueLastViewStorage.load(idProject) ?? IssueViewMode.TABLE;
+        const idSavedView = this.savedViewStore.idAppliedView();
+        return {
+            commands: ['/project', idProject, 'issue', 'view', lastView],
+            queryParams: idSavedView !== null ? { view: idSavedView } : null
+        };
     }
 
     private loadIssue(params: IssueDetailPageParams): Observable<Issue> {

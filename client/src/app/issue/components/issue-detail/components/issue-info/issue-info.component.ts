@@ -60,6 +60,7 @@ import { UiSaveState } from 'src/app/ui/components/save-status/save-status-chip.
 import { CreateTagReq } from 'src/app/tag/model/tag.model';
 import { TagStore } from 'src/app/tag/store/tag.store';
 import { TagColorService } from 'src/app/tag/service/tag-color.service';
+import { IssueInfoSection } from 'src/app/issue/constants/issue-info-section.enum';
 
 @Component({
     selector: 'app-issue-info',
@@ -76,6 +77,8 @@ export class IssueInfoComponent implements OnInit {
     public readonly issue = input<Issue | null>(null);
     public readonly project = input<Project | null>(null);
     public readonly agentRun = input<AgentRun | null>(null);
+    /** The one part to show, on a phone; without it the whole form is shown. */
+    public readonly section = input<IssueInfoSection | null>(null);
     public readonly splitRequested = output<Issue>();
     public readonly trackAdded = output<Track>();
     public readonly deleteRequested = output<Issue>();
@@ -104,6 +107,13 @@ export class IssueInfoComponent implements OnInit {
 
     public readonly currentIssue = signal<Issue | null>(null);
     public readonly isNewIssue = computed(() => !this.currentIssue()?.idIssue);
+
+    protected readonly Section = IssueInfoSection;
+    protected readonly isPhoneLayout = computed(() => this.section() !== null);
+    /** The task has something for the Development section: an agent run or a linked PR. */
+    public readonly hasDevelopment = computed(
+        () => this.agentRun() !== null || !!this.currentIssue()?.idGitIntegration
+    );
 
     // Auto-save status of the whole issue form, shown in the header.
     public readonly saveStatus = signal<UiSaveState>(UiSaveState.Idle);
@@ -251,9 +261,19 @@ export class IssueInfoComponent implements OnInit {
                     labelKey: 'ISSUE.MENU.CLONE',
                     icon: 'copy',
                     command: () => this.cloneIssue()
-                },
-                { separator: true }
+                }
             );
+        }
+        // The PR panel, which holds the link button, is not shown on a phone without development.
+        if (this.isPhoneLayout() && !this.hasDevelopment()) {
+            items.push({
+                labelKey: this.mrLinkTitleKey(),
+                icon: 'git-pull-request',
+                command: () => this.openMrLinkPicker()
+            });
+        }
+        if (items.length > 0) {
+            items.push({ separator: true });
         }
         const actionGroups: UiMenuItem[] = [
             {
@@ -319,6 +339,11 @@ export class IssueInfoComponent implements OnInit {
 
         effect(() => {
             const issue = this.issue();
+            // Handed back the task it has just saved: the form already shows it, and a new
+            // form would drop a value that is being typed.
+            if (issue !== null && issue === untracked(this.currentIssue)) {
+                return;
+            }
             this.currentIssue.set(issue);
             untracked(() => {
                 this.form = this.issueToForm();
@@ -500,6 +525,23 @@ export class IssueInfoComponent implements OnInit {
         }
     }
 
+    protected shows(section: IssueInfoSection): boolean {
+        return this.section() === null || this.section() === section;
+    }
+
+    protected onDescriptionEdit(): void {
+        this.showInputDescription.set(true);
+    }
+
+    protected onDescriptionEditCancelled(): void {
+        this.showInputDescription.set(false);
+    }
+
+    protected onDescriptionSaved(text: string): void {
+        this.form.controls.description.setValue(text);
+        this.showInputDescription.set(false);
+    }
+
     public onInputDescriptionChange(): void {
         this.isDescriptionClosing.set(true);
     }
@@ -558,7 +600,7 @@ export class IssueInfoComponent implements OnInit {
         });
     }
 
-    protected onOpenMrLinkPicker(): void {
+    public openMrLinkPicker(): void {
         this.isMrLinkPickerOpen.set(true);
     }
 

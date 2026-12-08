@@ -53,7 +53,8 @@ In a window up to 768 px wide the menu gives way to two bars:
 - The **top bar** holds the project picker, the name of the section and, while
   a timer runs, its pulsing icon. Tap the icon for the time. In an open chat the
   header of the chat takes the place of the top bar; the timer is then under
-  **More**.
+  **More**. An open task has [a bar of its own](#the-task-on-a-phone), which
+  keeps the timer.
 - The **bottom bar** holds **Tasks**, **Wiki**, **Messages**, **Agent chat** and
   **More**, and stays on every page. Tasks opens the view you used last in the
   project: Table, Board, Calendar or Gantt. A dot on More means unread
@@ -182,10 +183,12 @@ case sensitivity, or word boundaries.
 ### Replying to part of a message
 
 Select text in any task comment, and a **Reply** button appears above the
-selection. Click it to write a reply under that text. The selected text stays
-highlighted, and a thread row under it shows who replied, how many replies there
-are, the latest one, and how many are new since you last opened the task. Click
-the row or the highlight to open the thread and reply in it.
+selection. On a phone, select with a long press; **Reply** then appears under
+the selection, because the phone shows its own menu above it. Click **Reply** to
+write a reply under that text. The selected text stays highlighted, and a thread
+row under it shows who replied, how many replies there are, the latest one, and
+how many are new since you last opened the task. Click the row or the highlight
+to open the thread and reply in it.
 
 ![Inline reply threads under highlighted text in a task comment](../../site/assets/img/message-threads.png)
 
@@ -340,6 +343,22 @@ tasks, which the list does by default, is not one of them.
 Relation mode is only on a computer; add relations in the task detail.
 
 ![The task list, its filter and selection mode on a phone](../../site/assets/img/table-phone.png)
+
+#### The task on a phone
+
+On a phone an open task reads like a chat: the activity fills the screen and the
+comment box stays at the bottom. The properties, the description, the pull
+request with the agent run, and the related items are in **Details**.
+
+- A tap on the type, state, severity or assignee in the header opens the
+  properties; a tap on the agent run in the bar opens the pull request and the
+  run.
+- The description is edited only with **Edit description**, so a tap on the
+  text scrolls it instead.
+- A task with no pull request links one from **⋯**.
+- Changes save by themselves, as on a computer.
+
+![A task on a phone, its Details and the Development part](../../site/assets/img/issue-detail-phone.png)
 
 #### Bulk edit
 

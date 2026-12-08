@@ -57,12 +57,21 @@ export class MessageEditorStub {
     public readonly mentionCandidates = input<User[]>([]);
     public readonly sendIcon = input<string>('');
     public readonly sendLabel = input<string>('');
+    public readonly disableSendButton = input<boolean>(false);
     public readonly disableCancelButton = input<boolean>(true);
     public readonly attachmentScope = input<unknown>(null);
     public readonly messageChange = output<string>();
     public readonly cancelled = output<void>();
+    public readonly isUploading = signal(false);
+    public readonly isEmpty = signal(false);
     /** Text the host put back into the editor through `writeValue`. */
     public written: string | null = null;
+    /** What a test has typed; `onSend` hands it over like the editor does. */
+    public typed = '';
+
+    public onSend(): void {
+        this.messageChange.emit(this.typed);
+    }
 
     public writeValue(value: string): void {
         this.written = value;

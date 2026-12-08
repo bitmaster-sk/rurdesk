@@ -207,3 +207,10 @@
     font-size: 0.7rem;
     color: var(--ui-brand-700);
 }
+
+@media (max-width: 768px) {
+    .stage-card__head {
+        flex-wrap: wrap;
+        min-height: 44px;
+    }
+}

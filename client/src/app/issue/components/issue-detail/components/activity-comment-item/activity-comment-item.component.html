@@ -33,7 +33,17 @@
             </div>
         }
         <div class="comment-header">
-            <span class="flex items-baseline gap-2">
+            <span class="comment-author flex items-baseline gap-2">
+                <app-avatar
+                    class="phone-only"
+                    [disabled]="isCreatorDisabled()"
+                    [name]="message().creator.name"
+                    [bgColor]="message().creator.colorAvatarBg"
+                    [manualInitials]="message().creator.avatarInitials"
+                    [height]="1.25"
+                    [width]="1.25"
+                    [radius]="0.625"
+                ></app-avatar>
                 <span class="author" [class.author--disabled]="isCreatorDisabled()">
                     {{ message().creator.name }}
                 </span>
@@ -95,7 +105,8 @@
                     type="button"
                     class="selection-reply"
                     data-testid="anchor-selection-reply"
-                    [style.left.px]="reply.left"
+                    [class.selection-reply--below]="reply.isBelow"
+                    [style.left.px]="reply.isBelow ? null : reply.left"
                     [style.top.px]="reply.top"
                     [attr.aria-label]="'MESSAGE.ANCHOR.REPLY_TO_SELECTION' | translate"
                     (mousedown)="$event.preventDefault()"

@@ -8,6 +8,7 @@ import { AgentFeedbackAction } from '../../constants/agent-feedback-action.enum'
 @Component({
     selector: 'app-agent-feedback-bar',
     templateUrl: './agent-feedback-bar.component.html',
+    styleUrls: ['./agent-feedback-bar.component.scss'],
     standalone: false,
     changeDetection: ChangeDetectionStrategy.OnPush
 })

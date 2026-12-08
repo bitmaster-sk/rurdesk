@@ -9,14 +9,14 @@ export enum AgentPhase {
     Cancelled = 'cancelled'
 }
 
-export type PhaseBadgeSeverity = 'success' | 'info' | 'warn' | 'danger' | 'secondary' | 'contrast';
+export type PhaseBadgeSeverity = 'primary' | 'success' | 'info' | 'warn' | 'danger' | 'secondary';
 
 export const PHASE_BADGE_SEVERITY: Record<AgentPhase, PhaseBadgeSeverity> = {
     [AgentPhase.Queued]: 'secondary',
     [AgentPhase.InProgress]: 'info',
     [AgentPhase.AwaitingInput]: 'warn',
     [AgentPhase.AwaitingApproval]: 'warn',
-    [AgentPhase.PrOpen]: 'contrast',
+    [AgentPhase.PrOpen]: 'primary',
     [AgentPhase.Done]: 'success',
     [AgentPhase.Failed]: 'danger',
     [AgentPhase.Cancelled]: 'secondary'

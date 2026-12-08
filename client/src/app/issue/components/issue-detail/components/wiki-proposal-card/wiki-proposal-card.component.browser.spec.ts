@@ -8,7 +8,9 @@ import { WikiProposalKind } from 'src/app/wiki/constants/wiki-proposal-kind.enum
 import { WikiProposalState } from 'src/app/wiki/constants/wiki-proposal-state.enum';
 import { WikiSpaceKind } from 'src/app/wiki/constants/wiki-space-kind.enum';
 import { WikiProposal } from 'src/app/wiki/model/wiki-proposal.model';
+import { page as browser } from 'vitest/browser';
 import { WikiProposalCardComponent } from './wiki-proposal-card.component';
+import 'src/tailwind.css';
 
 function proposal(overrides: Partial<WikiProposal> = {}): WikiProposal {
     return {
@@ -48,6 +50,10 @@ function proposal(overrides: Partial<WikiProposal> = {}): WikiProposal {
         updateAt: '2026-10-08T11:00:00Z',
         ...overrides
     };
+}
+
+function isShown(node: Element | null): boolean {
+    return !!node && getComputedStyle(node).display !== 'none';
 }
 
 describe('WikiProposalCardComponent', () => {
@@ -127,5 +133,39 @@ describe('WikiProposalCardComponent', () => {
         expect(fixture.debugElement.query(By.directive(AvatarStub)).componentInstance.name()).toBe(
             'Tomas'
         );
+    });
+
+    describe('on a phone', () => {
+        // The card exists before the test starts; it is turned once it has its proposal.
+        afterEach(async () => browser.viewport(1280, 800));
+
+        it('hides the marker and gives the card the whole row', async () => {
+            const el = render(proposal());
+            await browser.viewport(390, 844);
+            const item = el.querySelector('.activity-item') as HTMLElement;
+            const card = el.querySelector('.proposal-card') as HTMLElement;
+
+            expect(isShown(el.querySelector('.activity-marker'))).toBe(false);
+            expect(card.getBoundingClientRect().width).toBe(item.getBoundingClientRect().width);
+        });
+
+        it('shows the avatar in the header, right before the name', async () => {
+            const el = render(proposal());
+            await browser.viewport(390, 844);
+            const avatar = el.querySelector('.proposal-header app-avatar') as HTMLElement;
+            const name = el.querySelector('.proposal-header .author') as HTMLElement;
+
+            expect(isShown(avatar)).toBe(true);
+            const gap = name.getBoundingClientRect().left - avatar.getBoundingClientRect().right;
+            expect(gap).toBeGreaterThanOrEqual(0);
+            expect(gap).toBeLessThan(12);
+        });
+    });
+
+    it('keeps the marker and no avatar in the header above a phone', () => {
+        const el = render(proposal());
+
+        expect(isShown(el.querySelector('.activity-marker'))).toBe(true);
+        expect(isShown(el.querySelector('.proposal-header app-avatar'))).toBe(false);
     });
 });

@@ -1,360 +1,436 @@
 @let usersMapValue = usersMap();
-<div class="issue-info p-2" cdkScrollable>
+@let isPhone = isPhoneLayout();
+<div class="issue-info" [class.p-2]="!isPhone" [class.issue-info--phone]="isPhone" cdkScrollable>
     <div class="grid grid-cols-12 gap-1" [formGroup]="form">
-        <div class="col-span-12 grid grid-cols-12 gap-1 m-0 p-0">
-            <div class="col-span-10 pr-0 ui-field">
-                @if (isNewIssue()) {
-                    <label for="issue-title" class="required">{{ 'TITLE' | translate }}</label>
+        @if (shows(Section.Properties)) {
+            <div class="col-span-12 grid grid-cols-12 gap-1 m-0 p-0">
+                <div
+                    class="title-field pr-0 ui-field"
+                    [class.col-span-10]="!isPhone"
+                    [class.col-span-12]="isPhone"
+                >
+                    @if (isNewIssue()) {
+                        <label for="issue-title" class="required">{{ 'TITLE' | translate }}</label>
+                    }
+                    <input
+                        #inputTitle
+                        id="issue-title"
+                        (focusout)="onInputTitleFocusout()"
+                        formControlName="title"
+                        type="text"
+                        uiInput
+                        class="w-full font-bold"
+                    />
+                </div>
+                @if (!isNewIssue() && !isPhone) {
+                    <span class="col-span-2 p-0 text-right" [uiSaveStatus]="saveStatus()">
+                        <ui-button
+                            variant="text"
+                            severity="secondary"
+                            (click)="actionMenu.toggle($event)"
+                        >
+                            <tabler-icon icon="settings" [size]="16" />
+                        </ui-button>
+
+                        <ui-menu #actionMenu [model]="actions()"></ui-menu>
+                    </span>
                 }
-                <input
-                    #inputTitle
-                    id="issue-title"
-                    (focusout)="onInputTitleFocusout()"
-                    formControlName="title"
-                    type="text"
-                    uiInput
-                    class="w-full font-bold"
-                />
-            </div>
-            @if (!isNewIssue()) {
-                <span class="col-span-2 p-0 text-right" [uiSaveStatus]="saveStatus()">
-                    <ui-button
-                        variant="text"
-                        severity="secondary"
-                        (click)="actionMenu.toggle($event)"
-                    >
-                        <tabler-icon icon="settings" [size]="16" />
-                    </ui-button>
-
-                    <ui-menu #actionMenu [model]="actions()"></ui-menu>
-                </span>
-            }
-        </div>
-
-        <div class="col-span-12 ui-field">
-            <label for="issue-tags">{{ 'TAG.PLURAL' | translate }}</label>
-            <app-tag-input
-                inputId="issue-tags"
-                formControlName="idsTag"
-                [idProject]="idProjectOfTags()"
-                [tags]="tags()"
-                [canCreate]="canCreateTag()"
-                [colors]="tagColor.palette"
-                [defaultColor]="defaultTagColor()"
-                (createTag)="onCreateTag($event)"
-            ></app-tag-input>
-        </div>
-
-        <div class="col-span-12 field-grid">
-            <div class="ui-field">
-                <label for="issue-type">{{ 'ISSUE_TYPE.SINGULAR' | translate }}</label>
-                <app-issue-type-dropdown
-                    [issueTypes]="issueTypes()"
-                    [formControl]="idIssueTypeControl"
-                    inputId="issue-type"
-                ></app-issue-type-dropdown>
             </div>
 
-            <div class="ui-field">
-                <label for="issue-state">{{ 'STATE.SINGULAR' | translate }}</label>
-                <app-state-dropdown
-                    [states]="states()"
-                    formControlName="idState"
-                    inputId="issue-state"
-                    data-testid="issue-state"
-                ></app-state-dropdown>
+            <div class="col-span-12 ui-field">
+                <label for="issue-tags">{{ 'TAG.PLURAL' | translate }}</label>
+                <app-tag-input
+                    inputId="issue-tags"
+                    formControlName="idsTag"
+                    [idProject]="idProjectOfTags()"
+                    [tags]="tags()"
+                    [canCreate]="canCreateTag()"
+                    [colors]="tagColor.palette"
+                    [defaultColor]="defaultTagColor()"
+                    (createTag)="onCreateTag($event)"
+                ></app-tag-input>
             </div>
 
-            <div class="ui-field">
-                <label for="issue-severity">{{ 'SEVERITY.SINGULAR' | translate }}</label>
-                <app-severity-dropdown
-                    [severities]="severities()"
-                    [formControl]="idSeverityControl"
-                    inputId="issue-severity"
-                ></app-severity-dropdown>
-            </div>
+            <div class="col-span-12 field-grid">
+                <div class="ui-field">
+                    <label for="issue-type">{{ 'ISSUE_TYPE.SINGULAR' | translate }}</label>
+                    <app-issue-type-dropdown
+                        [issueTypes]="issueTypes()"
+                        [formControl]="idIssueTypeControl"
+                        inputId="issue-type"
+                    ></app-issue-type-dropdown>
+                </div>
 
-            <div class="ui-field">
-                <label>{{ 'ISSUE.ASSIGNED.TO' | translate }}</label>
-                <app-user-dropdown
-                    [users]="users()"
-                    [formControl]="assignedToControl"
-                    [hasAgentFeatures]="true"
-                    [idProject]="issue()?.idProject ?? null"
-                    [idIssuePublic]="issue()?.idIssuePublic ?? null"
-                    (agentRunCreated)="onAgentRunCreated($event)"
-                ></app-user-dropdown>
-            </div>
+                <div class="ui-field">
+                    <label for="issue-state">{{ 'STATE.SINGULAR' | translate }}</label>
+                    <app-state-dropdown
+                        [states]="states()"
+                        formControlName="idState"
+                        inputId="issue-state"
+                        data-testid="issue-state"
+                    ></app-state-dropdown>
+                </div>
 
-            <div class="ui-field flex flex-col">
-                <label for="issue-estimated" class="flex items-center gap-1">
-                    {{ 'ISSUE.TIME.ESTIMATED' | translate }}
-                    @if (isSummary()) {
-                        @let rollup = rollupProgress();
-                        @let estimateHint =
-                            rollup
-                                ? ('ISSUE.COMPUTED_ESTIMATE_HINT'
-                                  | translate
-                                      : {
-                                            tracked: (rollup.tracked | secDuration),
-                                            estimated: (rollup.estimated | secDuration),
-                                            percent: rollup.percent + rollup.overrun
-                                        })
-                                : ('ISSUE.COMPUTED_SPAN_HINT' | translate);
-                        <tabler-icon
-                            icon="help-circle"
-                            [size]="14"
-                            class="computed-hint"
-                            data-testid="computed-estimate-hint"
-                            tabindex="0"
-                            role="img"
-                            [attr.aria-label]="estimateHint"
-                            [uiTooltip]="estimateHint"
-                        />
-                    }
-                </label>
-                <input id="issue-estimated" formControlName="estimated" type="text" uiInput />
-            </div>
+                <div class="ui-field">
+                    <label for="issue-severity">{{ 'SEVERITY.SINGULAR' | translate }}</label>
+                    <app-severity-dropdown
+                        [severities]="severities()"
+                        [formControl]="idSeverityControl"
+                        inputId="issue-severity"
+                    ></app-severity-dropdown>
+                </div>
 
-            <div class="ui-field flex flex-col">
-                <label for="issue-points">{{ 'ISSUE.POINTS' | translate }}</label>
-                <input id="issue-points" formControlName="points" type="number" min="0" uiInput />
-            </div>
+                <div class="ui-field">
+                    <label>{{ 'ISSUE.ASSIGNED.TO' | translate }}</label>
+                    <app-user-dropdown
+                        [users]="users()"
+                        [formControl]="assignedToControl"
+                        [hasAgentFeatures]="true"
+                        [idProject]="issue()?.idProject ?? null"
+                        [idIssuePublic]="issue()?.idIssuePublic ?? null"
+                        (agentRunCreated)="onAgentRunCreated($event)"
+                    ></app-user-dropdown>
+                </div>
 
-            <div class="ui-field flex flex-col">
-                <label for="issue-scheduled-at" class="flex items-center gap-1">
-                    {{ 'ISSUE.SCHEDULED.AT' | translate }}
-                    @if (isSummary()) {
-                        <tabler-icon
-                            icon="help-circle"
-                            [size]="14"
-                            class="computed-hint"
-                            tabindex="0"
-                            role="img"
-                            [attr.aria-label]="'ISSUE.COMPUTED_START_HINT' | translate"
-                            [uiTooltip]="'ISSUE.COMPUTED_START_HINT' | translate"
-                        />
-                    }
-                </label>
-                <input
-                    uiDatepicker
-                    mode="datetime"
-                    formControlName="scheduledAt"
-                    id="issue-scheduled-at"
-                    class="w-full"
-                />
-            </div>
+                <div class="ui-field flex flex-col">
+                    <label for="issue-estimated" class="flex items-center gap-1">
+                        {{ 'ISSUE.TIME.ESTIMATED' | translate }}
+                        @if (isSummary()) {
+                            @let rollup = rollupProgress();
+                            @let estimateHint =
+                                rollup
+                                    ? ('ISSUE.COMPUTED_ESTIMATE_HINT'
+                                      | translate
+                                          : {
+                                                tracked: (rollup.tracked | secDuration),
+                                                estimated: (rollup.estimated | secDuration),
+                                                percent: rollup.percent + rollup.overrun
+                                            })
+                                    : ('ISSUE.COMPUTED_SPAN_HINT' | translate);
+                            <tabler-icon
+                                icon="help-circle"
+                                [size]="14"
+                                class="computed-hint"
+                                data-testid="computed-estimate-hint"
+                                tabindex="0"
+                                role="img"
+                                [attr.aria-label]="estimateHint"
+                                [uiTooltip]="estimateHint"
+                            />
+                        }
+                    </label>
+                    <input id="issue-estimated" formControlName="estimated" type="text" uiInput />
+                </div>
 
-            @if (!isNewIssue()) {
-                <div class="ui-field tracker-field">
-                    <div class="tracker-field__head">
-                        <label for="issue-tracker">{{ 'ISSUE.TIME.TRACKER' | translate }}</label>
-                        <span class="tracker-field__total">
-                            @if (currentIssue()?.tracked || isSummary()) {
-                                {{ 'ISSUE.TIME.TRACKED' | translate }}
-                            }
-                            <strong id="issue-tracked">
-                                {{ trackedTotal() }}
-                            </strong>
-                            @if (isSummary() && currentIssue()?.rollupTracked) {
-                                <span data-testid="issue-tracked-rollup">
-                                    · {{ 'ISSUE.TRACKED_WITH_SUBTASKS' | translate }}
-                                    <strong>
-                                        {{ currentIssue()?.rollupTracked ?? 0 | secDuration }}
-                                    </strong>
-                                </span>
-                            }
-                        </span>
+                <div class="ui-field flex flex-col">
+                    <label for="issue-points">{{ 'ISSUE.POINTS' | translate }}</label>
+                    <input
+                        id="issue-points"
+                        formControlName="points"
+                        type="number"
+                        min="0"
+                        uiInput
+                    />
+                </div>
+
+                <div class="ui-field flex flex-col">
+                    <label for="issue-scheduled-at" class="flex items-center gap-1">
+                        {{ 'ISSUE.SCHEDULED.AT' | translate }}
+                        @if (isSummary()) {
+                            <tabler-icon
+                                icon="help-circle"
+                                [size]="14"
+                                class="computed-hint"
+                                tabindex="0"
+                                role="img"
+                                [attr.aria-label]="'ISSUE.COMPUTED_START_HINT' | translate"
+                                [uiTooltip]="'ISSUE.COMPUTED_START_HINT' | translate"
+                            />
+                        }
+                    </label>
+                    <input
+                        uiDatepicker
+                        mode="datetime"
+                        formControlName="scheduledAt"
+                        id="issue-scheduled-at"
+                        class="w-full"
+                    />
+                </div>
+
+                @if (!isNewIssue()) {
+                    <div class="ui-field tracker-field">
+                        <div class="tracker-field__head">
+                            <label for="issue-tracker">
+                                {{ 'ISSUE.TIME.TRACKER' | translate }}
+                            </label>
+                            <span class="tracker-field__total">
+                                @if (currentIssue()?.tracked || isSummary()) {
+                                    {{ 'ISSUE.TIME.TRACKED' | translate }}
+                                }
+                                <strong id="issue-tracked">
+                                    {{ trackedTotal() }}
+                                </strong>
+                                @if (isSummary() && currentIssue()?.rollupTracked) {
+                                    <span data-testid="issue-tracked-rollup">
+                                        · {{ 'ISSUE.TRACKED_WITH_SUBTASKS' | translate }}
+                                        <strong>
+                                            {{ currentIssue()?.rollupTracked ?? 0 | secDuration }}
+                                        </strong>
+                                    </span>
+                                }
+                            </span>
+                        </div>
+                        <app-tracker
+                            [issue]="currentIssue()"
+                            [project]="project()"
+                            inputId="issue-tracker"
+                            (trackAdded)="onTrackAdded($event)"
+                        ></app-tracker>
                     </div>
-                    <app-tracker
-                        [issue]="currentIssue()"
-                        [project]="project()"
-                        inputId="issue-tracker"
-                        (trackAdded)="onTrackAdded($event)"
-                    ></app-tracker>
-                </div>
-            }
+                }
 
-            <app-issue-custom-fields
-                [issue]="currentIssue()"
-                [project]="project()"
-                [isNewIssue]="isNewIssue()"
-                (valuesChange)="onCustomFieldValuesChange($event)"
-                (missingRequiredChange)="onCustomFieldsMissingRequired($event)"
-            ></app-issue-custom-fields>
-        </div>
+                <app-issue-custom-fields
+                    [issue]="currentIssue()"
+                    [project]="project()"
+                    [isNewIssue]="isNewIssue()"
+                    (valuesChange)="onCustomFieldValuesChange($event)"
+                    (missingRequiredChange)="onCustomFieldsMissingRequired($event)"
+                ></app-issue-custom-fields>
+            </div>
+        }
 
-        <div class="issue-description col-span-12">
-            @if (isNewIssue()) {
-                <div class="edit ui-field col-span-12 p-0">
-                    <label class="required">{{ 'DESCRIPTION' | translate }}</label>
-                    <app-message-editor
-                        #createDescription
-                        mode="create"
-                        change="onchange"
-                        formControlName="description"
-                        [disableSendButton]="true"
-                        [attachmentScope]="descriptionAttachmentScope()"
-                    ></app-message-editor>
-                </div>
-            } @else {
-                @if (showInputDescription()) {
-                    <div class="edit col-span-12 p-0" (focusin)="onInputDescriptionFocusin()">
+        @if (shows(Section.Description) || (isPhone && showInputDescription())) {
+            <!-- An open editor outlives a look at another section: its text is not saved yet. -->
+            <div class="issue-description col-span-12" [class.hidden]="!shows(Section.Description)">
+                @if (isNewIssue()) {
+                    <div class="edit ui-field col-span-12 p-0">
+                        <label class="required">{{ 'DESCRIPTION' | translate }}</label>
                         <app-message-editor
-                            #inputDescription
-                            mode="edit"
+                            #createDescription
+                            mode="create"
+                            change="onchange"
                             formControlName="description"
                             [disableSendButton]="true"
                             [attachmentScope]="descriptionAttachmentScope()"
-                            change="onblur"
-                            (messageChange)="onInputDescriptionChange()"
                         ></app-message-editor>
                     </div>
-                } @else {
-                    <div
-                        uiActivatable
-                        class="description-preview col-span-12 p-0"
-                        [attr.aria-label]="'DESCRIPTION_EDIT' | translate"
-                        (mousedown)="onDescriptionPreviewMousedown($event)"
-                        (click)="onToggleInputDescription($event)"
-                    >
-                        <app-message-body [body]="form.get('description')?.value ?? ''" />
-                    </div>
-                }
-            }
-        </div>
-
-        @if (!isNewIssue()) {
-            <div class="manipulation-details col-span-12">
-                <div class="px-0 py-2 col-span-6">
-                    {{ 'ISSUE.CREATED.AT' | translate }}:
-                    {{ $safeNavigationMigration(currentIssue()?.createAt) | date: 'medium' }}
-                    {{ 'ISSUE.BY.USER' | translate }}:
-                    {{ userName($safeNavigationMigration(currentIssue()?.createBy)) }}
-                </div>
-                <div class="px-0 py-2 col-span-6 text-right">
-                    {{ 'ISSUE.LAST.UPDATE.AT' | translate }}:
-                    {{ $safeNavigationMigration(currentIssue()?.updateAt) | date: 'medium' }}
-                    {{ 'ISSUE.BY.USER' | translate }}:
-                    {{ userName($safeNavigationMigration(currentIssue()?.updateBy)) }}
-                </div>
-            </div>
-        }
-
-        <div class="col-span-12 mt-2">
-            <app-quality-panel
-                #qualityPanel
-                [idProject]="form.get('idProject')?.value ?? 0"
-                [idIssue]="isNewIssue() ? null : (currentIssue()?.idIssuePublic ?? null)"
-                [title]="form.get('title')?.value ?? ''"
-                [description]="form.get('description')?.value ?? ''"
-                (titleChanged)="form.get('title')?.setValue($event)"
-                (descriptionChanged)="form.get('description')?.setValue($event)"
-            ></app-quality-panel>
-        </div>
-
-        @if (!isNewIssue()) {
-            <div class="col-span-12 mt-2">
-                <app-issue-participants
-                    [idProject]="project()?.idProject ?? 0"
-                    [idIssuePublic]="currentIssue()?.idIssuePublic ?? null"
-                    [idIssue]="currentIssue()?.idIssue ?? null"
-                    [currentUserId]="currentUserId()"
-                    [members]="users()"
-                ></app-issue-participants>
-            </div>
-        }
-
-        @if (!isNewIssue()) {
-            <div class="col-span-12 mt-2">
-                <app-issue-wiki-panel
-                    [idProject]="project()?.idProject ?? 0"
-                    [idIssue]="currentIssue()?.idIssue ?? null"
-                    [canEdit]="canEditWiki()"
-                ></app-issue-wiki-panel>
-            </div>
-        }
-
-        @if (!isNewIssue() && agentRun(); as run) {
-            <div class="col-span-12 mt-2">
-                <app-agent-run-card
-                    [run]="run"
-                    [usersMap]="usersMapValue"
-                    [idAssignee]="currentIssue()?.assignedTo ?? null"
-                    (cancelRun)="cancelAgentRun.emit()"
-                    (continueRun)="continueAgentRun.emit()"
-                    (restartRun)="restartAgentRun.emit()"
-                    (assignBackRun)="onAssignBackRun(run)"
-                ></app-agent-run-card>
-            </div>
-        }
-
-        @if (!isNewIssue()) {
-            @let hasLinkedMr = !!currentIssue()?.idGitIntegration;
-            <div class="col-span-12 mt-2">
-                <div class="pr-panel" [class.pr-panel--collapsed]="isPrPanelCollapsed()">
-                    <div
-                        uiActivatable
-                        class="pr-panel__header"
-                        [attr.aria-expanded]="!isPrPanelCollapsed()"
-                        [attr.aria-label]="mrTermKey() | translate"
-                        (click)="onTogglePrPanel()"
-                    >
-                        <span
-                            class="pr-panel__chevron"
-                            [class.pr-panel__chevron--collapsed]="isPrPanelCollapsed()"
-                        >
-                            <tabler-icon icon="chevron-down" [size]="14" />
-                        </span>
-                        <span class="pr-panel__icon">
-                            <tabler-icon icon="git-branch" [size]="14" />
-                        </span>
-                        <span class="pr-panel__title">{{ mrTermKey() | translate }}</span>
-                        @if (hasLinkedMr) {
-                            <app-mr-status-pill [status]="mrStatus()" />
-                        }
-                        <span class="pr-panel__actions">
-                            @if (hasLinkedMr && mrLink(); as mrUrl) {
-                                <a
-                                    [href]="mrUrl"
-                                    target="_blank"
-                                    rel="noopener"
-                                    class="pr-panel__view-link"
-                                    (click)="$event.stopPropagation()"
-                                >
-                                    <tabler-icon icon="git-pull-request" [size]="14" />
-                                    <span>{{ 'AGENT.SIDEBAR.PR_LINK' | translate }}</span>
-                                </a>
-                            }
+                } @else if (isPhone) {
+                    @if (showInputDescription()) {
+                        <div class="edit col-span-12 p-0">
+                            <app-message-editor
+                                #phoneDescription
+                                mode="edit"
+                                change="onaction"
+                                [disableSendButton]="true"
+                                [message]="form.controls.description.value ?? ''"
+                                [attachmentScope]="descriptionAttachmentScope()"
+                                (messageChange)="onDescriptionSaved($event)"
+                                (cancelled)="onDescriptionEditCancelled()"
+                            ></app-message-editor>
+                        </div>
+                        <div class="description-actions">
                             <ui-button
-                                variant="text"
+                                variant="outlined"
                                 severity="secondary"
-                                size="small"
-                                [title]="mrLinkTitleKey() | translate"
-                                (click)="onOpenMrLinkPicker(); $event.stopPropagation()"
+                                data-testid="description-cancel"
+                                [label]="'CANCEL' | translate"
+                                (click)="onDescriptionEditCancelled()"
+                            />
+                            <ui-button
+                                data-testid="description-save"
+                                [label]="'SAVE' | translate"
+                                [disabled]="
+                                    phoneDescription.isUploading() || phoneDescription.isEmpty()
+                                "
+                                (click)="phoneDescription.onSend()"
                             >
-                                <tabler-icon icon="link" [size]="14" />
+                                <tabler-icon icon="device-floppy" [size]="16" />
                             </ui-button>
-                        </span>
-                    </div>
-                    @if (!isPrPanelCollapsed()) {
-                        <div class="pr-panel__body">
-                            @if (hasLinkedMr) {
-                                <app-diff-viewer
-                                    [diff]="mrDiff()"
-                                    [loading]="isMrDiffLoading()"
-                                    [fileLinkBuilder]="mrFileLinkBuilder()"
-                                    [fileContentLoader]="fileContentLoader()"
-                                />
-                            } @else {
-                                <div class="pr-panel__empty">
-                                    {{ 'MR.NOT_LINKED' | translate }}
-                                </div>
-                            }
+                        </div>
+                    } @else {
+                        <div
+                            class="description-preview description-preview--static col-span-12 p-0"
+                        >
+                            <app-message-body [body]="form.controls.description.value ?? ''" />
+                        </div>
+                        <div class="description-actions">
+                            <ui-button
+                                variant="outlined"
+                                severity="secondary"
+                                data-testid="description-edit"
+                                [label]="'DESCRIPTION_EDIT' | translate"
+                                (click)="onDescriptionEdit()"
+                            >
+                                <tabler-icon icon="pencil" [size]="16" />
+                            </ui-button>
                         </div>
                     }
-                </div>
+                } @else {
+                    @if (showInputDescription()) {
+                        <div class="edit col-span-12 p-0" (focusin)="onInputDescriptionFocusin()">
+                            <app-message-editor
+                                #inputDescription
+                                mode="edit"
+                                formControlName="description"
+                                [disableSendButton]="true"
+                                [attachmentScope]="descriptionAttachmentScope()"
+                                change="onblur"
+                                (messageChange)="onInputDescriptionChange()"
+                            ></app-message-editor>
+                        </div>
+                    } @else {
+                        <div
+                            uiActivatable
+                            class="description-preview col-span-12 p-0"
+                            [attr.aria-label]="'DESCRIPTION_EDIT' | translate"
+                            (mousedown)="onDescriptionPreviewMousedown($event)"
+                            (click)="onToggleInputDescription($event)"
+                        >
+                            <app-message-body [body]="form.get('description')?.value ?? ''" />
+                        </div>
+                    }
+                }
             </div>
+        }
+
+        @if (shows(Section.Properties)) {
+            @if (!isNewIssue()) {
+                <div class="manipulation-details col-span-12">
+                    <div class="px-0 py-2 col-span-6">
+                        {{ 'ISSUE.CREATED.AT' | translate }}:
+                        {{ $safeNavigationMigration(currentIssue()?.createAt) | date: 'medium' }}
+                        {{ 'ISSUE.BY.USER' | translate }}:
+                        {{ userName($safeNavigationMigration(currentIssue()?.createBy)) }}
+                    </div>
+                    <div class="px-0 py-2 col-span-6 text-right">
+                        {{ 'ISSUE.LAST.UPDATE.AT' | translate }}:
+                        {{ $safeNavigationMigration(currentIssue()?.updateAt) | date: 'medium' }}
+                        {{ 'ISSUE.BY.USER' | translate }}:
+                        {{ userName($safeNavigationMigration(currentIssue()?.updateBy)) }}
+                    </div>
+                </div>
+            }
+
+            <div class="col-span-12 mt-2">
+                <app-quality-panel
+                    #qualityPanel
+                    [idProject]="form.get('idProject')?.value ?? 0"
+                    [idIssue]="isNewIssue() ? null : (currentIssue()?.idIssuePublic ?? null)"
+                    [title]="form.get('title')?.value ?? ''"
+                    [description]="form.get('description')?.value ?? ''"
+                    (titleChanged)="form.get('title')?.setValue($event)"
+                    (descriptionChanged)="form.get('description')?.setValue($event)"
+                ></app-quality-panel>
+            </div>
+        }
+
+        @if (shows(Section.Related)) {
+            @if (!isNewIssue()) {
+                <div class="col-span-12 mt-2" [class.order-last]="isPhone">
+                    <app-issue-participants
+                        [idProject]="project()?.idProject ?? 0"
+                        [idIssuePublic]="currentIssue()?.idIssuePublic ?? null"
+                        [idIssue]="currentIssue()?.idIssue ?? null"
+                        [currentUserId]="currentUserId()"
+                        [members]="users()"
+                    ></app-issue-participants>
+                </div>
+            }
+
+            @if (!isNewIssue()) {
+                <div class="col-span-12 mt-2">
+                    <app-issue-wiki-panel
+                        [idProject]="project()?.idProject ?? 0"
+                        [idIssue]="currentIssue()?.idIssue ?? null"
+                        [canEdit]="canEditWiki()"
+                    ></app-issue-wiki-panel>
+                </div>
+            }
+        }
+
+        @if (shows(Section.Development)) {
+            @if (!isNewIssue() && agentRun(); as run) {
+                <div class="col-span-12 mt-2">
+                    <app-agent-run-card
+                        [run]="run"
+                        [usersMap]="usersMapValue"
+                        [idAssignee]="currentIssue()?.assignedTo ?? null"
+                        (cancelRun)="cancelAgentRun.emit()"
+                        (continueRun)="continueAgentRun.emit()"
+                        (restartRun)="restartAgentRun.emit()"
+                        (assignBackRun)="onAssignBackRun(run)"
+                    ></app-agent-run-card>
+                </div>
+            }
+
+            @if (!isNewIssue()) {
+                @let hasLinkedMr = !!currentIssue()?.idGitIntegration;
+                <div class="col-span-12 mt-2" [class.order-first]="isPhone">
+                    <div class="pr-panel" [class.pr-panel--collapsed]="isPrPanelCollapsed()">
+                        <div
+                            uiActivatable
+                            class="pr-panel__header"
+                            [attr.aria-expanded]="!isPrPanelCollapsed()"
+                            [attr.aria-label]="mrTermKey() | translate"
+                            (click)="onTogglePrPanel()"
+                        >
+                            <span
+                                class="pr-panel__chevron"
+                                [class.pr-panel__chevron--collapsed]="isPrPanelCollapsed()"
+                            >
+                                <tabler-icon icon="chevron-down" [size]="14" />
+                            </span>
+                            <span class="pr-panel__icon">
+                                <tabler-icon icon="git-branch" [size]="14" />
+                            </span>
+                            <span class="pr-panel__title">{{ mrTermKey() | translate }}</span>
+                            @if (hasLinkedMr) {
+                                <app-mr-status-pill [status]="mrStatus()" />
+                            }
+                            <span class="pr-panel__actions">
+                                @if (hasLinkedMr && mrLink(); as mrUrl) {
+                                    <a
+                                        [href]="mrUrl"
+                                        target="_blank"
+                                        rel="noopener"
+                                        class="pr-panel__view-link"
+                                        (click)="$event.stopPropagation()"
+                                    >
+                                        <tabler-icon icon="git-pull-request" [size]="14" />
+                                        <span>{{ 'AGENT.SIDEBAR.PR_LINK' | translate }}</span>
+                                    </a>
+                                }
+                                <ui-button
+                                    variant="text"
+                                    severity="secondary"
+                                    size="small"
+                                    [title]="mrLinkTitleKey() | translate"
+                                    (click)="openMrLinkPicker(); $event.stopPropagation()"
+                                >
+                                    <tabler-icon icon="link" [size]="14" />
+                                </ui-button>
+                            </span>
+                        </div>
+                        @if (!isPrPanelCollapsed()) {
+                            <div class="pr-panel__body">
+                                @if (hasLinkedMr) {
+                                    <app-diff-viewer
+                                        [diff]="mrDiff()"
+                                        [loading]="isMrDiffLoading()"
+                                        [fileLinkBuilder]="mrFileLinkBuilder()"
+                                        [fileContentLoader]="fileContentLoader()"
+                                        [isCompact]="isPhone"
+                                    />
+                                } @else {
+                                    <div class="pr-panel__empty">
+                                        {{ 'MR.NOT_LINKED' | translate }}
+                                    </div>
+                                }
+                            </div>
+                        }
+                    </div>
+                </div>
+            }
         }
 
         @if (isMrLinkPickerOpen()) {

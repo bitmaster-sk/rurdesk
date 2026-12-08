@@ -1,6 +1,8 @@
 :host {
     position: absolute;
     inset: 0;
+    display: flex;
+    flex-direction: column;
     background-color: var(--ui-color-canvas);
 }
 
@@ -10,4 +12,97 @@
 
 .comment-section {
     background-color: var(--ui-color-canvas);
+}
+
+// The Details sheet of a phone: a fixed height, so switching the section does not make it jump.
+::ng-deep .ui-sheet-pane.issue-details-sheet {
+    height: 80dvh;
+}
+
+::ng-deep .ui-sheet-pane.issue-details-sheet > .ui-popover {
+    display: flex;
+    flex-direction: column;
+    padding: 0;
+    overflow: hidden;
+}
+
+.details {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    min-height: 0;
+}
+
+.details__head {
+    display: flex;
+    flex-shrink: 0;
+    align-items: center;
+    justify-content: space-between;
+    min-height: 44px;
+    padding-left: var(--ui-space-l);
+}
+
+.details__title {
+    margin: 0;
+    font-size: var(--font-size-m);
+    font-weight: bold;
+}
+
+.details__close {
+    display: inline-grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--ui-color-text-muted);
+    cursor: pointer;
+
+    &:focus-visible {
+        outline: 2px solid var(--ui-color-primary);
+        outline-offset: -2px;
+        border-radius: var(--ui-radius-md);
+    }
+}
+
+.details__segments {
+    display: flex;
+    flex-shrink: 0;
+    padding: 0 var(--ui-space-l) var(--ui-space);
+
+    .ui-button {
+        flex: 1 1 0;
+        justify-content: center;
+        min-width: 0;
+        height: 40px;
+        border-radius: 0;
+
+        &:first-child {
+            border-radius: var(--ui-radius-md) 0 0 var(--ui-radius-md);
+        }
+
+        &:last-child {
+            border-radius: 0 var(--ui-radius-md) var(--ui-radius-md) 0;
+        }
+
+        & + .ui-button {
+            margin-left: -1px;
+        }
+    }
+
+    @media (max-width: 359px) {
+        .ui-button {
+            flex: 1 1 auto;
+            padding-inline: var(--ui-space-s);
+        }
+    }
+}
+
+.details__body {
+    flex: 1 1 auto;
+    min-height: 0;
+    padding: 0 var(--ui-space-l) var(--ui-space-l);
+    overflow: auto;
+    overscroll-behavior: contain;
 }

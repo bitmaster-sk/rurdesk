@@ -10,6 +10,7 @@ interface Section {
 const ISSUE_VIEW_URL = /^\/project\/\d+\/issue\/view\/([\w-]+)$/;
 const CONVERSATION_URL = /^(?:\/message\/\d+\/\d+\/view|\/agent-chat\/\d+)$/;
 const AGENT_CHAT_URL = /^\/agent-chat$/;
+const ISSUE_DETAIL_URL = /^\/project\/\d+\/issue\/[1-9]\d*$/;
 
 const ISSUE_VIEW_TITLES: Record<IssueViewMode, string> = {
     [IssueViewMode.TABLE]: 'HOME.TABLE',
@@ -39,10 +40,10 @@ export class MobileLocation {
     /** The menu item of the page. */
     public readonly titleKey: string;
 
-    /** An open chat, which needs the bottom of the screen for its composer. */
+    /** An open chat or task, which needs the bottom of the screen for its composer. */
     public readonly isConversation: boolean;
 
-    /** An open chat, whose header takes the place of the top bar. */
+    /** An open chat or task, whose header takes the place of the top bar. */
     public readonly hasOwnHeader: boolean;
 
     /** The open view of the tasks. */
@@ -57,7 +58,7 @@ export class MobileLocation {
         this.titleKey = this.issueView
             ? ISSUE_VIEW_TITLES[this.issueView]
             : (section?.titleKey ?? 'HOME.OVERVIEW');
-        this.hasOwnHeader = CONVERSATION_URL.test(path);
+        this.hasOwnHeader = CONVERSATION_URL.test(path) || ISSUE_DETAIL_URL.test(path);
         this.isConversation = this.hasOwnHeader || isNewChat;
     }
 

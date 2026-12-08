@@ -33,6 +33,8 @@ import {
     TimelineItem
 } from '../../entity/timeline-item.entity';
 import { AuthStore } from 'src/app/auth/store/auth.store';
+import { UiMenuItem } from 'src/app/ui/components/menu/menu-item.model';
+import { UiViewportService } from 'src/app/ui/service/ui-viewport.service';
 import { NoticeAction } from 'src/app/shared/notice/constant/notice-action.enum';
 import { AgentRun, AgentStageProgress } from 'src/app/agent/model/agent-run.model';
 import { AgentThinkingRow } from 'src/app/agent/entity/agent-thinking.entity';
@@ -63,6 +65,20 @@ import { AgentFeedbackConverter } from 'src/app/agent/converter/agent-feedback.c
 
 const FLASH_CLASS = 'anchor-flash';
 const FLASH_MS = 2400;
+
+interface FilterOption {
+    type: 'all' | TimelineFilter;
+    labelKey: string;
+    icon?: string;
+}
+
+const FILTER_OPTIONS: FilterOption[] = [
+    { type: 'all', labelKey: 'ISSUE.DETAIL.FILTER_ALL' },
+    { type: 'comment', labelKey: 'ISSUE.DETAIL.FILTER_COMMENTS', icon: 'message' },
+    { type: 'time', labelKey: 'ISSUE.DETAIL.FILTER_TIME', icon: 'clock' },
+    { type: 'attachment', labelKey: 'ISSUE.DETAIL.FILTER_ATTACHMENTS', icon: 'paperclip' },
+    { type: 'history', labelKey: 'ISSUE.HISTORY.FILTER', icon: 'history' }
+];
 
 @Component({
     selector: 'app-issue-activity-feed',
@@ -101,6 +117,7 @@ export class IssueActivityFeedComponent implements AfterViewInit {
     private readonly authStore = inject(AuthStore);
     private readonly thinkingStore = inject(AgentThinkingStore);
     private readonly destroyRef = inject(DestroyRef);
+    protected readonly isPhone = inject(UiViewportService).isPhone;
 
     public readonly currentUserId = this.authStore.getUser().idUser;
 
@@ -122,6 +139,26 @@ export class IssueActivityFeedComponent implements AfterViewInit {
     }));
 
     public readonly activeFilters = signal<Set<TimelineFilter>>(new Set());
+    protected readonly filterOptions = FILTER_OPTIONS;
+
+    /** What the one filter button of a phone names; of several filters, the first. */
+    protected readonly activeFilterOption = computed(() => {
+        const filters = this.activeFilters();
+        return (
+            FILTER_OPTIONS.find(option => option.type !== 'all' && filters.has(option.type)) ??
+            FILTER_OPTIONS[0]
+        );
+    });
+
+    protected readonly filterMenu = computed<UiMenuItem[]>(() => {
+        const active = this.activeFilterOption();
+        return FILTER_OPTIONS.map(option => ({
+            labelKey: option.labelKey,
+            icon: option.icon,
+            isChecked: option === active,
+            command: () => this.onPickFilter(option.type)
+        }));
+    });
     public readonly idMessageEdit = signal<number | null>(null);
 
     public readonly displayItems = computed(() =>
@@ -436,6 +473,16 @@ export class IssueActivityFeedComponent implements AfterViewInit {
                 this.markThreadRead(idThread);
             }
         });
+    }
+
+    protected isFilterOn(type: 'all' | TimelineFilter): boolean {
+        const filters = this.activeFilters();
+        return type === 'all' ? filters.size === 0 : filters.has(type);
+    }
+
+    /** The menu of a phone holds one choice; it replaces whatever was set. */
+    protected onPickFilter(type: 'all' | TimelineFilter): void {
+        this.activeFilters.set(type === 'all' ? new Set() : new Set([type]));
     }
 
     public setFilter(type: 'all' | TimelineFilter): void {

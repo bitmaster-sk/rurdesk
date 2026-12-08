@@ -1,0 +1,43 @@
+<header class="bar" data-testid="issue-phone-bar">
+    <a
+        class="bar__button"
+        data-testid="issue-bar-back"
+        [routerLink]="backLink()"
+        [queryParams]="backQueryParams()"
+        [attr.aria-label]="'ISSUE.DETAIL.BACK' | translate"
+    >
+        <tabler-icon icon="chevron-left" [size]="22" />
+    </a>
+    <div class="bar__title" data-testid="issue-bar-title">{{ 'HOME.TASKS' | translate }}</div>
+    @if (phase(); as phase) {
+        @let phaseLabel = phase.labelKey | translate;
+        <button
+            type="button"
+            class="bar__run"
+            data-testid="issue-bar-run"
+            aria-haspopup="dialog"
+            [class.bar__run--live]="phase.isLive"
+            [attr.aria-label]="'ISSUE.DETAIL.RUN_LABEL' | translate: { phase: phaseLabel }"
+            (click)="onRunRequest($event)"
+        >
+            <tabler-icon icon="robot" [size]="18" />
+            <ui-tag [value]="phaseLabel" [severity]="phase.severity" />
+        </button>
+    }
+    <app-tracker-control class="bar__timer" [variant]="TrackerControlVariant.Mini" />
+    @if (actions().length > 0) {
+        <button
+            type="button"
+            class="bar__button"
+            data-testid="issue-bar-actions"
+            aria-haspopup="menu"
+            [attr.aria-expanded]="menu.isOpen()"
+            [attr.aria-label]="'ISSUE.DETAIL.ACTIONS' | translate"
+            [uiSaveStatus]="saveStatus()"
+            (click)="menu.toggle($event)"
+        >
+            <tabler-icon icon="dots" [size]="22" />
+        </button>
+        <ui-menu #menu [model]="actions()" />
+    }
+</header>

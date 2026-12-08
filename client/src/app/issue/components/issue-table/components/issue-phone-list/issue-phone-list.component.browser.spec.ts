@@ -132,6 +132,14 @@ describe('IssuePhoneListComponent', () => {
         expect(text).toContain('Bartholomew');
     });
 
+    it('writes the number of a task bigger than the words beside it, so the badges do not dwarf it', () => {
+        const size = (selector: string): number =>
+            parseFloat(getComputedStyle(rows()[0].querySelector(selector)!).fontSize);
+
+        expect(size('.phone-row__id')).toBeGreaterThan(size('.phone-row__severity'));
+        expect(size('.phone-row__id')).toBeLessThanOrEqual(size('.phone-row__title'));
+    });
+
     it('shows two tags and the count of the rest', () => {
         const chips = [...rows()[0].querySelectorAll('app-tag-chip')].map(chip =>
             chip.textContent.trim()

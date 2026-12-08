@@ -16,7 +16,19 @@
             <span>{{ 'WIKI.PROPOSAL.CARD' | translate }}</span>
         </div>
         <div class="proposal-header">
-            <span class="author">{{ authorName() }}</span>
+            <!-- One child with the avatar and the name: the header spreads its children apart. -->
+            <span class="flex min-w-0 items-center gap-2">
+                <app-avatar
+                    class="phone-only"
+                    [name]="authorName()"
+                    [bgColor]="author()?.colorAvatarBg ?? ''"
+                    [manualInitials]="$safeNavigationMigration(author()?.avatarInitials)"
+                    [height]="1.25"
+                    [width]="1.25"
+                    [radius]="0.625"
+                ></app-avatar>
+                <span class="author">{{ authorName() }}</span>
+            </span>
             <span class="timestamp">{{ proposal().updateAt | date: 'medium' }}</span>
         </div>
         <div class="flex flex-wrap items-center gap-2">

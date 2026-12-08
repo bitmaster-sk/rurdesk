@@ -83,3 +83,9 @@
     border-top: 1px solid var(--ui-surface-200);
     font-size: var(--font-size-s);
 }
+
+@media (max-width: 768px) {
+    .run-summary__kpis {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}

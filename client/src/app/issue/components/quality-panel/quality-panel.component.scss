@@ -178,3 +178,16 @@
         font-size: var(--font-size-xs);
     }
 }
+
+@media (max-width: 768px) {
+    .quality-panel {
+        &__header {
+            flex-wrap: wrap;
+            min-height: 44px;
+        }
+
+        &__actions ::ng-deep .ui-button {
+            min-height: 36px;
+        }
+    }
+}

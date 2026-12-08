@@ -219,6 +219,16 @@
         box-shadow: 0 8px 22px -8px rgb(0 0 0 / 45%);
     }
 
+    // Under the selection and its handles, with room for a finger. In the middle of the card,
+    // so a selection at the end of a line cannot push it off the screen.
+    .selection-reply--below {
+        left: 50%;
+        min-height: 40px;
+        max-width: 100%;
+        padding-inline: 14px;
+        transform: translate(-50%, 28px);
+    }
+
     .anchor-outdated {
         margin-top: var(--ui-space-m);
         padding-top: var(--ui-space-s);
@@ -274,5 +284,61 @@
 @media (prefers-reduced-motion: reduce) {
     .comment-card ::ng-deep .anchor-flash {
         animation: none;
+    }
+}
+
+.phone-only {
+    display: none;
+}
+
+@media (max-width: 768px) {
+    .activity-item {
+        gap: 0;
+    }
+
+    .activity-marker {
+        display: none;
+    }
+
+    .phone-only {
+        display: inline-flex;
+        flex-shrink: 0;
+    }
+
+    .comment-card {
+        .comment-header {
+            flex-wrap: wrap;
+            row-gap: 0;
+
+            .comment-author {
+                align-items: center;
+            }
+
+            // A finger has no hover: the tools stay in sight.
+            .comment-header-right .comment-actions {
+                max-width: none;
+                overflow: visible;
+                opacity: 1;
+                pointer-events: auto;
+
+                &:not(:empty) {
+                    margin-left: var(--ui-space-s);
+                }
+            }
+        }
+
+        .tool-btn {
+            width: 36px;
+            height: 36px;
+        }
+
+        .body-host {
+            overflow-wrap: anywhere;
+
+            ::ng-deep pre {
+                max-width: 100%;
+                overflow-x: auto;
+            }
+        }
     }
 }

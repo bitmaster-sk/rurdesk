@@ -13,6 +13,8 @@ import { WikiIssueLink } from 'src/app/wiki/model/wiki-page.model';
 import { WikiAgentAccess } from 'src/app/wiki/constants/wiki-agent-access.enum';
 import { WikiTree, WikiTreeNode } from 'src/app/wiki/model/wiki-tree.model';
 import { IssueWikiPanelComponent } from './issue-wiki-panel.component';
+import { page as browser } from 'vitest/browser';
+import { smallTargets } from 'src/testing/touch';
 
 @Component({ selector: 'ui-button', template: '<ng-content></ng-content>', standalone: true })
 class ButtonStub {
@@ -225,5 +227,28 @@ describe('IssueWikiPanelComponent', () => {
         expect(picks.length).toBe(1);
         picks[0].click();
         expect(api.addIssueLink$).toHaveBeenCalledWith(42, 12);
+    });
+
+    it('has rows a finger can hit and keeps a long title on one line on a phone', async () => {
+        await browser.viewport(320, 700);
+        const { fixture } = await setup(true);
+        const el = fixture.nativeElement as HTMLElement;
+        el.style.display = 'block';
+        el.style.width = '288px';
+        const link = el.querySelector('.wiki-panel__link') as HTMLElement;
+        link.textContent = 'A very long title of a wiki page that would not fit one line';
+        const panel = el.querySelector('.wiki-panel') as HTMLElement;
+
+        expect(
+            (el.querySelector('.wiki-panel__header') as HTMLElement).getBoundingClientRect().height
+        ).toBeGreaterThanOrEqual(44);
+        for (const row of el.querySelectorAll<HTMLElement>('.wiki-panel__row')) {
+            expect(row.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
+        }
+        expect(link.getBoundingClientRect().height).toBeLessThanOrEqual(44);
+        expect(link.scrollWidth).toBeGreaterThan(link.clientWidth);
+        expect(panel.scrollWidth).toBeLessThanOrEqual(panel.clientWidth);
+        expect(smallTargets(el.querySelector('.wiki-panel__body') as HTMLElement)).toEqual([]);
+        await browser.viewport(1280, 800);
     });
 });

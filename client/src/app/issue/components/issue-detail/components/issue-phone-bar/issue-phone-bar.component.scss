@@ -1,0 +1,95 @@
+:host {
+    display: block;
+    flex-shrink: 0;
+}
+
+// Same look as the top bar of the shell, which this one replaces.
+.bar {
+    display: flex;
+    align-items: center;
+    gap: var(--ui-space-s);
+    box-sizing: border-box;
+    height: 48px;
+    padding: 0 var(--ui-space-s);
+    border-bottom: 1px solid var(--ui-color-border);
+    background: var(--ui-color-surface);
+}
+
+.bar__button {
+    display: inline-grid;
+    flex-shrink: 0;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    border: 0;
+    border-radius: var(--ui-radius-md);
+    background: none;
+    color: var(--ui-color-text);
+    cursor: pointer;
+
+    &:focus-visible {
+        outline: 2px solid var(--ui-color-primary);
+        outline-offset: -2px;
+    }
+}
+
+.bar__title {
+    flex: 1 0 auto;
+    padding-left: var(--ui-space-xs);
+    color: var(--ui-color-text);
+    font-size: var(--font-size-m);
+    white-space: nowrap;
+}
+
+// The state of the agent run; a long one is cut before it pushes a button out.
+.bar__run {
+    display: inline-flex;
+    flex: 0 1 auto;
+    align-items: center;
+    gap: var(--ui-space-s);
+    min-width: 0;
+    height: 44px;
+    padding: 0 var(--ui-space-s);
+    border: 0;
+    border-radius: var(--ui-radius-md);
+    background: none;
+    color: var(--ui-color-text-muted);
+    cursor: pointer;
+
+    &:focus-visible {
+        outline: 2px solid var(--ui-color-primary);
+        outline-offset: -2px;
+    }
+
+    tabler-icon {
+        flex-shrink: 0;
+    }
+
+    ui-tag {
+        display: block;
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+
+    &--live tabler-icon {
+        animation: bar-run-pulse 1.6s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+    }
+}
+
+@keyframes bar-run-pulse {
+    50% {
+        opacity: 0.35;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .bar__run--live tabler-icon {
+        animation: none;
+    }
+}
+
+.bar__timer {
+    flex-shrink: 0;
+}

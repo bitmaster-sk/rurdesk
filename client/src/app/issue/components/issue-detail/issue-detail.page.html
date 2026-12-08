@@ -1,7 +1,43 @@
 @if (project(); as project) { @if (issue$ | async; as issue) {
 
+<ng-template #infoForm let-section>
+    <app-issue-info
+        [issue]="formIssue() ?? issue"
+        [project]="project"
+        [agentRun]="agentRunStore.run()"
+        [section]="section"
+        (splitRequested)="splitDialog.open($event)"
+        (trackAdded)="onTrackAdded($event)"
+        (deleteRequested)="onDeleteRequested($event)"
+        (cancelAgentRun)="agentRunStore.cancel()"
+        (continueAgentRun)="agentRunStore.continue()"
+        (restartAgentRun)="agentRunStore.restart()"
+    ></app-issue-info>
+</ng-template>
+
+@let isPhoneLayout = isPhoneDetail(); @if (isPhoneLayout) { @let shown = shownIssue() ?? issue; @let
+back = backTarget();
+<app-issue-phone-bar
+    [backLink]="back?.commands ?? []"
+    [backQueryParams]="back?.queryParams ?? null"
+    [actions]="phoneActions()"
+    [saveStatus]="phoneSaveStatus()"
+    [run]="agentRunStore.run()"
+    (detailsRequested)="onDetailsRequested($event)"
+/>
+<app-issue-phone-header
+    [issue]="shown"
+    [states]="states()"
+    [severities]="severities()"
+    [issueTypes]="issueTypes()"
+    [usersMap]="usersMap()"
+    (detailsRequested)="onDetailsRequested($event)"
+/>
+}
+
 <ui-split-pane
-    class="h-full w-full"
+    class="min-h-0 w-full flex-1"
+    [isEndOnly]="isPhoneLayout"
     [storageKey]="splitPaneStorageKey"
     [label]="'ISSUE.SPLIT_PANE.LABEL' | translate"
     [collapseStartLabel]="'ISSUE.SPLIT_PANE.COLLAPSE_INFO' | translate"
@@ -14,22 +50,16 @@
         uiSplitStart
         class="info-section flex-1 min-h-0 overflow-hidden pt-2 pb-2 pl-2 pr-1 flex flex-col"
     >
-        <app-issue-info
-            [issue]="issue"
-            [project]="project"
-            [agentRun]="agentRunStore.run()"
-            (splitRequested)="splitDialog.open($event)"
-            (trackAdded)="onTrackAdded($event)"
-            (deleteRequested)="onDeleteRequested($event)"
-            (cancelAgentRun)="agentRunStore.cancel()"
-            (continueAgentRun)="agentRunStore.continue()"
-            (restartAgentRun)="agentRunStore.restart()"
-        ></app-issue-info>
+        @if (!isPhoneLayout) {
+        <ng-container *ngTemplateOutlet="infoForm; context: { $implicit: null }" />
+        }
     </div>
 
+    <!-- One feed for both layouts, so a comment being written survives turning the phone. -->
     <div
         uiSplitEnd
-        class="comment-section flex-1 min-h-0 pt-2 pb-2 pl-1 pr-2 overflow-hidden flex flex-col"
+        class="comment-section flex-1 min-h-0 overflow-hidden flex flex-col"
+        [class]="isPhoneLayout ? '' : 'pt-2 pb-2 pl-1 pr-2'"
     >
         @if (issue.idIssue) {
         <app-issue-activity-feed
@@ -47,8 +77,63 @@
     </div>
 </ui-split-pane>
 
+@if (isPhoneLayout) {
+<!-- The form is created with the page, not with the sheet: it keeps its values and
+         feeds the bar and the header while the sheet is closed. -->
+<ui-popover #detailsSheet panelClass="issue-details-sheet">
+    <div class="details">
+        <div class="details__head">
+            <h2 class="details__title">{{ 'ISSUE.DETAIL.DETAILS' | translate }}</h2>
+            <button
+                type="button"
+                class="details__close"
+                data-testid="issue-details-close"
+                [attr.aria-label]="'ISSUE.DETAIL.CLOSE' | translate"
+                (click)="detailsSheet.hide()"
+            >
+                <tabler-icon icon="x" [size]="20" />
+            </button>
+        </div>
+        <div
+            class="details__segments"
+            role="tablist"
+            [attr.aria-label]="'ISSUE.DETAIL.DETAILS' | translate"
+        >
+            @for (segment of segments(); track segment) { @let isChosen = segment === section();
+            <button
+                type="button"
+                role="tab"
+                class="ui-button ui-button--small"
+                [class]="
+                            isChosen
+                                ? 'ui-button--primary'
+                                : 'ui-button--outlined ui-button--secondary'
+                        "
+                [attr.aria-selected]="isChosen"
+                [attr.data-testid]="'issue-details-seg-' + segment"
+                (click)="onSectionChosen(segment)"
+            >
+                {{ sectionLabels[segment] | translate }}
+            </button>
+            }
+        </div>
+        <div #detailsBody class="details__body" cdkScrollable>
+            <ng-container *ngTemplateOutlet="infoForm; context: { $implicit: section() }" />
+        </div>
+    </div>
+</ui-popover>
+}
+
 <app-split-dialog-host #splitDialog />
-} }
+} @else {
+<!-- The shell leaves the top of the screen to this page; while the task loads, or when it
+         cannot be loaded, the way back must still be there. -->
+@let idOfRoute = idIssuePublicOfRoute(); @let back = backTarget(); @if (isPhone() && idOfRoute) {
+<app-issue-phone-bar
+    [backLink]="back?.commands ?? []"
+    [backQueryParams]="back?.queryParams ?? null"
+/>
+} } }
 
 <ui-dialog
     [visible]="!!pendingDeleteIssue()"

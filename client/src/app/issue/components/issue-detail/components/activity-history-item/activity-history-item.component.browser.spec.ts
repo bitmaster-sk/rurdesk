@@ -17,7 +17,9 @@ import {
     TagChipStub
 } from 'src/testing/stubs';
 import { Fixtures } from 'src/testing/fixtures';
+import { page as browser } from 'vitest/browser';
 import { ActivityHistoryItemComponent } from './activity-history-item.component';
+import 'src/tailwind.css';
 
 const ALICE: IssueHistoryUser = {
     idUser: 7,
@@ -72,6 +74,10 @@ function group(changes: IssueHistory[], source: 'user' | 'system' = 'user'): Iss
         source,
         changes
     };
+}
+
+function isShown(node: Element | null): boolean {
+    return !!node && getComputedStyle(node).display !== 'none';
 }
 
 describe('ActivityHistoryItemComponent (browser)', () => {
@@ -199,5 +205,36 @@ describe('ActivityHistoryItemComponent (browser)', () => {
         const el = render(group([change(IssueHistoryField.State, 1, 42)]));
 
         expect(rows(el).map(text)).toEqual(['State: New → #42']);
+    });
+
+    describe('on a phone', () => {
+        beforeEach(async () => browser.viewport(390, 844));
+        afterEach(async () => browser.viewport(1280, 800));
+
+        it('hides the marker and gives the card the whole row', () => {
+            const el = render(group([change(IssueHistoryField.State, 1, 2)]));
+            const item = el.querySelector('.activity-item') as HTMLElement;
+            const card = el.querySelector('.history-card') as HTMLElement;
+
+            expect(isShown(el.querySelector('.activity-marker'))).toBe(false);
+            expect(card.getBoundingClientRect().width).toBe(item.getBoundingClientRect().width);
+        });
+
+        it('shows the history icon in the header', () => {
+            const el = render(group([change(IssueHistoryField.State, 1, 2)]));
+
+            expect(isShown(el.querySelector('.history-header tabler-icon[icon="history"]'))).toBe(
+                true
+            );
+        });
+    });
+
+    it('keeps the marker and no icon in the header above a phone', () => {
+        const el = render(group([change(IssueHistoryField.State, 1, 2)]));
+
+        expect(isShown(el.querySelector('.activity-marker'))).toBe(true);
+        expect(isShown(el.querySelector('.history-header tabler-icon[icon="history"]'))).toBe(
+            false
+        );
     });
 });

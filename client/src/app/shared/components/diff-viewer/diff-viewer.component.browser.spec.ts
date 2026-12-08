@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { TestBed } from '@angular/core/testing';
 import { TranslateModule } from '@ngx-translate/core';
+import { page } from 'vitest/browser';
 import { SharedModule } from '../../shared.module';
 import { DiffViewerComponent } from './diff-viewer.component';
 import { Observable, Subject, of, throwError } from 'rxjs';
@@ -92,6 +93,182 @@ describe('DiffViewerComponent (browser)', () => {
         const { header } = setup();
         header.click();
         expect(header.getAttribute('aria-expanded')).toBe('false');
+    });
+});
+
+describe('DiffViewerComponent compact (browser)', () => {
+    const DIFF: MrDiff = {
+        headSha: 'head-sha',
+        files: [
+            {
+                oldPath: 'client/src/app/a/b.component.ts',
+                newPath: 'client/src/app/a/b.component.ts',
+                patch: '@@ -1,2 +1,2 @@\n keep\n-old\n+new\n'
+            },
+            { oldPath: 'README.md', newPath: 'README.md', patch: '@@ -1,1 +1,1 @@\n-a\n+b\n' }
+        ]
+    };
+
+    beforeEach(async () => {
+        await TestBed.configureTestingModule({
+            imports: [SharedModule, TranslateModule.forRoot()],
+            providers: [{ provide: ToastNotificationService, useValue: toast }]
+        }).compileComponents();
+    });
+
+    function render(isCompact: boolean): HTMLElement {
+        const fixture = TestBed.createComponent(DiffViewerComponent);
+        fixture.componentRef.setInput('diff', DIFF);
+        fixture.componentRef.setInput('isCompact', isCompact);
+        fixture.detectChanges();
+        return fixture.nativeElement as HTMLElement;
+    }
+
+    function headers(el: HTMLElement): HTMLElement[] {
+        return Array.from(el.querySelectorAll<HTMLElement>('.d2h-file-header'));
+    }
+
+    function bodies(el: HTMLElement): HTMLElement[] {
+        return Array.from(el.querySelectorAll<HTMLElement>('.d2h-file-diff'));
+    }
+
+    it('starts every file collapsed and opens one on a tap of its header', () => {
+        const el = render(true);
+
+        expect(bodies(el).map(body => body.classList.contains('d2h-d-none'))).toEqual([true, true]);
+        expect(headers(el).map(header => header.getAttribute('aria-expanded'))).toEqual([
+            'false',
+            'false'
+        ]);
+        expect(headers(el)[0].classList).toContain('diff-viewer__header--collapsed');
+
+        headers(el)[1].click();
+
+        expect(bodies(el).map(body => body.classList.contains('d2h-d-none'))).toEqual([
+            true,
+            false
+        ]);
+        expect(headers(el)[1].getAttribute('aria-expanded')).toBe('true');
+    });
+
+    it('shows the base name and the directory of a file', () => {
+        const names = Array.from(render(true).querySelectorAll<HTMLElement>('.d2h-file-name'));
+
+        expect(names[0].querySelector('b')?.textContent).toBe('b.component.ts');
+        expect(names[0].querySelector('small')?.textContent).toBe('client/src/app/a');
+        expect(names[0].title).toBe('client/src/app/a/b.component.ts');
+        expect(names[1].querySelector('b')?.textContent).toBe('README.md');
+        expect(names[1].querySelector('small')?.textContent).toBe('');
+        expect(names[1].title).toBe('README.md');
+    });
+
+    it('keeps the dot of a hidden directory in front of it', () => {
+        const fixture = TestBed.createComponent(DiffViewerComponent);
+        fixture.componentRef.setInput('diff', {
+            headSha: 'head-sha',
+            files: [
+                {
+                    oldPath: '.github/workflows/ci.yml',
+                    newPath: '.github/workflows/ci.yml',
+                    patch: '@@ -1,1 +1,1 @@\n-a\n+b\n'
+                }
+            ]
+        });
+        fixture.componentRef.setInput('isCompact', true);
+        fixture.detectChanges();
+        const directory = (fixture.nativeElement as HTMLElement).querySelector(
+            '.d2h-file-name small'
+        );
+
+        // The directory is cut from its start; isolated, its text still reads left to right.
+        expect(directory?.querySelector('bdi')?.textContent).toBe('.github/workflows');
+        expect(directory?.textContent).toBe('.github/workflows');
+    });
+
+    it('keeps an opened file open when its lines are loaded', () => {
+        const fixture = TestBed.createComponent(DiffViewerComponent);
+        fixture.componentRef.setInput('diff', {
+            headSha: 'head-sha',
+            files: [
+                {
+                    oldPath: 'hello.txt',
+                    newPath: 'hello.txt',
+                    patch: '@@ -3,2 +3,2 @@\n-old 3\n+line 3\n line 4\n'
+                }
+            ]
+        });
+        fixture.componentRef.setInput('isCompact', true);
+        fixture.componentRef.setInput('fileContentLoader', () => of(FILE_LINES));
+        fixture.detectChanges();
+        const el = fixture.nativeElement as HTMLElement;
+        headers(el)[0].click();
+
+        el.querySelector<HTMLElement>('.diff-viewer__file-expand')?.click();
+
+        expect(bodies(el)[0].classList.contains('d2h-d-none')).toBe(false);
+        expect(headers(el)[0].getAttribute('aria-expanded')).toBe('true');
+    });
+
+    it('opens a closed file when the whole of it is asked for', () => {
+        const fixture = TestBed.createComponent(DiffViewerComponent);
+        fixture.componentRef.setInput('diff', {
+            headSha: 'head-sha',
+            files: [
+                {
+                    oldPath: 'hello.txt',
+                    newPath: 'hello.txt',
+                    patch: '@@ -3,2 +3,2 @@\n-old 3\n+line 3\n line 4\n'
+                }
+            ]
+        });
+        fixture.componentRef.setInput('isCompact', true);
+        fixture.componentRef.setInput('fileContentLoader', () => of(FILE_LINES));
+        fixture.detectChanges();
+        const el = fixture.nativeElement as HTMLElement;
+
+        el.querySelector<HTMLElement>('.diff-viewer__file-expand')?.click();
+
+        expect(bodies(el)[0].classList.contains('d2h-d-none')).toBe(false);
+        expect(headers(el)[0].getAttribute('aria-expanded')).toBe('true');
+    });
+
+    it('starts files open with the name as one text when not compact', () => {
+        const el = render(false);
+
+        expect(bodies(el).map(body => body.classList.contains('d2h-d-none'))).toEqual([
+            false,
+            false
+        ]);
+        const name = el.querySelector('.d2h-file-name') as HTMLElement;
+        expect(name.querySelector('b')).toBeNull();
+        expect(name.textContent?.trim()).toBe('client/src/app/a/b.component.ts');
+    });
+
+    it('scrolls a long line inside the file on a phone instead of widening the page', async () => {
+        await page.viewport(390, 844);
+        const fixture = TestBed.createComponent(DiffViewerComponent);
+        fixture.componentRef.setInput(
+            'rawPatch',
+            [
+                '--- a/long.txt',
+                '+++ b/long.txt',
+                '@@ -1,1 +1,1 @@',
+                '-old',
+                `+${'x'.repeat(300)}`
+            ].join('\n')
+        );
+        fixture.detectChanges();
+        const el = fixture.nativeElement as HTMLElement;
+        const body = bodies(el)[0];
+
+        expect(el.getBoundingClientRect().right).toBeLessThanOrEqual(window.innerWidth);
+        expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(window.innerWidth);
+        expect(body.scrollWidth).toBeGreaterThan(body.clientWidth);
+        expect(getComputedStyle(body).overflowX).toBe('auto');
+        expect(
+            (el.querySelector('.d2h-file-header') as HTMLElement).getBoundingClientRect().height
+        ).toBeGreaterThanOrEqual(44);
+        await page.viewport(1280, 800);
     });
 });
 

@@ -239,3 +239,25 @@
         text-align: center;
     }
 }
+
+@media (max-width: 768px) {
+    .participants-panel__header,
+    .participant-row {
+        min-height: 44px;
+    }
+
+    .participants-panel__actions ::ng-deep .ui-button {
+        min-width: 36px;
+        min-height: 36px;
+    }
+
+    .participant-row__name {
+        min-width: 0;
+    }
+
+    .participant-row__notify-btn {
+        justify-content: center;
+        min-width: 36px;
+        min-height: 36px;
+    }
+}

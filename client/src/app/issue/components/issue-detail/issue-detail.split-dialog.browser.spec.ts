@@ -26,6 +26,7 @@ class IssueInfoStub {
     public readonly issue = input<Issue | null>(null);
     public readonly project = input<unknown>(null);
     public readonly agentRun = input<unknown>(null);
+    public readonly section = input<unknown>(null);
     public readonly splitRequested = output<Issue>();
     public readonly trackAdded = output<Track>();
     public readonly deleteRequested = output<Issue>();
@@ -37,6 +38,7 @@ class IssueInfoStub {
 @Component({ selector: 'app-issue-activity-feed', template: '', standalone: true })
 class ActivityFeedStub {
     public readonly idIssue = input<number | null>(null);
+    public readonly idIssuePublic = input<number | null>(null);
     public readonly idProject = input<number>(0);
     public readonly pendingTrack = input<Track | null>(null);
     public readonly agentRun = input<unknown>(null);

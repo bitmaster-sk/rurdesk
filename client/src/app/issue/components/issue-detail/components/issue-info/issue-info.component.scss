@@ -177,3 +177,121 @@
         color: var(--ui-color-text);
     }
 }
+
+.issue-info--phone {
+    flex: none;
+    overflow: visible;
+    background: none;
+    border: 0;
+    border-radius: 0;
+
+    // Inputs, selects, date pickers and the fields of nested components size themselves by
+    // these tokens, so every control is one height. Under 16px iOS zooms the page on focus.
+    --ui-input-min-height: 44px;
+    --ui-input-font-size: 16px;
+
+    .title-field {
+        margin-bottom: var(--ui-space);
+    }
+
+    .field-grid {
+        display: block;
+
+        ::ng-deep app-issue-custom-fields {
+            display: block;
+        }
+
+        > .ui-field,
+        ::ng-deep app-issue-custom-fields .ui-field {
+            display: grid;
+            grid-template-columns: 7.25rem minmax(0, 1fr);
+            align-items: center;
+            column-gap: var(--ui-space);
+            min-height: 52px;
+            margin-bottom: 0;
+            padding: var(--ui-space-xs) 0;
+            border-bottom: 1px solid var(--ui-surface-200);
+
+            > label {
+                color: var(--ui-color-text-muted);
+                font-size: var(--font-size-s);
+            }
+        }
+
+        > .tracker-field {
+            display: flex;
+            flex-direction: column;
+            align-items: stretch;
+            padding: var(--ui-space) 0;
+        }
+    }
+
+    .manipulation-details {
+        flex-direction: column;
+        align-items: flex-start;
+
+        > div {
+            padding-block: var(--ui-space-xs);
+            text-align: left;
+        }
+    }
+
+    .issue-description {
+        .description-actions {
+            position: sticky;
+            bottom: 0;
+            z-index: 1;
+            display: flex;
+            justify-content: flex-end;
+            gap: var(--ui-space);
+            padding: var(--ui-space) 0;
+            background: var(--ui-surface-0);
+
+            ::ng-deep .ui-button {
+                min-height: 40px;
+            }
+        }
+
+        .description-preview {
+            min-height: 12rem;
+        }
+
+        // Scrolling the sheet starts with a touch on the text, so a tap must not open the editor.
+        .description-preview--static {
+            cursor: auto;
+
+            &:hover {
+                border-color: var(--ui-input-border);
+            }
+        }
+
+        .edit ::ng-deep .editor-input-wrapper {
+            min-height: 12rem;
+        }
+    }
+
+    .pr-panel {
+        &__header {
+            flex-wrap: wrap;
+            min-height: 44px;
+        }
+
+        &__title,
+        app-mr-status-pill {
+            flex-shrink: 0;
+        }
+
+        &__view-link {
+            min-height: 36px;
+        }
+
+        &__actions ::ng-deep .ui-button {
+            min-width: 36px;
+            min-height: 36px;
+        }
+
+        &__body {
+            padding: var(--ui-space);
+        }
+    }
+}

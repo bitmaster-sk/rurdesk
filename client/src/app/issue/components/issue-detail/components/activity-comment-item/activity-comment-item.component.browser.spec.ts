@@ -13,12 +13,18 @@ import {
     TablerIconStub
 } from 'src/testing/stubs';
 import { ActivityCommentItemComponent } from './activity-comment-item.component';
+import 'src/tailwind.css';
 import { MessageBodyComponent } from 'src/app/shared/mention/message-body/message-body.component';
 import { MockupCardComponent } from 'src/app/shared/components/mockup-card/mockup-card.component';
 import { MessageKind } from 'src/app/message/constant/message-kind.enum';
 import { Message } from 'src/app/message/model/message.model';
 import { AgentRun } from 'src/app/agent/model/agent-run.model';
 import { AgentPhase } from 'src/app/agent/model/agent-phase.enum';
+import { page as browser } from 'vitest/browser';
+
+function isShown(node: Element | null): boolean {
+    return !!node && getComputedStyle(node).display !== 'none';
+}
 
 function awaitingApprovalRun(approvedMockupRef: string | null = null): AgentRun {
     return {
@@ -154,6 +160,71 @@ describe('ActivityCommentItemComponent mockup rendering (browser)', () => {
         fixture.detectChanges();
 
         expect(fixture.nativeElement.querySelectorAll('app-mockup-card').length).toBe(0);
+    });
+
+    describe('on a phone', () => {
+        beforeEach(async () => browser.viewport(390, 844));
+        afterEach(async () => browser.viewport(1280, 800));
+
+        it('hides the marker and gives the card the whole row', () => {
+            const el = render('text').nativeElement as HTMLElement;
+            const item = el.querySelector('.activity-item') as HTMLElement;
+            const card = el.querySelector('.comment-card') as HTMLElement;
+
+            expect(isShown(el.querySelector('.activity-marker'))).toBe(false);
+            expect(card.getBoundingClientRect().width).toBe(item.getBoundingClientRect().width);
+        });
+
+        it('shows the avatar in the header, right before the name', () => {
+            const el = render('text').nativeElement as HTMLElement;
+            const avatar = el.querySelector('.comment-header app-avatar') as HTMLElement;
+            const name = el.querySelector('.comment-header .author') as HTMLElement;
+
+            expect(isShown(avatar)).toBe(true);
+            const gap = name.getBoundingClientRect().left - avatar.getBoundingClientRect().right;
+            expect(gap).toBeGreaterThanOrEqual(0);
+            expect(gap).toBeLessThan(12);
+        });
+
+        it('keeps the edit button in sight and big enough for a finger', () => {
+            const fixture = TestBed.createComponent(ActivityCommentItemComponent);
+            fixture.componentRef.setInput('message', plainMessage('mine'));
+            fixture.componentRef.setInput('isOwnMessage', true);
+            fixture.detectChanges();
+            const el = fixture.nativeElement as HTMLElement;
+            const edit = el.querySelector('[data-testid="comment-edit"]') as HTMLElement;
+
+            expect(getComputedStyle(el.querySelector('.comment-actions') as Element).opacity).toBe(
+                '1'
+            );
+            expect(edit.getBoundingClientRect().width).toBeGreaterThanOrEqual(36);
+            expect(edit.getBoundingClientRect().height).toBeGreaterThanOrEqual(36);
+        });
+
+        it('wraps a long line and scrolls a code block inside the card at 320 px', async () => {
+            await browser.viewport(320, 700);
+            const fixture = TestBed.createComponent(ActivityCommentItemComponent);
+            fixture.componentRef.setInput(
+                'message',
+                plainMessage(`${'x'.repeat(200)}\n\n\`\`\`\n${'y'.repeat(200)}\n\`\`\``)
+            );
+            fixture.detectChanges();
+            await fixture.whenStable();
+            const el = fixture.nativeElement as HTMLElement;
+            const item = el.querySelector('.activity-item') as HTMLElement;
+            const code = el.querySelector('pre') as HTMLElement;
+
+            expect(code).not.toBeNull();
+            expect(item.scrollWidth).toBeLessThanOrEqual(item.clientWidth);
+            expect(code.scrollWidth).toBeGreaterThan(code.clientWidth);
+        });
+    });
+
+    it('keeps the marker and no avatar in the header above a phone', () => {
+        const el = render('text').nativeElement as HTMLElement;
+
+        expect(isShown(el.querySelector('.activity-marker'))).toBe(true);
+        expect(isShown(el.querySelector('.comment-header app-avatar'))).toBe(false);
     });
 });
 

@@ -11,6 +11,8 @@ import {
 import { IssueParticipantService } from 'src/app/issue/service/issue-participant.service';
 import { AvatarStub, TablerIconStub, UiButtonStub, UiTooltipStub } from 'src/testing/stubs';
 import { IssueParticipantsComponent } from './issue-participants.component';
+import { page as browser } from 'vitest/browser';
+import { smallTargets } from 'src/testing/touch';
 
 // Stub ui-popover — the real one needs CDK overlay infrastructure not present here.
 @Component({ selector: 'ui-popover', template: '<ng-content></ng-content>', standalone: false })
@@ -169,5 +171,39 @@ describe('IssueParticipantsComponent — disabled users', () => {
         fixture.detectChanges();
 
         expect(component.availableMembers().map(member => member.idUser)).toEqual([5]);
+    });
+});
+
+describe('IssueParticipantsComponent — on a phone', () => {
+    it('has rows and a notification button a finger can hit', async () => {
+        await browser.viewport(320, 700);
+        const { fixture } = await setup({
+            participants: [
+                makeParticipant({ idUser: 1, name: 'Me', source: ParticipantSource.Creator }),
+                makeParticipant({
+                    idUser: 2,
+                    name: 'A participant with a very long name that does not fit',
+                    source: ParticipantSource.Manual
+                }),
+                makeParticipant({ idUser: 3, name: 'Third', source: ParticipantSource.Manual })
+            ]
+        });
+        const el = fixture.nativeElement as HTMLElement;
+        el.style.display = 'block';
+        el.style.width = '288px';
+        const panel = el.querySelector('.participants-panel') as HTMLElement;
+
+        expect(
+            (el.querySelector('.participants-panel__header') as HTMLElement).getBoundingClientRect()
+                .height
+        ).toBeGreaterThanOrEqual(44);
+        for (const row of el.querySelectorAll<HTMLElement>('.participant-row')) {
+            expect(row.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
+        }
+        expect(smallTargets(el.querySelector('.participants-panel__body') as HTMLElement)).toEqual(
+            []
+        );
+        expect(panel.scrollWidth).toBeLessThanOrEqual(panel.clientWidth);
+        await browser.viewport(1280, 800);
     });
 });

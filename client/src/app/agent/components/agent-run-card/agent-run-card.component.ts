@@ -28,14 +28,10 @@ import {
     AgentStagePlanSkillToggle
 } from '../../entity/agent-stage-plan-editor.entity';
 import { UiSaveState } from 'src/app/ui/components/save-status/save-status-chip.component';
+import { AgentPhaseView } from '../../entity/agent-phase-view';
 import { AgentRunApi } from '../../api/agent-run.api.service';
 import { AgentRun } from '../../model/agent-run.model';
-import {
-    AgentPhase,
-    PHASE_BADGE_SEVERITY,
-    PHASE_LABELS,
-    PhaseBadgeSeverity
-} from '../../model/agent-phase.enum';
+import { AgentPhase, PhaseBadgeSeverity } from '../../model/agent-phase.enum';
 import { AgentStage } from '../../model/agent-stage.enum';
 import { User } from 'src/app/auth/model/user.model';
 import {
@@ -102,8 +98,6 @@ export class AgentRunCardComponent {
     protected readonly isSavingWorkflow = signal(false);
 
     protected readonly AgentPhase = AgentPhase;
-    protected readonly phaseSeverity = PHASE_BADGE_SEVERITY;
-    protected readonly phaseLabels = PHASE_LABELS;
 
     private readonly userToggled = signal(false);
     private readonly userOpen = signal(false);
@@ -292,18 +286,12 @@ export class AgentRunCardComponent {
 
     protected get phaseSeverityForRun(): PhaseBadgeSeverity {
         const run = this.run();
-        if (run?.isParked) {
-            return 'warn';
-        }
-        return run ? (this.phaseSeverity[run.phase] ?? 'secondary') : 'secondary';
+        return run ? AgentPhaseView.severity(run) : 'secondary';
     }
 
     protected get phaseLabelForRun(): string {
         const run = this.run();
-        if (run?.isParked) {
-            return 'AGENT.PHASE.PAUSED';
-        }
-        return run ? (this.phaseLabels[run.phase] ?? run.phase) : '';
+        return run ? AgentPhaseView.labelKey(run) : '';
     }
 
     protected onToggle(): void {
