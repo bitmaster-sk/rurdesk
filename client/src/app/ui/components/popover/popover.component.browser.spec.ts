@@ -4,6 +4,7 @@ import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { page, userEvent } from 'vitest/browser';
 import { applyReducedMotionStyles } from 'src/testing/media';
 import { dragSheet, releaseSheet, settledSheet, sheetBackdrop, sheetPane } from 'src/testing/sheet';
+import { FakeVisualViewport } from 'src/testing/visual-viewport';
 import { UiModule } from '../../ui.module';
 import { UiPopoverComponent } from './popover.component';
 // The sheet is styled globally.
@@ -267,6 +268,23 @@ describe('UiPopoverComponent on a phone (browser)', () => {
         expect(panel()!.getBoundingClientRect().width).toBe(390);
     });
 
+    it('stays above the on-screen keyboard while a field of it is being typed in', async () => {
+        const keyboard = new FakeVisualViewport();
+        const restore = keyboard.install();
+        try {
+            open();
+            await settledSheet();
+
+            keyboard.showKeyboard(300);
+            await vi.waitFor(() => expect(sheetPane()!.getBoundingClientRect().bottom).toBe(544));
+
+            keyboard.hideKeyboard();
+            await vi.waitFor(() => expect(sheetPane()!.getBoundingClientRect().bottom).toBe(844));
+        } finally {
+            restore();
+        }
+    });
+
     it('closes on a tap beside it and gives the focus back', async () => {
         const { host, opener } = open();
         await settledSheet();
@@ -277,6 +295,27 @@ describe('UiPopoverComponent on a phone (browser)', () => {
         expect(sheetBackdrop()).toBeNull();
         expect(host.hideCount).toBe(1);
         expect(document.activeElement).toBe(opener);
+    });
+
+    it('stays open through a tap inside a date picker or dialog opened above it', async () => {
+        const { host } = open();
+        await settledSheet();
+        // A date picker or dialog opened from the sheet, which does not watch taps outside itself.
+        const pane = document.createElement('div');
+        pane.className = 'cdk-overlay-pane';
+        const day = document.createElement('button');
+        day.textContent = '12';
+        pane.appendChild(day);
+        document.querySelector('.cdk-overlay-container')!.appendChild(pane);
+        try {
+            day.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
+            day.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+
+            expect(panel()).not.toBeNull();
+            expect(host.hideCount).toBe(0);
+        } finally {
+            pane.remove();
+        }
     });
 
     it('closes on Escape and gives the focus back', async () => {

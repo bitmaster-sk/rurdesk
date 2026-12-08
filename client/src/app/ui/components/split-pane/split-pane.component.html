@@ -69,7 +69,7 @@
 
 <div
     class="ui-split-pane__panel ui-split-pane__panel--end"
-    [attr.inert]="isEndCollapsed() ? '' : null"
+    [attr.inert]="isEndCollapsed() && !isEndOnly() ? '' : null"
     data-testid="split-pane-end"
 >
     <ng-content select="[uiSplitEnd]"></ng-content>

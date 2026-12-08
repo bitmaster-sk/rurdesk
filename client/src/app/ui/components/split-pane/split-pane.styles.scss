@@ -158,3 +158,15 @@ ui-split-pane {
 .ui-split-pane--collapsed-end .ui-split-pane__splitter {
     flex-basis: 14px;
 }
+
+// After the collapse rules, to win over them.
+.ui-split-pane--end-only .ui-split-pane__panel--start,
+.ui-split-pane--end-only .ui-split-pane__splitter {
+    display: none;
+}
+
+.ui-split-pane--end-only .ui-split-pane__panel--end {
+    flex: 1 1 auto;
+    min-width: 0;
+    opacity: 1;
+}

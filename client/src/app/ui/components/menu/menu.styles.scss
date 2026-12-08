@@ -107,6 +107,12 @@
     margin-left: auto;
 }
 
+.ui-menu-item-check {
+    flex-shrink: 0;
+    margin-left: auto;
+    color: var(--ui-color-primary);
+}
+
 // Fingers need 44px.
 @media (max-width: 768px), (pointer: coarse) {
     .ui-menu-item {

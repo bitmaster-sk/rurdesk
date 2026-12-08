@@ -100,8 +100,10 @@ import { UiMenuItem } from './menu-item.model';
                     <button
                         class="ui-menu-item"
                         type="button"
-                        role="menuitem"
                         tabindex="-1"
+                        [class.ui-menu-item--active]="item.isChecked === true"
+                        [attr.role]="item.isChecked === undefined ? 'menuitem' : 'menuitemradio'"
+                        [attr.aria-checked]="item.isChecked ?? null"
                         (click)="onActivate(item)"
                     >
                         <ng-container
@@ -127,6 +129,9 @@ import { UiMenuItem } from './menu-item.model';
                         [value]="item.badge"
                         [severity]="item.badgeSeverity ?? 'secondary'"
                     />
+                }
+                @if (item.isChecked) {
+                    <tabler-icon class="ui-menu-item-check" icon="check" [size]="16" />
                 }
             </ng-template>
         </ng-template>
@@ -308,7 +313,11 @@ export class UiMenuComponent implements OnDestroy {
     /** Live, recursive row set (flattens nested groups) — recomputed each keydown. */
     private rows(): HTMLElement[] {
         const el = this.overlayRef?.overlayElement;
-        return el ? Array.from(el.querySelectorAll<HTMLElement>('[role="menuitem"]')) : [];
+        return el
+            ? Array.from(
+                  el.querySelectorAll<HTMLElement>('[role="menuitem"], [role="menuitemradio"]')
+              )
+            : [];
     }
 
     private disposeOverlay(): void {

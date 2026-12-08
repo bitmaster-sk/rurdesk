@@ -1,4 +1,4 @@
-import { Component } from '@angular/core';
+import { Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { UiModule } from '../../ui.module';
 // The component's styles are global (ui.styles.scss) and not loaded by the test
@@ -10,7 +10,13 @@ const STORAGE_KEY = 'test.split-pane';
 @Component({
     standalone: false,
     template: `
-        <ui-split-pane style="width: 1000px; height: 400px" [storageKey]="storageKey" [minPx]="280">
+        <ui-split-pane
+            style="height: 400px"
+            [style.width.px]="width()"
+            [storageKey]="storageKey"
+            [minPx]="280"
+            [isEndOnly]="isEndOnly()"
+        >
             <div uiSplitStart>start</div>
             <div uiSplitEnd>end</div>
         </ui-split-pane>
@@ -18,6 +24,8 @@ const STORAGE_KEY = 'test.split-pane';
 })
 class HostComponent {
     public readonly storageKey = STORAGE_KEY;
+    public readonly width = signal(1000);
+    public readonly isEndOnly = signal(false);
 }
 
 describe('UiSplitPaneComponent (browser)', () => {
@@ -326,5 +334,55 @@ describe('UiSplitPaneComponent (browser)', () => {
 
         // Allow half-pixel rounding from fractional device-pixel ratios.
         expect(Math.abs(controlsCentreY - splitterCentreY)).toBeLessThanOrEqual(1);
+    });
+
+    describe('end only', () => {
+        const STORED = JSON.stringify({ ratio: 30, collapsed: 'none' });
+
+        it('shows only the end panel', () => {
+            const fixture = TestBed.createComponent(HostComponent);
+            fixture.componentInstance.width.set(390);
+            fixture.componentInstance.isEndOnly.set(true);
+            fixture.detectChanges();
+            const el = fixture.nativeElement as HTMLElement;
+
+            expect(getComputedStyle(startPanel(el)).display).toBe('none');
+            expect(getComputedStyle(splitter(el)).display).toBe('none');
+            expect(endPanel(el).getBoundingClientRect().width).toBe(390);
+        });
+
+        it('shows the end panel even when it was collapsed on a computer', () => {
+            localStorage.setItem(STORAGE_KEY, JSON.stringify({ ratio: 50, collapsed: 'end' }));
+            const fixture = TestBed.createComponent(HostComponent);
+            fixture.componentInstance.width.set(390);
+            fixture.componentInstance.isEndOnly.set(true);
+            fixture.detectChanges();
+            const el = fixture.nativeElement as HTMLElement;
+
+            expect(endPanel(el).getBoundingClientRect().width).toBe(390);
+            expect(getComputedStyle(endPanel(el)).opacity).toBe('1');
+            expect(endPanel(el).hasAttribute('inert')).toBe(false);
+        });
+
+        it('does not touch the stored state', async () => {
+            localStorage.setItem(STORAGE_KEY, STORED);
+            const fixture = TestBed.createComponent(HostComponent);
+            fixture.componentInstance.width.set(390);
+            fixture.componentInstance.isEndOnly.set(true);
+            fixture.detectChanges();
+            await fixture.whenStable();
+            // The observer of the width reports the narrow host.
+            await new Promise(resolve => requestAnimationFrame(resolve));
+
+            fixture.componentInstance.width.set(1000);
+            fixture.componentInstance.isEndOnly.set(false);
+            fixture.detectChanges();
+            await new Promise(resolve => requestAnimationFrame(resolve));
+            fixture.detectChanges();
+            const el = fixture.nativeElement as HTMLElement;
+
+            expect(localStorage.getItem(STORAGE_KEY)).toBe(STORED);
+            expect(Math.round(startPanel(el).getBoundingClientRect().width)).toBe(300);
+        });
     });
 });
