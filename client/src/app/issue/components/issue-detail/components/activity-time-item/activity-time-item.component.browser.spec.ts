@@ -10,7 +10,9 @@ import { AuthStore } from 'src/app/auth/store/auth.store';
 import { Track, TrackAuthor } from 'src/app/shared/tracker/model/track.model';
 import { TrackerService } from 'src/app/shared/tracker/tracker.service';
 import { AvatarStub, TablerIconStub } from 'src/testing/stubs';
+import { page as browser } from 'vitest/browser';
 import { ActivityTimeItemComponent } from './activity-time-item.component';
+import 'src/tailwind.css';
 
 const ME: User = { idUser: 7, name: 'Me', email: 'm@m.sk', colorAvatarBg: '#111' };
 
@@ -41,6 +43,10 @@ class TrackEditFormStub {
     public readonly track = input<Track | null>(null);
     public readonly saved = output<Track>();
     public readonly cancelled = output<void>();
+}
+
+function isShown(node: Element | null): boolean {
+    return !!node && getComputedStyle(node).display !== 'none';
 }
 
 describe('ActivityTimeItemComponent (browser)', () => {
@@ -181,5 +187,47 @@ describe('ActivityTimeItemComponent editing (browser)', () => {
         page.fixture.detectChanges();
 
         expect(page.el.querySelector('app-track-edit-form')).toBeNull();
+    });
+
+    describe('on a phone', () => {
+        beforeEach(async () => browser.viewport(390, 844));
+        afterEach(async () => browser.viewport(1280, 800));
+
+        it('hides the marker and gives the card the whole row', () => {
+            const { el } = render();
+            const item = el.querySelector('.activity-item') as HTMLElement;
+            const card = el.querySelector('.time-card') as HTMLElement;
+
+            expect(isShown(el.querySelector('.activity-marker'))).toBe(false);
+            expect(card.getBoundingClientRect().width).toBe(item.getBoundingClientRect().width);
+        });
+
+        it('shows the clock in the header', () => {
+            const { el } = render();
+
+            expect(isShown(el.querySelector('.time-header tabler-icon[icon="clock"]'))).toBe(true);
+        });
+
+        it('keeps edit and delete in sight and big enough for a finger', () => {
+            const { el } = render();
+
+            expect(getComputedStyle(el.querySelector('.tools') as Element).opacity).toBe('1');
+            for (const id of ['track-edit', 'track-delete']) {
+                const rect = (
+                    el.querySelector(`[data-testid="${id}"]`) as HTMLElement
+                ).getBoundingClientRect();
+                expect(rect.width, id).toBeGreaterThanOrEqual(36);
+                expect(rect.height, id).toBeGreaterThanOrEqual(36);
+            }
+            const item = el.querySelector('.activity-item') as HTMLElement;
+            expect(item.scrollWidth).toBeLessThanOrEqual(item.clientWidth);
+        });
+    });
+
+    it('keeps the marker and no clock in the header above a phone', () => {
+        const { el } = render();
+
+        expect(isShown(el.querySelector('.activity-marker'))).toBe(true);
+        expect(isShown(el.querySelector('.time-header tabler-icon[icon="clock"]'))).toBe(false);
     });
 });

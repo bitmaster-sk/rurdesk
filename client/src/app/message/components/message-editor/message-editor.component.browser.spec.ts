@@ -119,6 +119,21 @@ describe('MessageEditorComponent (contenteditable)', () => {
         expect(host.editor().message()).toBe('hello world');
     });
 
+    it('tells whether there is any text to send', async () => {
+        host.mode = 'edit';
+        host.message = 'hello';
+        await initFixture();
+        expect(host.editor().isEmpty()).toBe(false);
+
+        const el = editorEl(fixture);
+        el.textContent = '   ';
+        placeCaretAtEnd(el);
+        el.dispatchEvent(new Event('input', { bubbles: true }));
+        fixture.detectChanges();
+
+        expect(host.editor().isEmpty()).toBe(true);
+    });
+
     it('hydrates an existing body with a chip in edit mode and round-trips', async () => {
         host.mode = 'edit';
         host.message = 'hello @[Jan](user:1)';

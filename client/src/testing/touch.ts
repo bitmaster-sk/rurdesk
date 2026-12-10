@@ -18,3 +18,21 @@ export function applyTouchQueries(): () => void {
 export function applyTouchStyles(): () => void {
     return applyMediaStyles(COARSE);
 }
+
+/** The visible controls inside `root` smaller than `min` px, named so a failing spec says which. */
+export function smallTargets(root: ParentNode, min = 36): string[] {
+    return [...root.querySelectorAll<HTMLElement>('button, a, [role="button"]')]
+        .filter(target => {
+            const { width, height } = target.getBoundingClientRect();
+            return width > 0 && height > 0 && (width < min || height < min);
+        })
+        .map(target => {
+            const { width, height } = target.getBoundingClientRect();
+            const name =
+                target.dataset['testid'] ??
+                target.getAttribute('aria-label') ??
+                target.textContent?.trim().slice(0, 30) ??
+                target.tagName;
+            return `${name} ${Math.round(width)}x${Math.round(height)}`;
+        });
+}

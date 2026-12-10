@@ -111,6 +111,7 @@ export class MessageEditorComponent implements ControlValueAccessor, AfterViewIn
     // is hydrated from this via an effect (below), never synchronously (would
     // throw NG0951 pre view-init).
     protected readonly text = linkedSignal(() => this.message());
+    public readonly isEmpty = computed(() => this.text().trim() === '');
 
     protected readonly showCodeBlockSelector = signal(false);
 

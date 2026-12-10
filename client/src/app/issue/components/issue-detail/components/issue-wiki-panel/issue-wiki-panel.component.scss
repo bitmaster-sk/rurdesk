@@ -159,3 +159,28 @@
         }
     }
 }
+
+@media (max-width: 768px) {
+    .wiki-panel {
+        &__header,
+        &__row {
+            min-height: 44px;
+        }
+
+        &__actions ::ng-deep .ui-button,
+        &__row ::ng-deep .ui-button {
+            min-width: 36px;
+            min-height: 36px;
+        }
+
+        &__link {
+            display: block;
+            flex: 1 1 auto;
+            min-width: 0;
+            overflow: hidden;
+            line-height: 36px;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+    }
+}

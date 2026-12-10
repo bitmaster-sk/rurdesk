@@ -2,12 +2,12 @@
 @if (barView) {
     @let agent = agentName() ?? ('AGENT.FEEDBACK_BAR.THE_AGENT' | translate);
     <div
-        class="ui-color-text-muted mb-2 flex items-center gap-2 rounded-[var(--ui-radius-md)] border border-[var(--ui-surface-200)] bg-[var(--ui-surface-50)] py-1 pr-1 pl-2 text-sm"
+        class="feedback-bar ui-color-text-muted mb-2 flex items-center gap-2 rounded-[var(--ui-radius-md)] border border-[var(--ui-surface-200)] bg-[var(--ui-surface-50)] py-1 pr-1 pl-2 text-sm"
         role="status"
         data-testid="agent-feedback-bar"
     >
         <tabler-icon icon="robot" [size]="15" class="shrink-0 text-[var(--ui-color-primary)]" />
-        <span class="min-w-0 flex-1 truncate">
+        <span class="feedback-bar__text min-w-0 flex-1 truncate">
             <span data-testid="agent-feedback-bar-text">
                 @if (barView.stageKey) {
                     {{ barView.textKey | translate: { stage: (barView.stageKey | translate) } }}

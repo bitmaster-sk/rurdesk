@@ -1,0 +1,93 @@
+@let none = 'NONE' | translate;
+<div class="head__top">
+    <span class="head__id" data-testid="issue-head-id">#{{ issue().idIssuePublic }}</span>
+    <button
+        type="button"
+        class="head__meta"
+        data-testid="issue-head-meta"
+        aria-haspopup="dialog"
+        [attr.aria-label]="
+            'ISSUE.DETAIL.META_LABEL'
+                | translate
+                    : {
+                          type: issueType()?.name ?? none,
+                          state: state()?.name ?? none,
+                          severity: severity()?.title ?? none
+                      }
+        "
+        (click)="onRequest(Section.Properties, $event)"
+    >
+        @if (issueType(); as type) {
+            <app-issue-type-badge [issueType]="type" size="xs" />
+        }
+        <app-state-badge [state]="state()" size="xs" />
+        <span class="head__severity">
+            <app-severity-circle [color]="severity()?.color" [size]="0.6" />
+            {{ severity()?.title ?? none }}
+        </span>
+    </button>
+</div>
+
+<h1 class="head__title">{{ issue().title }}</h1>
+
+<div class="head__status">
+    @if (assignee(); as user) {
+        <button
+            type="button"
+            class="head__who"
+            data-testid="issue-head-assignee"
+            aria-haspopup="dialog"
+            [attr.aria-label]="'ISSUE.DETAIL.ASSIGNEE_LABEL' | translate: { name: user.name }"
+            (click)="onRequest(Section.Properties, $event)"
+        >
+            <app-avatar
+                [height]="1.25"
+                [width]="1.25"
+                [disabled]="user.isActive === false"
+                [name]="user.name"
+                [bgColor]="user.colorAvatarBg"
+                [manualInitials]="user.avatarInitials"
+            />
+            <span class="head__name">{{ user.name }}</span>
+        </button>
+    } @else {
+        <button
+            type="button"
+            class="head__who"
+            data-testid="issue-head-assignee"
+            aria-haspopup="dialog"
+            (click)="onRequest(Section.Properties, $event)"
+        >
+            <span class="head__nobody" aria-hidden="true">?</span>
+            <span class="head__name">{{ 'KANBAN.UNASSIGNED' | translate }}</span>
+        </button>
+    }
+    @if (issue().idsTag?.length) {
+        <span class="head__tags">
+            <app-issue-tags [idsTag]="issue().idsTag" [max]="2" />
+        </span>
+    }
+</div>
+
+<div class="head__actions">
+    <button
+        type="button"
+        class="ui-button ui-button--outlined ui-button--secondary ui-button--small"
+        data-testid="issue-head-description"
+        aria-haspopup="dialog"
+        (click)="onRequest(Section.Description, $event)"
+    >
+        <tabler-icon icon="file-text" [size]="16" />
+        {{ 'DESCRIPTION' | translate }}
+    </button>
+    <button
+        type="button"
+        class="ui-button ui-button--outlined ui-button--secondary ui-button--small"
+        data-testid="issue-head-details"
+        aria-haspopup="dialog"
+        (click)="onRequest(Section.Properties, $event)"
+    >
+        <tabler-icon icon="adjustments-horizontal" [size]="16" />
+        {{ 'ISSUE.DETAIL.DETAILS' | translate }}
+    </button>
+</div>

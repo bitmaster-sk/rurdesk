@@ -158,3 +158,34 @@
         border-top: 1px solid var(--ui-surface-200);
     }
 }
+
+@media (max-width: 768px) {
+    .card-summary {
+        flex-wrap: wrap;
+        min-height: 44px;
+
+        .title {
+            flex: 1 1 auto;
+            min-width: 0;
+        }
+
+        .summary-actions {
+            flex: 0 1 auto;
+            flex-wrap: wrap;
+            justify-content: flex-end;
+            min-width: 0;
+            max-width: 100%;
+
+            ::ng-deep .ui-button {
+                max-width: 100%;
+                min-height: 36px;
+            }
+        }
+
+        .awaiting-input-hint {
+            min-width: 0;
+            white-space: normal;
+            overflow-wrap: anywhere;
+        }
+    }
+}

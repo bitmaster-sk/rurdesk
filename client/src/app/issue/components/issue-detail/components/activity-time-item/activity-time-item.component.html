@@ -5,6 +5,7 @@
     </div>
     <div class="time-card" [class.time-card--editing]="isEditing()">
         <div class="time-header">
+            <tabler-icon class="phone-only time-kind" icon="clock" [size]="14" />
             <span class="label">Time logged</span>
             <span class="timestamp">{{ track().endAt | date: 'medium' }}</span>
             <span class="tools">

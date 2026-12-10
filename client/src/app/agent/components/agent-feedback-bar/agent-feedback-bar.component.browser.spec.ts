@@ -9,7 +9,10 @@ import { UiTooltipDirective } from '../../../ui/directives/tooltip.directive';
 import { AgentPhase } from '../../model/agent-phase.enum';
 import { AgentRun } from '../../model/agent-run.model';
 import { AgentFeedback } from '../../entity/agent-feedback.entity';
+import { page } from 'vitest/browser';
 import { AgentFeedbackBarComponent } from './agent-feedback-bar.component';
+import 'src/tailwind.css';
+import 'src/styles.scss';
 
 const NOTHING_NEW: AgentFeedback = { comments: 0, replies: 0, threads: 0 };
 const SIX_NEW: AgentFeedback = { comments: 2, replies: 4, threads: 2 };
@@ -148,5 +151,23 @@ describe('AgentFeedbackBarComponent (browser)', () => {
             .query(By.css('[data-testid="agent-feedback-send"]'))
             .injector.get(UiTooltipDirective);
         expect(tooltip.uiTooltip()).toBe('AGENT.FEEDBACK_BAR.BREAKDOWN');
+    });
+
+    it('wraps on a narrow phone instead of cutting its text', async () => {
+        await page.viewport(320, 700);
+        render(waitingPlan(), SIX_NEW);
+        const bar = find('agent-feedback-bar') as HTMLElement;
+        const text = bar.querySelector('.feedback-bar__text') as HTMLElement;
+
+        expect(text.scrollWidth).toBeLessThanOrEqual(text.clientWidth);
+        for (const id of ['agent-feedback-approve-anyway', 'agent-feedback-send']) {
+            const button = (find(id) as HTMLElement).querySelector('button') as HTMLElement;
+            expect(button.getBoundingClientRect().right, id).toBeLessThanOrEqual(
+                bar.getBoundingClientRect().right
+            );
+            expect(button.getBoundingClientRect().height, id).toBeGreaterThanOrEqual(36);
+        }
+        expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(window.innerWidth);
+        await page.viewport(1280, 800);
     });
 });

@@ -1,56 +1,41 @@
 <div class="feed-container">
     <div class="feed-header">
-        <span class="feed-title">Activity</span>
-        <button
-            type="button"
-            class="chip"
-            [class.active]="activeFilters().size === 0"
-            [attr.aria-pressed]="activeFilters().size === 0"
-            (click)="setFilter('all')"
-        >
-            All
-        </button>
-        <button
-            type="button"
-            class="chip"
-            [class.active]="activeFilters().has('comment')"
-            [attr.aria-pressed]="activeFilters().has('comment')"
-            (click)="setFilter('comment')"
-        >
-            <tabler-icon icon="message" [size]="14" />
-            Comments
-        </button>
-        <button
-            type="button"
-            class="chip"
-            [class.active]="activeFilters().has('time')"
-            [attr.aria-pressed]="activeFilters().has('time')"
-            (click)="setFilter('time')"
-        >
-            <tabler-icon icon="clock" [size]="14" />
-            Time
-        </button>
-        <button
-            type="button"
-            class="chip"
-            [class.active]="activeFilters().has('attachment')"
-            [attr.aria-pressed]="activeFilters().has('attachment')"
-            (click)="setFilter('attachment')"
-        >
-            <tabler-icon icon="paperclip" [size]="14" />
-            Attachments
-        </button>
-        <button
-            type="button"
-            class="chip"
-            data-testid="filter-history"
-            [class.active]="activeFilters().has('history')"
-            [attr.aria-pressed]="activeFilters().has('history')"
-            (click)="setFilter('history')"
-        >
-            <tabler-icon icon="history" [size]="14" />
-            {{ 'ISSUE.HISTORY.FILTER' | translate }}
-        </button>
+        <span class="feed-title">{{ 'ISSUE.DETAIL.ACTIVITY' | translate }}</span>
+        @if (isPhone()) {
+            @let activeFilter = activeFilterOption().labelKey | translate;
+            <button
+                type="button"
+                class="filter-button"
+                data-testid="feed-filter"
+                aria-haspopup="menu"
+                [attr.aria-expanded]="filterSheet.isOpen()"
+                [attr.aria-label]="
+                    'ISSUE.DETAIL.FILTER_LABEL' | translate: { filter: activeFilter }
+                "
+                (click)="filterSheet.toggle($event)"
+            >
+                <tabler-icon icon="filter" [size]="14" />
+                {{ activeFilter }}
+                <tabler-icon icon="chevron-down" [size]="14" />
+            </button>
+            <ui-menu #filterSheet [model]="filterMenu()" />
+        } @else {
+            @for (option of filterOptions; track option.type) {
+                <button
+                    type="button"
+                    class="chip"
+                    [attr.data-testid]="'filter-' + option.type"
+                    [class.active]="isFilterOn(option.type)"
+                    [attr.aria-pressed]="isFilterOn(option.type)"
+                    (click)="setFilter(option.type)"
+                >
+                    @if (option.icon) {
+                        <tabler-icon [icon]="option.icon" [size]="14" />
+                    }
+                    {{ option.labelKey | translate }}
+                </button>
+            }
+        }
     </div>
 
     <div class="feed-scroll" #scrollContainer>

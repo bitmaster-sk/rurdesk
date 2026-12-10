@@ -6,7 +6,7 @@ import { Component, input, output } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { FormsModule } from '@angular/forms';
 import { RouterModule, provideRouter } from '@angular/router';
-import { TranslateModule } from '@ngx-translate/core';
+import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { Subject, of } from 'rxjs';
 import { ToastNotificationService } from 'src/app/core/toast-notification.service';
 import { SkillApi } from 'src/app/shared/api/skill.api.service';
@@ -28,6 +28,11 @@ import { AgentStageCardComponent } from '../agent-stage-card/agent-stage-card.co
 import { AgentStagePlanFormComponent } from '../agent-stage-plan-form/agent-stage-plan-form.component';
 import { RunWikiStageComponent } from '../run-wiki-stage/run-wiki-stage.component';
 import { AgentRunCardComponent } from './agent-run-card.component';
+import { page as browser } from 'vitest/browser';
+import { smallTargets } from 'src/testing/touch';
+import en from 'src/assets/i18n/en.json';
+import 'src/tailwind.css';
+import 'src/styles.scss';
 
 @Component({ selector: 'app-run-recovery-banner', template: '', standalone: true })
 class RunRecoveryBannerStub {
@@ -169,6 +174,60 @@ describe('AgentRunCardComponent', () => {
     it('offers a cancel action while the run is still in progress', () => {
         const el = renderWithPhase(AgentPhase.InProgress);
         expect(el.querySelectorAll('.summary-actions button').length).toBe(1);
+    });
+
+    it('fits a phone: no overflow, a head and stages a finger can hit', async () => {
+        await browser.viewport(320, 700);
+        // Real texts: the keys are long words that no phone would have to fit.
+        const translate = TestBed.inject(TranslateService);
+        translate.setTranslation('en', en);
+        translate.use('en');
+        const host = fixture.nativeElement as HTMLElement;
+        host.style.width = '288px';
+        const stages = [
+            'brainstorming',
+            'design',
+            'implementation_plan',
+            'implementation',
+            'review'
+        ];
+        fixture.componentRef.setInput(
+            'run',
+            Fixtures.agentRun({
+                idRun: 1,
+                phase: AgentPhase.AwaitingInput,
+                startedAt: '2026-08-24T10:00:00Z',
+                stagePlan: { stages: stages.map(name => ({ name, skippable: true, skip: false })) },
+                stages: stages.map((stage, index) =>
+                    Fixtures.stageProgress({
+                        stage,
+                        status: index < 2 ? 'done' : index === 2 ? 'active' : 'pending'
+                    })
+                )
+            })
+        );
+        fixture.detectChanges();
+        (host.querySelector('.card-summary') as HTMLElement).click();
+        fixture.detectChanges();
+        await fixture.whenStable();
+        const card = host.querySelector('.agent-run-card') as HTMLElement;
+        const heads = [...host.querySelectorAll<HTMLElement>('.stage-card__head')];
+
+        expect(card.scrollWidth).toBeLessThanOrEqual(card.clientWidth);
+        expect(card.getBoundingClientRect().right).toBeLessThanOrEqual(288);
+        expect(
+            (host.querySelector('.card-summary') as HTMLElement).getBoundingClientRect().height
+        ).toBeGreaterThanOrEqual(44);
+        expect(heads.length).toBe(5);
+        for (const head of heads) {
+            expect(head.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
+        }
+        expect(smallTargets(host.querySelector('.summary-actions') as HTMLElement)).toEqual([]);
+        const kpis = host.querySelector('.run-summary__kpis');
+        if (kpis) {
+            expect(getComputedStyle(kpis).gridTemplateColumns.split(' ').length).toBe(2);
+        }
+        await browser.viewport(1280, 800);
     });
 
     describe('parked run', () => {

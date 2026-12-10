@@ -102,3 +102,13 @@
         opacity: 1;
     }
 }
+
+@media (max-width: 768px) {
+    .activity-item {
+        gap: 0;
+    }
+
+    .activity-marker {
+        display: none;
+    }
+}

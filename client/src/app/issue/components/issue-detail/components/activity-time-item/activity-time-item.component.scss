@@ -173,3 +173,52 @@
     text-decoration: underline;
     text-underline-offset: 2px;
 }
+
+.phone-only {
+    display: none;
+}
+
+@media (max-width: 768px) {
+    .activity-item {
+        gap: 0;
+    }
+
+    .activity-marker {
+        display: none;
+    }
+
+    .phone-only {
+        display: inline-flex;
+        flex-shrink: 0;
+    }
+
+    .time-kind {
+        color: var(--ui-blue-500);
+    }
+
+    .time-card {
+        min-width: 0;
+
+        .time-header {
+            gap: var(--ui-space-s);
+        }
+
+        // A finger has no hover: the tools stay in sight.
+        .time-header .tools {
+            max-width: none;
+            margin-left: var(--ui-space-s);
+            overflow: visible;
+            opacity: 1;
+            pointer-events: auto;
+        }
+
+        .time-body {
+            flex-wrap: wrap;
+        }
+    }
+
+    .tool-btn {
+        width: 36px;
+        height: 36px;
+    }
+}

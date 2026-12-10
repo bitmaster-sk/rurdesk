@@ -16,6 +16,7 @@
  *   CAPTURE_PASSWORD  login password        (default kreslo)
  *   CAPTURE_PROJECT   project id            (default 1)
  *   CAPTURE_ISSUE     public issue id for the detail shot (optional)
+ *   CAPTURE_PHONE_ISSUE  public issue id for the phone detail shot (default: the demo issue)
  *   CAPTURE_RELEASE_PROJECT  project id for the release shots (default CAPTURE_PROJECT)
  *   CAPTURE_RELEASE   release id for the release notes shot (default: newest released)
  *
@@ -49,6 +50,7 @@ const USER2_NAME = process.env.CAPTURE_USER2_NAME || "Robert Stark";
 // demo issue (public id) the mutating shots act on; split can target its own
 const DEMO_ISSUE = process.env.CAPTURE_DEMO_ISSUE || "20";
 const SPLIT_ISSUE = process.env.CAPTURE_SPLIT_ISSUE || DEMO_ISSUE;
+const PHONE_ISSUE = process.env.CAPTURE_PHONE_ISSUE || DEMO_ISSUE;
 const TAG_QUERY = process.env.CAPTURE_TAG_QUERY || "ne";
 const RELEASE_PROJECT = process.env.CAPTURE_RELEASE_PROJECT || PROJECT;
 const RELEASE = process.env.CAPTURE_RELEASE || "";
@@ -600,6 +602,41 @@ const SHOTS = [
                 return shots;
             });
             await shootScreens(page, screens, 390, "table-phone.png");
+        },
+    },
+
+    {
+        id: "issue-detail-phone",
+        file: "issue-detail-phone.png",
+        kind: "png",
+        desc: "Phone: a task as a conversation, and its Details sheet",
+        run: async (page) => {
+            const viewport = { width: 390, height: 844 };
+            const screens = await onTouchDevice(page, viewport, async (phone) => {
+                const shots = [];
+                const shot = async () => {
+                    await settle(phone);
+                    shots.push(await phone.screenshot());
+                };
+                await gotoApp(
+                    phone,
+                    `${BASE}/project/${PROJECT}/issue/${PHONE_ISSUE}`,
+                );
+                await shot();
+                await phone.getByTestId("issue-head-details").tap();
+                await shot();
+                // A task without an agent run and a pull request has no Development.
+                const development = phone.getByTestId(
+                    "issue-details-seg-development",
+                );
+                const last = (await development.count())
+                    ? development
+                    : phone.getByTestId("issue-details-seg-related");
+                await last.tap();
+                await shot();
+                return shots;
+            });
+            await shootScreens(page, screens, 390, "issue-detail-phone.png");
         },
     },
 

@@ -114,3 +114,30 @@
         }
     }
 }
+
+.phone-only {
+    display: none;
+}
+
+@media (max-width: 768px) {
+    .activity-item {
+        gap: 0;
+    }
+
+    .activity-marker {
+        display: none;
+    }
+
+    .phone-only {
+        display: inline-flex;
+        flex-shrink: 0;
+    }
+
+    .history-kind {
+        color: var(--ui-color-text-muted);
+    }
+
+    .history-card .history-header {
+        flex-wrap: wrap;
+    }
+}

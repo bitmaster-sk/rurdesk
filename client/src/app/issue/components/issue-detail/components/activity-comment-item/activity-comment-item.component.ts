@@ -23,6 +23,7 @@ import { MessageSegmentParser } from 'src/app/shared/mention/message-segment.par
 import { AnchorDraft, AnchorThread } from 'src/app/issue/entity/anchor-thread.entity';
 import { AnchorHighlight } from 'src/app/shared/mention/message-body/anchor-dom';
 import { AnchorSelectionReader } from 'src/app/shared/mention/message-body/anchor-selection';
+import { UiViewportService } from 'src/app/ui/service/ui-viewport.service';
 
 /** Highlight key of a thread that is still being written. */
 const DRAFT_THREAD = 0;
@@ -30,6 +31,9 @@ const DRAFT_THREAD = 0;
 /** Where the floating reply button sits, relative to the comment card. */
 interface SelectionReply {
     draft: AnchorDraft;
+    /** Under the selection and in the middle of the card, not above the selection: a phone
+     *  puts its own menu there. */
+    isBelow: boolean;
     left: number;
     top: number;
 }
@@ -181,7 +185,14 @@ export class ActivityCommentItemComponent {
         return byEnd;
     });
 
+    /** How long a selection made with a finger must rest before it is read. A tap on the reply
+     *  button drops the selection too, and its click lands sooner than this. */
+    private static readonly touchSelectionRestMs = 300;
+
     protected readonly selectionReply = signal<SelectionReply | null>(null);
+
+    private readonly viewport = inject(UiViewportService);
+    private selectionTimer: ReturnType<typeof setTimeout> | null = null;
 
     private readonly bodyHost = viewChild<ElementRef<HTMLElement>>('bodyHost');
     private readonly card = viewChild<ElementRef<HTMLElement>>('card');
@@ -192,18 +203,46 @@ export class ActivityCommentItemComponent {
         const document = inject(DOCUMENT);
         document.addEventListener('mouseup', this.onSelectionEnd);
         document.addEventListener('keyup', this.onSelectionEnd);
+        document.addEventListener('selectionchange', this.onSelectionChange);
         inject(DestroyRef).onDestroy(() => {
             document.removeEventListener('mouseup', this.onSelectionEnd);
             document.removeEventListener('keyup', this.onSelectionEnd);
+            document.removeEventListener('selectionchange', this.onSelectionChange);
+            this.clearSelectionTimer();
         });
     }
 
-    private readonly onSelectionEnd = (): void => {
-        const host = this.bodyHost()?.nativeElement;
-        const anchorNode = window.getSelection()?.anchorNode ?? null;
-        if (!this.selectionReply() && !(host && anchorNode && host.contains(anchorNode))) {
+    /** A finger ends its selection with no mouseup, so on a phone the change itself is the cue. */
+    private readonly onSelectionChange = (): void => {
+        if (!this.viewport.isPhone() || !this.concernsSelection()) {
             return;
         }
+        this.clearSelectionTimer();
+        this.selectionTimer = setTimeout(
+            this.onSelectionEnd,
+            ActivityCommentItemComponent.touchSelectionRestMs
+        );
+    };
+
+    private clearSelectionTimer(): void {
+        if (this.selectionTimer !== null) {
+            clearTimeout(this.selectionTimer);
+            this.selectionTimer = null;
+        }
+    }
+
+    /** Whether the selection is in this message, or this message still offers a reply to one. */
+    private concernsSelection(): boolean {
+        const host = this.bodyHost()?.nativeElement;
+        const anchorNode = window.getSelection()?.anchorNode ?? null;
+        return !!this.selectionReply() || (!!host && !!anchorNode && host.contains(anchorNode));
+    }
+
+    private readonly onSelectionEnd = (): void => {
+        if (!this.concernsSelection()) {
+            return;
+        }
+        const host = this.bodyHost()?.nativeElement;
         const card = this.card()?.nativeElement;
         const selection = host
             ? AnchorSelectionReader.read(window.getSelection(), host, 'app-anchor-thread')
@@ -213,7 +252,9 @@ export class ActivityCommentItemComponent {
             return;
         }
         const cardRect = card.getBoundingClientRect();
+        const isBelow = this.viewport.isPhone();
         this.selectionReply.set({
+            isBelow,
             draft: {
                 idParentMessage: this.message().idMessage,
                 lineStart: selection.lineStart,
@@ -221,7 +262,7 @@ export class ActivityCommentItemComponent {
                 quote: selection.quote
             },
             left: selection.rect.left + selection.rect.width / 2 - cardRect.left,
-            top: selection.rect.top - cardRect.top
+            top: (isBelow ? selection.rect.bottom : selection.rect.top) - cardRect.top
         });
     };
 
@@ -230,6 +271,7 @@ export class ActivityCommentItemComponent {
         if (!reply) {
             return;
         }
+        this.clearSelectionTimer();
         this.selectionReply.set(null);
         window.getSelection()?.removeAllRanges();
         this.anchorRequest.emit(reply.draft);

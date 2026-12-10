@@ -9,7 +9,7 @@ describe('MobileLocation', () => {
         ['/project/1/issue/view/kanban', MobileTab.Tasks, 'HOME.BOARD'],
         ['/project/1/issue/view/calendar?x=1', MobileTab.Tasks, 'HOME.CALENDAR'],
         ['/project/1/issue/view/gantt#a', MobileTab.Tasks, 'HOME.GANTT'],
-        ['/project/1/issue/12', MobileTab.Tasks, 'HOME.TASKS'],
+        ['/project/1/issue/0', MobileTab.Tasks, 'HOME.TASKS'],
         ['/project/1/wiki', MobileTab.Wiki, 'HOME.WIKI'],
         ['/project/1/wiki/project/intro', MobileTab.Wiki, 'HOME.WIKI'],
         ['/message/list', MobileTab.Messages, 'HOME.MESSAGES'],
@@ -52,6 +52,28 @@ describe('MobileLocation', () => {
     ])('tells whether %s brings the only header of the screen', (url, hasOwnHeader) => {
         expect(MobileLocation.of(url).hasOwnHeader).toBe(hasOwnHeader);
     });
+
+    it.each(['/project/1/issue/12', '/project/1/issue/12?x=1', '/project/1/issue/12#c5'])(
+        'takes the open task %s for a conversation with its own header',
+        url => {
+            expect(MobileLocation.of(url)).toMatchObject({
+                tab: MobileTab.Tasks,
+                titleKey: 'HOME.TASKS',
+                hasOwnHeader: true,
+                isConversation: true
+            });
+        }
+    );
+
+    it.each(['/project/1/issue/0', '/project/1/issue/view/table'])(
+        'leaves %s under the top bar of the shell',
+        url => {
+            expect(MobileLocation.of(url)).toMatchObject({
+                hasOwnHeader: false,
+                isConversation: false
+            });
+        }
+    );
 
     it('knows the open view of the tasks', () => {
         expect(MobileLocation.of('/project/1/issue/view/gantt').issueView).toBe(

@@ -1,6 +1,6 @@
 ---
 title: User Guide
-description: Install, configure and operate the AI-native work management platform.
+description: Install, configure and operate RuRdesk.
 ---
 
 # User Guide

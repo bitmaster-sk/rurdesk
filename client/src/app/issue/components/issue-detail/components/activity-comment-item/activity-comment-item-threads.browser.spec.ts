@@ -2,6 +2,7 @@ import { Component, input } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { MarkdownModule } from 'ngx-markdown';
 import { TranslateModule } from '@ngx-translate/core';
+import { page } from 'vitest/browser';
 import { MARKDOWN_MARKED_OPTIONS } from 'src/app/shared/markdown/marked-options';
 import { MARKDOWN_MENTION_EXTENSION } from 'src/app/shared/markdown/mention-extension';
 import { UiModule } from 'src/app/ui/ui.module';
@@ -511,6 +512,92 @@ describe('ActivityCommentItemComponent anchored threads (browser)', () => {
             other.dispatchEvent(new MouseEvent('mouseup', { bubbles: true }));
             fixture.detectChanges();
             other.remove();
+
+            expect(el.querySelector('[data-testid="anchor-selection-reply"]')).toBeNull();
+        });
+
+        describe('with a finger, which ends no selection with a mouseup', () => {
+            beforeEach(() => page.viewport(390, 844));
+            afterEach(() => page.viewport(1280, 800));
+
+            const replyButton = (el: HTMLElement): HTMLElement | null =>
+                el.querySelector<HTMLElement>('[data-testid="anchor-selection-reply"]');
+
+            /** Selects like a long press does: the selection changes, no mouse event follows. */
+            function touchSelect(el: HTMLElement, text: string, part: string): Range {
+                const node = textNode(el, text);
+                const range = document.createRange();
+                range.setStart(node, node.data.indexOf(part));
+                range.setEnd(node, node.data.indexOf(part) + part.length);
+                window.getSelection()!.removeAllRanges();
+                window.getSelection()!.addRange(range);
+                return range;
+            }
+
+            it('offers the reply under the selection, clear of the menu the phone puts above it', async () => {
+                const { fixture, el } = await render('First line of text');
+
+                const range = touchSelect(el, 'First line', 'line');
+                await vi.waitFor(() => {
+                    fixture.detectChanges();
+                    expect(replyButton(el)).not.toBeNull();
+                });
+
+                const button = replyButton(el)!.getBoundingClientRect();
+                expect(button.top).toBeGreaterThanOrEqual(range.getBoundingClientRect().bottom);
+                expect(button.height).toBeGreaterThanOrEqual(40);
+                expect(button.left).toBeGreaterThanOrEqual(0);
+                expect(button.right).toBeLessThanOrEqual(390);
+            });
+
+            it('still anchors the reply when the tap on the button has cleared the selection', async () => {
+                const { fixture, el } = await render('First line of text');
+                let requested: AnchorDraft | null = null;
+                fixture.componentInstance.anchorRequest.subscribe(draft => (requested = draft));
+                touchSelect(el, 'First line', 'line');
+                await vi.waitFor(() => {
+                    fixture.detectChanges();
+                    expect(replyButton(el)).not.toBeNull();
+                });
+
+                // A phone drops the selection at the tap, before the click reaches the button.
+                window.getSelection()!.removeAllRanges();
+                await new Promise(resolve => setTimeout(resolve, 50));
+                fixture.detectChanges();
+                replyButton(el)?.click();
+
+                expect(requested).toEqual(
+                    expect.objectContaining({ lineStart: 1, lineEnd: 1, quote: 'line' })
+                );
+            });
+
+            it('takes the offer away once the selection is gone for good', async () => {
+                const { fixture, el } = await render('First line of text');
+                touchSelect(el, 'First line', 'line');
+                await vi.waitFor(() => {
+                    fixture.detectChanges();
+                    expect(replyButton(el)).not.toBeNull();
+                });
+
+                window.getSelection()!.removeAllRanges();
+
+                await vi.waitFor(() => {
+                    fixture.detectChanges();
+                    expect(replyButton(el)).toBeNull();
+                });
+            });
+        });
+
+        it('does not offer a reply in the middle of a drag with the mouse', async () => {
+            const { fixture, el } = await render('First line of text');
+            const node = textNode(el, 'First line');
+            const range = document.createRange();
+            range.setStart(node, 0);
+            range.setEnd(node, 'First'.length);
+            window.getSelection()!.removeAllRanges();
+            window.getSelection()!.addRange(range);
+            await new Promise(resolve => setTimeout(resolve, 500));
+            fixture.detectChanges();
 
             expect(el.querySelector('[data-testid="anchor-selection-reply"]')).toBeNull();
         });

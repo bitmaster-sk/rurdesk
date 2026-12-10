@@ -32,6 +32,7 @@ interface SplitPaneState {
         '[class.ui-split-pane--collapsed-start]': 'collapsed() === Collapsed.Start',
         '[class.ui-split-pane--collapsed-end]': 'collapsed() === Collapsed.End',
         '[class.ui-split-pane--dragging]': 'isDragging()',
+        '[class.ui-split-pane--end-only]': 'isEndOnly()',
         '[style.--ui-split-pane-min.px]': 'minPx()'
     }
 })
@@ -47,11 +48,19 @@ export class UiSplitPaneComponent implements OnInit, OnDestroy {
     ];
 
     private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
-    private readonly resizeObserver = new ResizeObserver(() => this.setRatio(this.ratio(), false));
+    // End only has no split to keep inside the limits; clamping it to the narrow host
+    // would lose the ratio the user set on a wide one.
+    private readonly resizeObserver = new ResizeObserver(() => {
+        if (!this.isEndOnly()) {
+            this.setRatio(this.ratio(), false);
+        }
+    });
     private grabOffset = 0;
 
     public readonly storageKey = input<string | null>(null);
     public readonly minPx = input(280);
+    /** Only the end panel, over the whole width: a phone has no room for two. */
+    public readonly isEndOnly = input(false);
     public readonly defaultRatio = input(50);
     public readonly label = input('Panel width');
     public readonly collapseStartLabel = input('Collapse left panel');
@@ -113,7 +122,11 @@ export class UiSplitPaneComponent implements OnInit, OnDestroy {
     public ngOnInit(): void {
         const restored = this.readState();
         this.collapsed.set(restored?.collapsed ?? SplitCollapsed.None);
-        this.setRatio(restored?.ratio ?? this.defaultRatio(), false);
+        if (this.isEndOnly()) {
+            this.ratio.set(restored?.ratio ?? this.defaultRatio());
+        } else {
+            this.setRatio(restored?.ratio ?? this.defaultRatio(), false);
+        }
         // Observes the host, not the window: the pane also narrows when a sidebar
         // toggles, which never fires a window resize.
         this.resizeObserver.observe(this.host.nativeElement);

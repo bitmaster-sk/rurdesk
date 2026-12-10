@@ -76,3 +76,27 @@
         white-space: pre-wrap;
     }
 }
+
+.phone-only {
+    display: none;
+}
+
+@media (max-width: 768px) {
+    .activity-item {
+        gap: 0;
+    }
+
+    .activity-marker {
+        display: none;
+    }
+
+    .phone-only {
+        display: inline-flex;
+        flex-shrink: 0;
+    }
+
+    .proposal-card .proposal-header {
+        flex-wrap: wrap;
+        column-gap: var(--ui-space);
+    }
+}

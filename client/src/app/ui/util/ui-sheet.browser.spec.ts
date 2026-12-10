@@ -2,34 +2,20 @@ import { Overlay, OverlayRef } from '@angular/cdk/overlay';
 import { DomPortal } from '@angular/cdk/portal';
 import { TestBed } from '@angular/core/testing';
 import { page } from 'vitest/browser';
+import { FakeVisualViewport } from 'src/testing/visual-viewport';
 import { UiSheet } from './ui-sheet';
 // The sheet is styled globally.
 import 'src/styles.scss';
 
-/** Stands in for the visual viewport, which only an on-screen keyboard shrinks. */
-class FakeVisualViewport extends EventTarget {
-    public height = 844;
-    public offsetTop = 0;
-
-    public showKeyboard(height: number): void {
-        this.height = 844 - height;
-        this.dispatchEvent(new Event('resize'));
-    }
-
-    public hideKeyboard(): void {
-        this.height = 844;
-        this.dispatchEvent(new Event('resize'));
-    }
-}
-
 describe('UiSheet.followKeyboard', () => {
     let fake: FakeVisualViewport;
     let ref: OverlayRef;
+    let restoreViewport: () => void;
 
     beforeEach(async () => {
         await page.viewport(390, 844);
         fake = new FakeVisualViewport();
-        Object.defineProperty(window, 'visualViewport', { configurable: true, get: () => fake });
+        restoreViewport = fake.install();
         const overlay = TestBed.inject(Overlay);
         ref = overlay.create(UiSheet.config(overlay));
         const content = document.createElement('div');
@@ -40,8 +26,7 @@ describe('UiSheet.followKeyboard', () => {
 
     afterEach(async () => {
         ref.dispose();
-        // Drops the own property, so the real one of the prototype shows again.
-        delete (window as { visualViewport?: unknown }).visualViewport;
+        restoreViewport();
         await page.viewport(1280, 800);
     });
 

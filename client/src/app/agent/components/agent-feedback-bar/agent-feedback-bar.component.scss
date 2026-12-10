@@ -1,0 +1,16 @@
+@media (max-width: 768px) {
+    .feedback-bar {
+        flex-wrap: wrap;
+        justify-content: flex-end;
+    }
+
+    .feedback-bar__text {
+        flex: 1 1 12rem;
+        overflow: visible;
+        white-space: normal;
+    }
+
+    .feedback-bar ::ng-deep .ui-button {
+        min-height: 36px;
+    }
+}

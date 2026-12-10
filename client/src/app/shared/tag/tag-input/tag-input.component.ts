@@ -5,6 +5,7 @@ import {
     computed,
     effect,
     forwardRef,
+    inject,
     input,
     output,
     signal,
@@ -14,6 +15,7 @@ import {
 import { ControlValueAccessor, NG_VALUE_ACCESSOR } from '@angular/forms';
 import { CreateTagReq, Tag } from 'src/app/tag/model/tag.model';
 import { TAG_NAME_MAX_LENGTH } from 'src/app/tag/constants/tag.constants';
+import { UiViewportService } from 'src/app/ui/service/ui-viewport.service';
 
 interface TagSuggestion {
     tag: Tag;
@@ -38,6 +40,9 @@ export class TagInputComponent implements ControlValueAccessor {
     private readonly maxSuggestions = 8;
 
     protected readonly nameMaxLength = TAG_NAME_MAX_LENGTH;
+
+    private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+    private readonly viewport = inject(UiViewportService);
 
     private readonly queryInput = viewChild.required<ElementRef<HTMLInputElement>>('queryInput');
 
@@ -113,6 +118,12 @@ export class TagInputComponent implements ControlValueAccessor {
         effect(() => {
             const color = this.defaultColor();
             untracked(() => this.createColor.set(color));
+        });
+        // Above the on-screen keyboard little room is left, so the suggestions get all of it.
+        effect(() => {
+            if (this.isPanelVisible() && untracked(this.viewport.isPhone)) {
+                this.host.nativeElement.scrollIntoView({ block: 'start' });
+            }
         });
     }
 

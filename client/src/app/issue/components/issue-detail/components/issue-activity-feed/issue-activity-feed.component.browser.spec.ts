@@ -268,7 +268,13 @@ describe('IssueActivityFeedComponent mentionCandidates (browser)', () => {
         const chips = [...fixture.nativeElement.querySelectorAll('.chip')].map(
             (chip: HTMLElement) => chip.textContent.trim()
         );
-        expect(chips).toEqual(['All', 'Comments', 'Time', 'Attachments', 'ISSUE.HISTORY.FILTER']);
+        expect(chips).toEqual([
+            'ISSUE.DETAIL.FILTER_ALL',
+            'ISSUE.DETAIL.FILTER_COMMENTS',
+            'ISSUE.DETAIL.FILTER_TIME',
+            'ISSUE.DETAIL.FILTER_ATTACHMENTS',
+            'ISSUE.HISTORY.FILTER'
+        ]);
     });
 
     it('shows only comments with attachments when the attachment chip is on', async () => {

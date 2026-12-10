@@ -826,6 +826,24 @@
         }
     },
     "ISSUE": {
+        "DETAIL": {
+            "BACK": "Back to tasks",
+            "ACTIONS": "Task actions",
+            "DETAILS": "Details",
+            "CLOSE": "Close details",
+            "PROPERTIES": "Properties",
+            "DEVELOPMENT": "Development",
+            "RELATED": "Related",
+            "META_LABEL": "Type {{type}}, state {{state}}, severity {{severity}}. Edit in Details",
+            "ASSIGNEE_LABEL": "Assigned to {{name}}. Edit in Details",
+            "RUN_LABEL": "Agent run: {{phase}}. Open the run",
+            "ACTIVITY": "Activity",
+            "FILTER_LABEL": "Show: {{filter}}",
+            "FILTER_ALL": "All",
+            "FILTER_COMMENTS": "Comments",
+            "FILTER_TIME": "Time",
+            "FILTER_ATTACHMENTS": "Attachments"
+        },
         "POINTS": "Points",
         "HISTORY": {
             "FILTER": "History",

@@ -64,7 +64,12 @@ import {
     IconArrowUp,
     IconArrowDown,
     IconDotsVertical,
-    IconFilterOff
+    IconFilterOff,
+    IconDots,
+    IconChevronLeft,
+    IconRobot,
+    IconGitPullRequest,
+    IconPaperclip
 } from '@tabler/icons-angular';
 
 /** Icons the issue module's templates use by name; a name missing here throws while rendering. */
@@ -134,5 +139,10 @@ export const ISSUE_ICONS = {
     IconArrowUp,
     IconArrowDown,
     IconDotsVertical,
-    IconFilterOff
+    IconFilterOff,
+    IconDots,
+    IconChevronLeft,
+    IconRobot,
+    IconGitPullRequest,
+    IconPaperclip
 };

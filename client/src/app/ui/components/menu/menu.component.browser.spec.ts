@@ -259,6 +259,58 @@ describe('UiMenuComponent (browser)', () => {
         expect(panel()).toBeNull();
     });
 
+    describe('with a chosen item', () => {
+        function radios(): HTMLElement[] {
+            return Array.from(
+                document.querySelectorAll<HTMLElement>('.ui-menu [role="menuitemradio"]')
+            );
+        }
+        const chosen = (h: HostComponent): void => {
+            h.model = [
+                { label: 'All', isChecked: true, command: () => (h.lastCommand = 'All') },
+                { label: 'Time', isChecked: false, command: () => (h.lastCommand = 'Time') }
+            ];
+        };
+
+        it('marks the chosen item', async () => {
+            await open(chosen);
+
+            expect(radios().map(row => row.getAttribute('aria-checked'))).toEqual([
+                'true',
+                'false'
+            ]);
+            expect(document.querySelectorAll('.ui-menu-item-check').length).toBe(1);
+            expect(radios()[0].querySelector('.ui-menu-item-check')).not.toBeNull();
+            expect(radios()[0].classList).toContain('ui-menu-item--active');
+            expect(radios()[1].classList).not.toContain('ui-menu-item--active');
+        });
+
+        it('arrow keys reach radio items', async () => {
+            await open(chosen);
+
+            expect(document.activeElement).toBe(radios()[0]);
+            key('ArrowDown');
+            expect(document.activeElement).toBe(radios()[1]);
+        });
+
+        it('runs the command of a radio item', async () => {
+            const fixture = await open(chosen);
+            radios()[1].click();
+            fixture.detectChanges();
+
+            expect(fixture.componentInstance.lastCommand).toBe('Time');
+            expect(panel()).toBeNull();
+        });
+    });
+
+    it('plain items keep role menuitem and no aria-checked', async () => {
+        await open();
+
+        expect(items().length).toBe(2);
+        expect(items().every(row => !row.hasAttribute('aria-checked'))).toBe(true);
+        expect(document.querySelector('.ui-menu-item-check')).toBeNull();
+    });
+
     it('renders labelKey items via the translate pipe', async () => {
         await open(
             h =>

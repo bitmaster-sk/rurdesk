@@ -100,6 +100,8 @@ export class UiPopoverComponent implements OnDestroy {
      *  Stored so `disposeOverlay()` can remove it on close (no listener leak). */
     private clearSuppressListener: (() => void) | null = null;
 
+    private stopFollowingKeyboard: (() => void) | null = null;
+
     public constructor() {
         effect(() => {
             const isPhone = this.viewport.isPhone();
@@ -165,12 +167,13 @@ export class UiPopoverComponent implements OnDestroy {
         this.overlayRef.attach(new TemplatePortal(this.tpl(), this.vcr));
         if (this.isSheet()) {
             this.holdFocus(this.overlayRef.overlayElement);
+            this.stopFollowingKeyboard = UiSheet.followKeyboard(this.overlayRef);
         }
         this.overlayRef.outsidePointerEvents().subscribe(event => {
             if (this.suppressOutsideDismiss) return;
             const target = event.target as Node | null;
-            // A select or date picker opened above closes only its own sheet.
-            if (this.isOtherBackdrop(target)) return;
+            // A select, date picker or dialog opened above handles its own taps.
+            if (this.isInOtherOverlay(target)) return;
             const onOrigin =
                 !!target &&
                 ((!!this.originEl && this.originEl.contains(target)) ||
@@ -192,6 +195,7 @@ export class UiPopoverComponent implements OnDestroy {
             return;
         }
         const restoreEl = this.isSheet() && this.hasFocus() ? this.restoreFocusEl : null;
+        this.commitFocusedField();
         this.disposeOverlay();
         this._isOpen.set(false);
         restoreEl?.focus();
@@ -221,17 +225,27 @@ export class UiPopoverComponent implements OnDestroy {
         };
     }
 
-    private isOtherBackdrop(target: Node | null): boolean {
-        return (
-            target instanceof Element &&
-            target.classList.contains('cdk-overlay-backdrop') &&
-            target !== this.overlayRef?.backdropElement
-        );
+    private isInOtherOverlay(target: Node | null): boolean {
+        if (!(target instanceof Element)) return false;
+        if (target.classList.contains('cdk-overlay-backdrop')) {
+            return target !== this.overlayRef?.backdropElement;
+        }
+        const pane = target.closest('.cdk-overlay-pane');
+        return !!pane && pane !== this.overlayRef?.overlayElement;
     }
 
     private holdFocus(pane: HTMLElement): void {
         this.focusTrap = this.focusTrapFactory.create(pane);
         pane.querySelector<HTMLElement>('.ui-popover')?.focus({ preventScroll: true });
+    }
+
+    /** A field that commits on blur would lose what was typed: not every browser fires blur
+     *  on an element that is taken out of the page while it has the focus. */
+    private commitFocusedField(): void {
+        const active = document.activeElement;
+        if (active instanceof HTMLElement && this.overlayRef?.overlayElement.contains(active)) {
+            active.blur();
+        }
     }
 
     /** Whether closing would lose the focus; something opened from the sheet may have taken it. */
@@ -252,6 +266,8 @@ export class UiPopoverComponent implements OnDestroy {
             this.clearSuppressListener = null;
         }
         this.suppressOutsideDismiss = false;
+        this.stopFollowingKeyboard?.();
+        this.stopFollowingKeyboard = null;
         this.overlayRef?.dispose();
         this.overlayRef = null;
         this.originEl = null;

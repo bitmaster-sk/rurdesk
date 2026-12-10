@@ -136,12 +136,17 @@ export class DiffViewerComponent implements AfterViewInit, OnChanges {
     // synchronously and can leave this at the default false.
     public readonly loading = input(false);
     public readonly fileContentLoader = input<FileContentLoader | null>(null);
+    /** For a narrow panel: files start collapsed, so the headers read as the list of files,
+     *  and a header shows the file name over its directory. */
+    public readonly isCompact = input(false);
 
     private readonly containerRef = viewChild<ElementRef<HTMLDivElement>>('diffContainer');
 
     private patches: string[] | null = null;
     private readonly fileLines = new Map<number, string[]>();
     private readonly pendingFiles = new Set<number>();
+    /** Files the user opened in the compact view; they stay open when a file is drawn again. */
+    private readonly openFiles = new Set<number>();
 
     public ngAfterViewInit(): void {
         this.render();
@@ -152,6 +157,7 @@ export class DiffViewerComponent implements AfterViewInit, OnChanges {
             this.patches = this.diff()?.files.map(file => file.patch) ?? null;
             this.fileLines.clear();
             this.pendingFiles.clear();
+            this.openFiles.clear();
         }
         this.render();
     }
@@ -256,8 +262,11 @@ export class DiffViewerComponent implements AfterViewInit, OnChanges {
         const url = file && builder ? builder(file) : null;
 
         this.prependChevron(nameWrapper);
+        if (this.isCompact()) {
+            this.splitFileName(nameWrapper, file?.newPath ?? null);
+        }
         nameWrapper.appendChild(this.buildExtras(idx, added, removed, url));
-        this.wireCollapse(header, body);
+        this.wireCollapse(header, body, idx);
         this.addExpanders(wrapper, idx);
     }
 
@@ -299,6 +308,7 @@ export class DiffViewerComponent implements AfterViewInit, OnChanges {
 
     private onExpandWholeFile(idx: number, button: HTMLButtonElement): void {
         if (this.pendingFiles.has(idx)) return;
+        this.openFiles.add(idx);
         const cached = this.fileLines.get(idx);
         if (cached) {
             this.applyWholeFileExpand(idx, cached);
@@ -464,17 +474,45 @@ export class DiffViewerComponent implements AfterViewInit, OnChanges {
         nameWrapper.prepend(chevron);
     }
 
-    private wireCollapse(header: HTMLElement, body: HTMLElement): void {
+    private splitFileName(nameWrapper: HTMLElement, path: string | null): void {
+        const name = nameWrapper.querySelector<HTMLElement>('.d2h-file-name');
+        const fullPath = path ?? name?.textContent?.trim() ?? '';
+        if (!name || !fullPath) return;
+
+        const cut = fullPath.lastIndexOf('/');
+        const base = document.createElement('b');
+        base.textContent = fullPath.slice(cut + 1);
+        // Shown from its end (rtl); isolated, so a leading dot or slash stays where it is.
+        const directory = document.createElement('small');
+        const directoryText = document.createElement('bdi');
+        directoryText.textContent = cut > 0 ? fullPath.slice(0, cut) : '';
+        directory.append(directoryText);
+        name.title = fullPath;
+        name.classList.add('diff-viewer__name--split');
+        name.replaceChildren(base, directory);
+    }
+
+    private wireCollapse(header: HTMLElement, body: HTMLElement, idx: number): void {
         header.classList.add('diff-viewer__header--clickable');
         header.setAttribute('role', 'button');
         header.setAttribute('tabindex', '0');
-        header.setAttribute('aria-expanded', 'true');
         header.setAttribute('aria-label', this.i18n.instant('DIFF.TOGGLE_FILE'));
 
-        const toggle = (): void => {
-            const collapsed = body.classList.toggle('d2h-d-none');
+        const show = (collapsed: boolean): void => {
+            body.classList.toggle('d2h-d-none', collapsed);
             header.classList.toggle('diff-viewer__header--collapsed', collapsed);
             header.setAttribute('aria-expanded', String(!collapsed));
+        };
+        show(this.isCompact() && !this.openFiles.has(idx));
+
+        const toggle = (): void => {
+            const collapsed = !body.classList.contains('d2h-d-none');
+            show(collapsed);
+            if (collapsed) {
+                this.openFiles.delete(idx);
+            } else {
+                this.openFiles.add(idx);
+            }
         };
 
         header.addEventListener('click', event => {
