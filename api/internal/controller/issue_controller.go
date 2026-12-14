@@ -246,6 +246,30 @@ func (ic *IssueController) validateIssueRefsInProject(ctx context.Context, idPro
 	return nil
 }
 
+// applyProjectDefaults fills a create request's missing state, severity and
+// issue type from the project's configured defaults, so an issue created
+// without them (e.g. by an MCP or agent client) still lands on the board —
+// the kanban skips tiles with idState == null, so a stateless issue created
+// in a project that has a default state would never be visible. Explicit
+// values are left untouched; a project without a default keeps the field
+// NULL, as before.
+func (ic *IssueController) applyProjectDefaults(ctx context.Context, dto *model.CreateIssueReq) error {
+	project, err := ic.projectRepo.LoadProject(ctx, dto.IdProject)
+	if err != nil {
+		return err
+	}
+	if dto.IdState == nil {
+		dto.IdState = project.IdStateDefault
+	}
+	if dto.IdSeverity == nil {
+		dto.IdSeverity = project.IdSeverityDefault
+	}
+	if dto.IdIssueType == nil {
+		dto.IdIssueType = project.IdIssueTypeDefault
+	}
+	return nil
+}
+
 func (ic *IssueController) CreateIssue(c *gin.Context) {
 	idProject, err := strconv.ParseInt(c.Param("idProject"), 10, 64)
 	if err != nil {
@@ -297,6 +321,9 @@ func (ic *IssueController) CreateIssue(c *gin.Context) {
 			if err := ic.rejectDisabledAssignee(ctx, *dto.AssignedTo); err != nil {
 				return err
 			}
+		}
+		if err := ic.applyProjectDefaults(ctx, &dto); err != nil {
+			return err
 		}
 		if err := ic.validateIssueRefsInProject(ctx, dto.IdProject, dto.IdState, dto.IdSeverity, dto.IdIssueType); err != nil {
 			return err

@@ -683,6 +683,10 @@ The API exposes its operations as **MCP tools** (`create_issue`, `list_issues`,
 `update_issue`, `add_relation`, …), so MCP-capable clients (Claude Code, Cursor)
 can drive the backlog natively.
 
+`create_issue` without `state_id`, `severity_id` or `issue_type_id` uses the
+project's default state, severity and type (the ones configured in project
+settings) — so a task created without a state still shows up on the board.
+
 The dates and estimate of a summary task are computed, so `update_issue` and
 `bulk_update_issues` refuse to change them with `SUMMARY_COMPUTED`. Move the
 subtasks instead, and leave summary tasks out of a bulk date change.
