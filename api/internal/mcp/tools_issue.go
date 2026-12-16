@@ -2,10 +2,12 @@ package mcp
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"net/url"
 	"strconv"
 
+	"github.com/bitmaster-sk/rurdesk/api/internal/model"
 	mcpgo "github.com/mark3labs/mcp-go/mcp"
 	mcpsdk "github.com/mark3labs/mcp-go/server"
 )
@@ -74,13 +76,13 @@ func registerIssueTools(server *mcpsdk.MCPServer, dispatcher *Dispatcher, stage 
 	}
 	server.AddTool(
 		mcpgo.NewTool("create_issue",
-			mcpgo.WithDescription("Create a new issue in a project"),
+			mcpgo.WithDescription("Create a new issue in a project. Set state_id, severity_id and issue_type_id: an issue without a state is not shown on the board. Take the ids from get_project_context. An omitted field falls back to the project's default; without a default it stays empty."),
 			mcpgo.WithNumber("project_id", mcpgo.Required(), mcpgo.Description("Project ID")),
 			mcpgo.WithString("title", mcpgo.Required(), mcpgo.Description("Issue title (max 100 chars)")),
 			mcpgo.WithString("description", mcpgo.Description("Issue description, Markdown."+taskLinkHint)),
-			mcpgo.WithNumber("state_id", mcpgo.Description("State ID")),
-			mcpgo.WithNumber("severity_id", mcpgo.Description("Severity ID")),
-			mcpgo.WithNumber("issue_type_id", mcpgo.Description("Issue type ID")),
+			mcpgo.WithNumber("state_id", mcpgo.Description("State ID from get_project_context. Always set it: an issue without a state is hidden from the board.")),
+			mcpgo.WithNumber("severity_id", mcpgo.Description("Severity ID from get_project_context. Should be set.")),
+			mcpgo.WithNumber("issue_type_id", mcpgo.Description("Issue type ID from get_project_context. Should be set.")),
 			mcpgo.WithNumber("assigned_to_id", mcpgo.Description("User ID to assign")),
 			mcpgo.WithNumber("estimated", mcpgo.Description("Estimated seconds")),
 			mcpgo.WithNumber("points", mcpgo.Description("Story points")),
@@ -326,13 +328,25 @@ func handleCreateIssue(ctx context.Context, req mcpgo.CallToolRequest, dispatche
 	if desc := req.GetString("description", ""); desc != "" {
 		body["description"] = desc
 	}
-	if stateID := req.GetInt("state_id", 0); stateID > 0 {
+	stateID := req.GetInt("state_id", 0)
+	sevID := req.GetInt("severity_id", 0)
+	typeID := req.GetInt("issue_type_id", 0)
+	// REST deliberately keeps a missing state, severity or issue type NULL
+	// (the UI creates stateless issues on purpose), but an issue without a
+	// state never shows on the board, so an agent that forgets state_id
+	// would create work nobody sees. When any of the three is left out,
+	// fill it from the project's configured defaults; an id the caller set
+	// wins, and a project without a default keeps the field empty.
+	if stateID <= 0 || sevID <= 0 || typeID <= 0 {
+		fillProjectDefaultRefs(ctx, dispatcher, bearer, projectID, &stateID, &sevID, &typeID)
+	}
+	if stateID > 0 {
 		body["idState"] = stateID
 	}
-	if sevID := req.GetInt("severity_id", 0); sevID > 0 {
+	if sevID > 0 {
 		body["idSeverity"] = sevID
 	}
-	if typeID := req.GetInt("issue_type_id", 0); typeID > 0 {
+	if typeID > 0 {
 		body["idIssueType"] = typeID
 	}
 	if assignedTo := req.GetInt("assigned_to_id", 0); assignedTo > 0 {
@@ -373,6 +387,38 @@ func handleCreateIssue(ctx context.Context, req mcpgo.CallToolRequest, dispatche
 		return mcpgo.NewToolResultError(resp.ErrorMessage), nil
 	}
 	return mcpgo.NewToolResultText(string(resp.Body)), nil
+}
+
+// fillProjectDefaultRefs replaces the ids create_issue left empty with the
+// project's default state, severity and issue type (project settings). Ids the
+// caller set are kept, and a default the project does not configure leaves the
+// field empty, so it is simply not sent, as before. Loading the project is
+// best effort: whoever may create an issue can also read the project, so a
+// failed load means the create call fails anyway — on any failure the ids come
+// back unchanged and the create request surfaces the error itself.
+func fillProjectDefaultRefs(ctx context.Context, dispatcher *Dispatcher, bearer string, projectID int, stateID, sevID, typeID *int) {
+	resp, err := dispatcher.Request(ctx, RequestOpts{
+		Method:   "GET",
+		Path:     fmt.Sprintf("/api/private/project/%d", projectID),
+		Bearer:   bearer,
+		ToolName: "create_issue",
+	})
+	if err != nil || resp.IsError {
+		return
+	}
+	var project model.Project
+	if err := json.Unmarshal(resp.Body, &project); err != nil {
+		return
+	}
+	if *stateID <= 0 && project.IdStateDefault != nil {
+		*stateID = int(*project.IdStateDefault)
+	}
+	if *sevID <= 0 && project.IdSeverityDefault != nil {
+		*sevID = int(*project.IdSeverityDefault)
+	}
+	if *typeID <= 0 && project.IdIssueTypeDefault != nil {
+		*typeID = int(*project.IdIssueTypeDefault)
+	}
 }
 
 func handleUpdateIssue(ctx context.Context, req mcpgo.CallToolRequest, dispatcher *Dispatcher) (*mcpgo.CallToolResult, error) {
