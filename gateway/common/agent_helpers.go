@@ -2,6 +2,7 @@ package common
 
 import (
 	"fmt"
+	"os"
 	"slices"
 	"strings"
 )
@@ -105,4 +106,14 @@ func AgentEnv(base []string, gitToken, worktreePath string) []string {
 		env = append(env, WorktreeEnvName+"="+worktreePath)
 	}
 	return env
+}
+
+// StageTempDir creates a fresh directory for one stage process, used as its TMPDIR: attachments the
+// agent downloads or prepares live there and never in the worktree. cleanup removes it.
+func StageTempDir(idTask int64) (dir string, cleanup func(), err error) {
+	dir, err = os.MkdirTemp("", fmt.Sprintf("rurdesk-stage-%d-", idTask))
+	if err != nil {
+		return "", nil, fmt.Errorf("creating stage temp dir: %w", err)
+	}
+	return dir, func() { _ = os.RemoveAll(dir) }, nil
 }

@@ -9,7 +9,8 @@ FROM node:22-slim
 # backend; installing it gives the agent fast search in large worktrees.
 # bzip2: the Goose release tarball is .tar.bz2; node:22-slim lacks bzip2, so
 # `tar` extraction fails without it.
-RUN apt-get update && apt-get install -y --no-install-recommends git curl ca-certificates procps ripgrep bzip2 tini && rm -rf /var/lib/apt/lists/*
+# zip and unzip: agents pack and unpack task attachments; poppler-utils: pdftotext reads PDF ones.
+RUN apt-get update && apt-get install -y --no-install-recommends git curl ca-certificates procps ripgrep bzip2 tini zip unzip poppler-utils && rm -rf /var/lib/apt/lists/*
 
 # Pin the Goose CLI version so a surprise upstream release can't flip flags or
 # the stream-json schema under us. GOOSE_VERSION pins the binary and the two

@@ -212,6 +212,7 @@ var (
 
 	ErrAttachmentTooLarge       = newErr("ATTACHMENT_TOO_LARGE", "attachment exceeds the maximum upload size", "error.attachment_too_large", http.StatusRequestEntityTooLarge)
 	ErrAttachmentTypeNotAllowed = newErr("ATTACHMENT_TYPE_NOT_ALLOWED", "this file type cannot be attached", "error.attachment_type_not_allowed", http.StatusUnsupportedMediaType)
+	ErrContentLengthRequired    = newErr("CONTENT_LENGTH_REQUIRED", "the upload must send Content-Length", "error.content_length_required", http.StatusLengthRequired)
 	ErrAttachmentLinkInvalid    = newErr("ATTACHMENT_LINK_INVALID", "the text links an attachment that does not belong here", "error.attachment_link_invalid", http.StatusUnprocessableEntity)
 
 	// ── Project builder ────────────────────────────────────────────────────

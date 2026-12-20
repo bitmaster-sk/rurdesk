@@ -1,6 +1,9 @@
 package common
 
 import (
+	"errors"
+	"os"
+	"path/filepath"
 	"regexp"
 	"testing"
 )
@@ -84,5 +87,31 @@ func TestSessionUUIDIsStableAndUnique(t *testing.T) {
 				seen[key] = stage
 			}
 		}
+	}
+}
+
+func TestStageTempDir(t *testing.T) {
+	dir, cleanup, err := StageTempDir(42)
+	if err != nil {
+		t.Fatalf("StageTempDir: %v", err)
+	}
+	other, cleanupOther, err := StageTempDir(42)
+	if err != nil {
+		t.Fatalf("StageTempDir: %v", err)
+	}
+	defer cleanupOther()
+
+	if info, err := os.Stat(dir); err != nil || !info.IsDir() {
+		t.Fatalf("%q is not a directory (err=%v)", dir, err)
+	}
+	if dir == other {
+		t.Errorf("two calls gave the same directory %q", dir)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "probe"), []byte("x"), 0o600); err != nil {
+		t.Fatalf("writing into the directory: %v", err)
+	}
+	cleanup()
+	if _, err := os.Stat(dir); !errors.Is(err, os.ErrNotExist) {
+		t.Errorf("%q still exists after cleanup (err=%v)", dir, err)
 	}
 }

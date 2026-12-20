@@ -696,6 +696,7 @@ func TestRunPassesPromptOnStdinNotInArgs(t *testing.T) {
 	t.Setenv("GOOSE_BINARY", stub)
 	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
 	cfg := &common.Config{
+		TrackerURL:    "http://issue.proxy",
 		TrackerMCPUrl: "http://issue.proxy/mcp/sse",
 		AgentApiKey:   "deadbeef",
 		Goose:         &common.GooseConfig{},
@@ -728,6 +729,7 @@ func TestRunPassesPromptOnStdinNotInArgs(t *testing.T) {
 	}
 	task.MaxTurns = 60
 	task.Vocab = common.ToolVocabGoose
+	task.TrackerURL = "http://issue.proxy"
 	wantPrompt, err := common.RenderPrompt(task)
 	if err != nil {
 		t.Fatalf("rendering prompt: %v", err)
@@ -910,5 +912,39 @@ func TestGooseAdapter_CommitsAsTheTrackerAgent(t *testing.T) {
 		if !strings.Contains(string(env), want) {
 			t.Errorf("agent env lacks %q", want)
 		}
+	}
+}
+
+// Every stage process gets its own TMPDIR: it exists and is writable while the stage runs, and is
+// gone afterwards.
+func TestGooseAdapter_StageGetsPrivateTempDir(t *testing.T) {
+	reportFile := filepath.Join(t.TempDir(), "tmpdir.txt")
+	stub := filepath.Join(t.TempDir(), "goose-stub.sh")
+	script := "#!/bin/sh\n" +
+		`touch "$TMPDIR/probe"; status=$?` + "\n" +
+		`printf '%s\n%s\n' "$TMPDIR" "$status" > ` + reportFile + "\n" +
+		`touch "$RURDESK_STAGE_MARKER"` + "\n"
+	if err := os.WriteFile(stub, []byte(script), 0o755); err != nil {
+		t.Fatalf("writing stub: %v", err)
+	}
+	t.Setenv("GOOSE_BINARY", stub)
+	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+	task := common.Task{IdRun: 7, IdTask: 1, Stage: common.StageDesign, WorktreePath: t.TempDir()}
+
+	_, _ = newTestAdapter().Run(context.Background(), task)
+
+	raw, err := os.ReadFile(reportFile)
+	if err != nil {
+		t.Fatalf("reading report: %v", err)
+	}
+	dir, status, _ := strings.Cut(strings.TrimRight(string(raw), "\n"), "\n")
+	if status != "0" {
+		t.Errorf("touch in TMPDIR %q exited %s", dir, status)
+	}
+	if dir == "" || filepath.Clean(dir) == filepath.Clean(os.TempDir()) {
+		t.Errorf("TMPDIR = %q, want a private directory", dir)
+	}
+	if _, err := os.Stat(dir); !errors.Is(err, os.ErrNotExist) {
+		t.Errorf("TMPDIR %q still exists after the run (err=%v)", dir, err)
 	}
 }

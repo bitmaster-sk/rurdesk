@@ -2,6 +2,7 @@ package controller
 
 import (
 	"errors"
+	"io"
 	"mime"
 	"net/http"
 	"strconv"
@@ -59,12 +60,7 @@ func (ac *AttachmentController) Upload(c *gin.Context) {
 		ResponseErr(c, err)
 		return
 	}
-	ResponseOk(c, model.AttachmentRes{
-		IdAttachment: attachment.IdAttachment,
-		FileName:     attachment.FileName,
-		MimeType:     attachment.MimeType,
-		Size:         attachment.Size,
-	})
+	ResponseOk(c, attachment.ToRes())
 }
 
 func (ac *AttachmentController) Download(c *gin.Context) {
@@ -84,10 +80,14 @@ func (ac *AttachmentController) Download(c *gin.Context) {
 	}
 	defer func() { _ = content.Close() }()
 
+	serveAttachment(c, attachment, content, attachmentDisposition(attachment), "private, max-age=31536000, immutable")
+}
+
+func serveAttachment(c *gin.Context, attachment *model.Attachment, content io.Reader, disposition, cacheControl string) {
 	c.DataFromReader(http.StatusOK, attachment.Size, attachment.MimeType, content, map[string]string{
-		"Content-Disposition":    attachmentDisposition(attachment),
+		"Content-Disposition":    disposition,
 		"X-Content-Type-Options": "nosniff",
-		"Cache-Control":          "private, max-age=31536000, immutable",
+		"Cache-Control":          cacheControl,
 	})
 }
 
@@ -126,4 +126,20 @@ func attachmentDisposition(attachment *model.Attachment) string {
 		return formatted
 	}
 	return disposition
+}
+
+func (ac *AttachmentController) ListIssueAttachments(c *gin.Context) {
+	idIssue, err := strconv.ParseInt(c.Param("idIssue"), 10, 64)
+	if err != nil {
+		ResponseErr(c, errs.ErrBadRequest)
+		return
+	}
+	ctx := c.Request.Context()
+	user, _ := extctx.GetUser(ctx)
+	attachments, err := ac.attachmentSvc.LoadByIssue(ctx, user, idIssue)
+	if err != nil {
+		ResponseErr(c, err)
+		return
+	}
+	ResponseOk(c, attachments)
 }

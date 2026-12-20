@@ -270,6 +270,28 @@ to be configured.
   agent may do while it runs. The agent runs as the same system user as the
   gateway, so an agent with a shell can still reach the gateway's own secrets.
 
+## Attachments and the stage temp directory
+
+Every stage process, chat included, gets its own `TMPDIR`, a fresh directory
+under the container's `/tmp` that is removed when the stage ends. Agents
+download [task attachments](../using-the-tracker/features.md#mcp-server)
+there with `curl` and prepare files to upload there, so neither lands in the
+worktree. The prompt allows this download and upload even in stages that
+otherwise forbid file writes and shell commands, and tells the agent to unpack
+and pack archives there too. Brainstorming and the chat only download;
+brainstorming submits a fixed message when nothing is unclear, so it has no
+place for an upload link. If the gateway is killed
+mid-stage, the directory stays until the container is recreated.
+
+Both images carry `zip`, `unzip` and `tar` to pack and unpack attachments, and
+`pdftotext` (poppler-utils) to read PDF ones.
+
+The tracker's MCP answers carry a link as a `url` and a `path`. The `url` holds
+the tracker's public address ([`PUBLIC_BASE_URL`](../getting-started/configuration.md#public-url)
+when set), which may not resolve inside the gateway's network, so the prompt has
+the agent join `TRACKER_URL` with the `path`: the address the gateway already
+uses for the tracker.
+
 ## The chat stage
 
 An [agent chat](./agent-chat.md) message arrives as a `stage_execute` for the
@@ -282,10 +304,13 @@ An [agent chat](./agent-chat.md) message arrives as a `stage_execute` for the
 - **Agent tools.** Which tools the agent keeps in chat, and whether it leaves a
   transcript, depends on the agent: see [Goose in chat](#goose-in-chat) and
   [Claude Code in chat](#claude-code-in-chat).
-- **Environment.** The agent process never sees `GATEWAY_TO_TRACKER_TOKEN`,
-  `TRACKER_TO_GATEWAY_TOKEN` or `RURDESK_GIT_TOKEN`. This applies to every stage;
-  issue stages get the git token explicitly for their own run, chat gets none.
-  Credential helpers found in the clone's git config are reset to the gateway's own.
+- **Environment.** The agent process is started without
+  `GATEWAY_TO_TRACKER_TOKEN`, `TRACKER_TO_GATEWAY_TOKEN` and `RURDESK_GIT_TOKEN`.
+  This applies to every stage; issue stages get the git token explicitly for
+  their own run, chat gets none. Credential helpers found in the clone's git
+  config are reset to the gateway's own. This is not a boundary against the
+  chat's shell, which runs as the same OS user and can read the gateway
+  process's environment; see [Agent chat → For administrators](./agent-chat.md#for-administrators).
 - **Worktree.** With a project, a **detached** worktree is reused from turn to
   turn without a fetch and reset to the head recorded after the previous turn
   (`reset --hard`, `clean`, with hooks and fsmonitor off for the gateway's git
@@ -295,6 +320,8 @@ An [agent chat](./agent-chat.md) message arrives as a `stage_execute` for the
   origin, the agent gets a scratch directory and nothing is cloned or pushed.
 - **Retention.** Chat worktrees are removed after `WORKTREE_RETENTION_DAYS`
   like others.
+- **Attachments.** The chat can download the attachments of the tasks and
+  projects in its scope, not upload.
 - **Scheduling.** The tracker runs a chat turn after the stage that is active
   and before queued issue runs, and re-queues it when the gateway restarts, up to 3
   attempts per message. Steady chat traffic on a shared agent therefore delays
@@ -459,7 +486,7 @@ provider credentials are read straight from the environment.
 ### Goose in chat
 
 In the [chat stage](#the-chat-stage) Goose keeps its tools, including the shell;
-see [Known limitations](./agent-chat.md#known-limitations). It runs every stage
+see [Agent chat → For administrators](./agent-chat.md#for-administrators). It runs every stage
 with `--no-session`, so it leaves no transcript.
 
 ### Goose compose snippet
@@ -616,17 +643,22 @@ stages the agent searches with `rg`, which the image holds.
 
 ### Claude Code in chat
 
-In the [chat stage](#the-chat-stage) the agent is read-only:
+In the [chat stage](#the-chat-stage) the agent is read-only **by instruction
+only**, as with Goose:
 
-- It runs with `--tools Read,Grep,Glob,WebSearch,WebFetch`, an allow-list of
-  built-in tools, so no built-in that runs commands (`Bash`, `Monitor`, ...),
-  edits files or starts subagents is offered;
-  `--disallowedTools Bash,Write,Edit,NotebookEdit,Task` denies the
-  main ones again. MCP tools are not built-ins and stay callable.
-- The web tools are there for research: a page the agent fetches can carry
-  instructions, and a fetched URL can carry data out.
-- `Read`, `Grep` and `Glob` can read any file the gateway process can read, not
-  only the worktree. See [Known limitations](./agent-chat.md#known-limitations).
+- It runs with `--tools Read,Bash,WebSearch,WebFetch`, an allow-list of built-in
+  tools, so no built-in that edits files or starts subagents is offered;
+  `--disallowedTools Write,Edit,NotebookEdit,Task` denies them again. MCP tools
+  are not built-ins and stay callable.
+- `Bash` is there so the agent can download [task attachments](../using-the-tracker/features.md#mcp-server)
+  with `curl`; it also searches the code with `rg`, since the CLI offers no
+  `Grep` and `Glob` next to `Bash`. The prompt forbids mutating commands, but
+  nothing enforces it: the agent has a shell on the gateway host.
+- The web tools and `curl` can carry data out, and a page the agent fetches can
+  carry instructions. The shell also reaches the gateway's environment, and
+  files it writes outside the worktree (hooks, settings) stay for later stages.
+- `Read` and the shell can read any file the gateway process can read, not
+  only the worktree. See [Agent chat → For administrators](./agent-chat.md#for-administrators).
 - It runs with `--no-session-persistence`, so the CLI writes no session file
   under `~/.claude/projects`.
 

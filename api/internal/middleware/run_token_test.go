@@ -100,6 +100,10 @@ func TestAuthRunTokenRoutePolicy(t *testing.T) {
 		{http.MethodGet, "/api/private/custom-field", "/api/private/custom-field", http.StatusOK},
 		{http.MethodGet, "/api/private/user", "/api/private/user", http.StatusOK},
 		{http.MethodPost, "/api/private/agent/task/:idTask/complete", "/api/private/agent/task/4/complete", http.StatusOK},
+		{http.MethodGet, "/api/private/attachment/:id/download-temp-link", "/api/private/attachment/11111111-1111-1111-1111-111111111111/download-temp-link", http.StatusOK},
+		{http.MethodGet, "/api/private/issue/:idIssue/attachment", "/api/private/issue/7/attachment", http.StatusOK},
+		{http.MethodPost, "/api/private/issue/:idIssue/attachment/upload-temp-link", "/api/private/issue/7/attachment/upload-temp-link", http.StatusForbidden},
+		{http.MethodGet, "/api/private/attachment/:id", "/api/private/attachment/11111111-1111-1111-1111-111111111111", http.StatusForbidden},
 
 		{http.MethodGet, "/api/private/projects", "/api/private/projects", http.StatusForbidden},
 		{http.MethodGet, "/api/private/my-issues", "/api/private/my-issues", http.StatusForbidden},

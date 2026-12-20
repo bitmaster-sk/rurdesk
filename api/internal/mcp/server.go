@@ -24,13 +24,10 @@ func NewMCPServer(config *Config, engine *gin.Engine) *MCPServer {
 	}
 }
 
-// Handler builds the MCP HTTP handler, exposing two tool sets under /mcp:
-//   - /mcp/sse + /mcp/message → full tool set (implement stage; default).
-//   - /mcp/plan/sse + /mcp/plan/message → read-only context tools plus
-//     submit_plan / request_clarification (plan stage), no writes. This bounds
-//     a misbehaving model's blast radius by tool surface, not prompt compliance.
-//   - /mcp/chat/sse + /mcp/chat/message → the same read tools plus complete_stage
-//     for the agent chat, minus the reads its token cannot reach (chat stage).
+// Handler builds the MCP HTTP handler, exposing one tool set per Stage under /mcp:
+//   - /mcp/sse + /mcp/message → implement stage (default).
+//   - /mcp/plan/sse + /mcp/plan/message → plan stage.
+//   - /mcp/chat/sse + /mcp/chat/message → agent chat.
 //
 // Must mount ahead of the global Logger/CORS middleware (see
 // router.registerMCPHandler).
@@ -112,6 +109,7 @@ func buildMCPServer(dispatcher *Dispatcher, stage string) *mcpsdk.MCPServer {
 	registerIssueTools(srv, dispatcher, stage)
 	registerRelationTools(srv, dispatcher, stage)
 	registerMessageTools(srv, dispatcher, stage)
+	registerAttachmentTools(srv, dispatcher, stage)
 	registerTrackerTools(srv, dispatcher, stage)
 	registerWikiTools(srv, dispatcher, stage)
 	registerPlanTools(srv, dispatcher, stage)

@@ -54,6 +54,7 @@ func (a *GooseAdapter) ModelThinking(ctx context.Context, models []common.Model)
 func (a *GooseAdapter) Run(ctx context.Context, task common.Task) (common.RunStats, error) {
 	stats := common.RunStats{}
 	task.Vocab = common.ToolVocabGoose
+	task.TrackerURL = a.cfg.TrackerURL
 	prompt, err := common.RenderPrompt(task)
 	if err != nil {
 		return stats, fmt.Errorf("rendering prompt: %w", err)
@@ -107,11 +108,19 @@ func (a *GooseAdapter) Run(ctx context.Context, task common.Task) (common.RunSta
 		"-i", "-",
 	}
 
+	// Every stage process gets its own TMPDIR for the attachments it downloads or prepares.
+	stageTempDir, cleanupStageTempDir, err := common.StageTempDir(task.IdTask)
+	if err != nil {
+		return stats, err
+	}
+	defer cleanupStageTempDir()
+
 	cmd := exec.CommandContext(runCtx, gooseBinary(), args...)
 	common.StopGracefully(cmd, common.ProcessKillGrace)
 	cmd.Dir = task.WorktreePath
 	cmd.Env = childEnv(a.cfg.Goose, task.Model.Provider, task.Effort, task.AgentGitToken(), task.WorktreePath, stageMarker)
 	cmd.Env = append(cmd.Env, task.GitIdentityEnv()...)
+	cmd.Env = append(cmd.Env, "TMPDIR="+stageTempDir)
 	// The prompt must never be an argument: the agent's own `pkill -f <word>` would match it and kill goose.
 	cmd.Stdin = strings.NewReader(prompt)
 

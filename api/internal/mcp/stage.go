@@ -1,10 +1,8 @@
 package mcp
 
-// Stage controls which tools a register function exposes. Plan-stage MCP
-// connections see only read-only context tools plus submit_plan and
-// request_clarification — the agent cannot call any write tool during planning.
-// Implement stage sees everything. Chat connections (authenticated with a chat turn's run token) get
-// the read tools plus complete_stage, minus the reads that token cannot reach over REST.
+// Stage controls which tools a register function exposes. Implement stage sees everything; plan and
+// chat connections get the read tools plus the few writes each register function allows them, which
+// bounds a misbehaving model by tool surface, not by prompt compliance.
 const (
 	StageAll  = "all"
 	StagePlan = "plan"

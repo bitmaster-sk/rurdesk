@@ -27,16 +27,19 @@ const runTokenWebsocketRoute = "/api/private/ws"
 // direct or team messages.
 const runTokenMessageRoute = "/api/private/message"
 
-// runTokenReadRoutes are the reads outside a project a run token may make; each lists only the
-// caller's visible projects or the caller itself. Every other route outside a project is refused.
+// runTokenReadRoutes are the reads outside a project a run token may make. Most list only the
+// caller's visible projects or the caller itself. The two attachment routes are not such lists:
+// the attachment service applies the run scope to them. Every other route outside a project is refused.
 var runTokenReadRoutes = map[string]bool{
-	"/api/private/user":         true,
-	"/api/private/project":      true,
-	"/api/private/state":        true,
-	"/api/private/severity":     true,
-	"/api/private/issue-type":   true,
-	"/api/private/tag":          true,
-	"/api/private/custom-field": true,
+	"/api/private/user":                              true,
+	"/api/private/project":                           true,
+	"/api/private/state":                             true,
+	"/api/private/severity":                          true,
+	"/api/private/issue-type":                        true,
+	"/api/private/tag":                               true,
+	"/api/private/custom-field":                      true,
+	"/api/private/attachment/:id/download-temp-link": true,
+	"/api/private/issue/:idIssue/attachment":         true,
 }
 
 // authenticateRunToken puts the run token's scope on the request context. A token without the

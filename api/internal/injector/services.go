@@ -1013,6 +1013,24 @@ func GetAttachmentService() (*service.AttachmentService, error) {
 	return instance.(*service.AttachmentService), nil
 }
 
+func GetAttachmentTempLinkService() (*service.AttachmentTempLinkService, error) {
+	instance, err := di.GetWithNew("attachment-temp-link-service", func() (any, error) {
+		cache, err := GetCache()
+		if err != nil {
+			return nil, err
+		}
+		attachmentSvc, err := GetAttachmentService()
+		if err != nil {
+			return nil, err
+		}
+		return service.NewAttachmentTempLinkService(cache, attachmentSvc, GetUserRepository()), nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	return instance.(*service.AttachmentTempLinkService), nil
+}
+
 func GetAttachmentController() (*controller.AttachmentController, error) {
 	instance, err := di.GetWithNew("attachment-controller", func() (any, error) {
 		attachmentSvc, err := GetAttachmentService()
@@ -1025,6 +1043,24 @@ func GetAttachmentController() (*controller.AttachmentController, error) {
 		return nil, err
 	}
 	return instance.(*controller.AttachmentController), nil
+}
+
+func GetAttachmentTempLinkController() (*controller.AttachmentTempLinkController, error) {
+	instance, err := di.GetWithNew("attachment-temp-link-controller", func() (any, error) {
+		tempLinkSvc, err := GetAttachmentTempLinkService()
+		if err != nil {
+			return nil, err
+		}
+		attachmentSvc, err := GetAttachmentService()
+		if err != nil {
+			return nil, err
+		}
+		return controller.NewAttachmentTempLinkController(tempLinkSvc, attachmentSvc), nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	return instance.(*controller.AttachmentTempLinkController), nil
 }
 
 func GetIssueParticipantRepository() *repository.IssueParticipantRepository {
@@ -1617,6 +1653,11 @@ func GetRouter() (*router.Router, error) {
 			return nil, err
 		}
 
+		attachmentTempLinkController, err := GetAttachmentTempLinkController()
+		if err != nil {
+			return nil, err
+		}
+
 		messageController, err := GetMessageController()
 		if err != nil {
 			return nil, err
@@ -1634,6 +1675,7 @@ func GetRouter() (*router.Router, error) {
 			GetProjectMemberController(),
 			messageController,
 			attachmentController,
+			attachmentTempLinkController,
 			GetWebsocketController(),
 			GetIssueController(),
 			GetSeverityController(),

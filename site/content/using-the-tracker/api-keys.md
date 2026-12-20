@@ -48,7 +48,8 @@ Authorization: Bearer <key>
 
 `/mcp/http` is the streamable HTTP transport; `/mcp/sse` serves the same tool set over
 SSE. The plan-stage variants live under `/mcp/plan/http` and `/mcp/plan/sse` and expose
-read-only tools plus `submit_plan` / `request_clarification`.
+read-only tools plus `complete_stage` and `upload_attachment`, the one tool there
+that writes (it attaches a file to a task).
 
 The REST API under `/api/private` takes the key the same way. The `Bearer ` prefix is
 required: a request that sends the bare key in `Authorization` is rejected with `401`.

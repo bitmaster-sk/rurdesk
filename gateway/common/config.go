@@ -17,8 +17,9 @@ const (
 )
 
 type Config struct {
-	// TrackerMCPUrl / TrackerAPIUrl are derived from TRACKER_URL + the fixed
-	// paths above.
+	// TrackerURL is TRACKER_URL, the address the gateway reaches the tracker at.
+	// TrackerMCPUrl / TrackerAPIUrl are derived from it + the fixed paths above.
+	TrackerURL         string
 	TrackerMCPUrl      string
 	TrackerAPIUrl      string
 	AgentApiKey        string
@@ -146,6 +147,7 @@ func LoadConfig(adapterType string) (*Config, error) {
 		return nil, err
 	}
 	cfg := &Config{
+		TrackerURL:              trackerURL,
 		TrackerMCPUrl:           trackerURL + trackerMCPPath,
 		TrackerAPIUrl:           trackerURL + trackerAPIPath,
 		AgentApiKey:             agentApiKey,

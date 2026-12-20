@@ -727,16 +727,75 @@ func TestRunStage_Chat_EmptyOriginRunsInScratchDirWithoutPush(t *testing.T) {
 	}
 }
 
-func TestRenderPrompt_ChatClaudeAllowsNoShell(t *testing.T) {
-	prompt, err := RenderPrompt(Task{IdTask: 77, Stage: StageChat, Chat: &ChatContext{Mode: ChatModeReply}, Vocab: ToolVocabClaudeCodeChat})
-	if err != nil {
-		t.Fatalf("RenderPrompt: %v", err)
-	}
-	allowed, _, _ := strings.Cut(prompt[strings.Index(prompt, "ALLOWED tools:"):], "\n")
-	if strings.Contains(allowed, "Bash") {
-		t.Errorf("ALLOWED offers the shell that FORBIDDEN takes away: %q", allowed)
-	}
-	if !strings.Contains(allowed, "`Glob`") || !strings.Contains(allowed, "`Read`") || !strings.Contains(allowed, "`Grep`") {
-		t.Errorf("ALLOWED lacks the read tools: %q", allowed)
+// Every stage that works on a task learns how to download and upload attachments; the chat only
+// downloads, and the release notes stage has no task to attach to.
+func TestRenderPrompt_AttachmentGuidance(t *testing.T) {
+	for harness, vocab := range map[string]ToolVocab{"claude-code": ToolVocabClaudeCode, "goose": ToolVocabGoose} {
+		for _, stage := range []string{StageDesign, StageImplementationPlan, StageImplementation} {
+			t.Run(harness+" "+stage, func(t *testing.T) {
+				prompt, err := RenderPrompt(Task{IdTask: 77, Stage: stage, Vocab: vocab, TrackerURL: "http://tracker.test"})
+				if err != nil {
+					t.Fatalf("RenderPrompt: %v", err)
+				}
+				for _, want := range []string{"get_attachment", "upload_attachment", "$TMPDIR", "complete_stage", "never the #number",
+					"unzip -d", "never into the working directory", "zip -r \"$TMPDIR/",
+					`"$TMPDIR/<localName>" "http://tracker.test<path>"`, `-T "$TMPDIR/<file>" "http://tracker.test<path>"`} {
+					if !strings.Contains(prompt, want) {
+						t.Errorf("prompt lacks %q", want)
+					}
+				}
+				if count := strings.Count(prompt, "allowed in every stage"); count != 2 {
+					t.Errorf("prompt says %d times that attachments are allowed in every stage, want 2", count)
+				}
+			})
+		}
+
+		// Brainstorming submits a fixed message when nothing is unclear, so it only reads attachments.
+		t.Run(harness+" brainstorming", func(t *testing.T) {
+			prompt, err := RenderPrompt(Task{IdTask: 77, Stage: StageBrainstorming, Vocab: vocab, TrackerURL: "http://tracker.test"})
+			if err != nil {
+				t.Fatalf("RenderPrompt: %v", err)
+			}
+			for _, want := range []string{"get_attachment", "$TMPDIR", "unzip -d", "never into the working directory",
+				`"$TMPDIR/<localName>" "http://tracker.test<path>"`} {
+				if !strings.Contains(prompt, want) {
+					t.Errorf("prompt lacks %q", want)
+				}
+			}
+			if strings.Contains(prompt, "upload_attachment") {
+				t.Errorf("brainstorming prompt offers an upload its fixed message has no room for")
+			}
+		})
+
+		t.Run(harness+" chat", func(t *testing.T) {
+			prompt, err := RenderPrompt(Task{IdTask: 77, Stage: StageChat, Chat: &ChatContext{Mode: ChatModeReply}, Vocab: vocab, TrackerURL: "http://tracker.test"})
+			if err != nil {
+				t.Fatalf("RenderPrompt: %v", err)
+			}
+			for _, want := range []string{"get_attachment", "$TMPDIR", "unzip -d", "never into the working directory",
+				`"$TMPDIR/<localName>" "http://tracker.test<path>"`,
+				"do not create, edit or delete files anywhere", "never read or print environment variables"} {
+				if !strings.Contains(prompt, want) {
+					t.Errorf("chat prompt lacks %q", want)
+				}
+			}
+			if strings.Contains(prompt, "upload_attachment") {
+				t.Errorf("chat prompt offers an upload the chat cannot make")
+			}
+			forbidden, _, _ := strings.Cut(prompt[strings.Index(prompt, "FORBIDDEN:"):], "\n")
+			if !strings.Contains(forbidden, vocab.RunShell) {
+				t.Errorf("FORBIDDEN no longer names the mutating shell: %q", forbidden)
+			}
+		})
+
+		t.Run(harness+" release notes", func(t *testing.T) {
+			prompt, err := RenderPrompt(Task{IdTask: 77, Stage: StageReleaseNotes, Release: &ReleaseContext{Name: "v1"}, Vocab: vocab})
+			if err != nil {
+				t.Fatalf("RenderPrompt: %v", err)
+			}
+			if strings.Contains(prompt, "get_attachment") || strings.Contains(prompt, "upload_attachment") {
+				t.Errorf("release notes prompt names attachment tools")
+			}
+		})
 	}
 }
