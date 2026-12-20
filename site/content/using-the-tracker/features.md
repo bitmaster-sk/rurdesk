@@ -700,6 +700,47 @@ today's date. A value that cannot be parsed is rejected with **422**.
 - Restricted planning subset: `http://<host>/mcp/plan/sse`
 - Authenticate with an agent/user API key (Bearer)
 
+#### Attachments over MCP
+
+Files never travel through MCP. `get_attachment` and `upload_attachment` hand
+out a **one-time link** that the client uses with `curl`; each link is valid for
+**5 minutes** and is spent by its first use, even if the transfer fails. A used
+or expired link answers **404**. Using a link checks access again, as any
+download or upload does: if the issuer lost access to the task since, it answers
+**403**. Like in the tracker, the uploader of a file can still download it. `list_attachments` and `upload_attachment` take
+the task's internal `issue_id` (the `idIssue` field), not its `#` number.
+A link comes as a `url` on the tracker's public address and as a `path` without
+it, for a client that reaches the tracker at another address; the gateway joins
+the `path` to its `TRACKER_URL`.
+
+- `list_attachments(issue_id)` lists the files a task links from its description
+  (`idMessage` is null) and from its comments. A file linked from both appears
+  twice.
+- `get_attachment(attachment_id)` takes the UUID of an `attachment:` link and
+  returns the file's metadata, a `url`, a `path` and a `localName`, a file name that is
+  safe in a shell command. Download it with
+  `curl -fSL -o "${TMPDIR:-/tmp}/<localName>" "<url>"`. The file always arrives
+  as a download, never as a preview.
+- `upload_attachment(issue_id, file_name)` returns a `url` and a `path`. Send the file with
+  `curl --fail-with-body -sS -T <local file> "<url>"`; the answer holds the
+  `idAttachment` and a markdown link. Put that link into a comment, the task
+  description or the message of `complete_stage`: like any upload, a file whose
+  link appears nowhere is deleted after 24 hours.
+
+The upload checks the same types and size limit as the composer (see
+[Attachments](#attachments); no SVG, no HTML). A refused upload answers
+**413 `ATTACHMENT_TOO_LARGE`**, **415 `ATTACHMENT_TYPE_NOT_ALLOWED`** or
+**411 `CONTENT_LENGTH_REQUIRED`**; an empty file answers **400**. The upload must
+state its size: `curl -T <file>` does, `curl -T -` (from stdin) does not. A 411
+or 413 is refused before the link is read, so the link stays usable; after any
+other refusal ask for a new link.
+
+Access is checked when the link is handed out, as the user of the MCP
+connection. `upload_attachment` is the one write tool of the planning endpoint,
+so every stage can hand over a file it prepared. The chat endpoint has no
+`upload_attachment`, and a chat reads only the attachments of the tasks and
+projects in its scope, not wiki, team or direct ones.
+
 ## Command palette & keyboard shortcuts
 
 Press {{keys: Mod+K}} anywhere to open the

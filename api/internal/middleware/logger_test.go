@@ -35,3 +35,29 @@ func TestLogger_HidesQueryOnSsoAndScimPaths(t *testing.T) {
 		})
 	}
 }
+
+func TestLogger_HidesAttachmentTempLink(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	tests := []struct {
+		target  string
+		secrets []string
+	}{
+		{"/api/public/attachment-temp-link/abc", []string{"abc"}},
+		{"/api/public/attachment-temp-link/%61bc", []string{"%61bc", "abc"}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.target, func(t *testing.T) {
+			var logged bytes.Buffer
+			engine := gin.New()
+			engine.Use(Logger(zerolog.New(&logged)))
+			engine.GET("/*any", func(c *gin.Context) { c.Status(http.StatusOK) })
+
+			engine.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(http.MethodGet, tt.target, nil))
+
+			assert.Contains(t, logged.String(), "/api/public/attachment-temp-link/***")
+			for _, secret := range tt.secrets {
+				assert.NotContains(t, logged.String(), secret)
+			}
+		})
+	}
+}

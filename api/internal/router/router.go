@@ -27,6 +27,7 @@ func New(
 	memberCtrl *controller.ProjectMemberController,
 	msgCtrl *controller.MessageController,
 	attachmentCtrl *controller.AttachmentController,
+	attachmentTempLinkCtrl *controller.AttachmentTempLinkController,
 	wsCtrl *controller.WebsocketController,
 	issueCtrl *controller.IssueController,
 	sevCtrl *controller.SeverityController,
@@ -91,6 +92,8 @@ func New(
 	pub := api.Group("/public")
 	pub.POST("/register", userCtrl.Register)
 	pub.POST("/login", userCtrl.Login)
+	pub.GET("/attachment-temp-link/:token", attachmentTempLinkCtrl.RedeemDownload)
+	pub.PUT("/attachment-temp-link/:token", attachmentTempLinkCtrl.RedeemUpload)
 	pub.GET("/auth/methods", authMethodsCtrl.Get)
 
 	auth := middleware.Auth(cache, apiKeyAuth, runTokenAuth)
@@ -166,6 +169,9 @@ func New(
 
 	pri.POST("/attachment", attachmentCtrl.Upload)
 	pri.GET("/attachment/:id", attachmentCtrl.Download)
+	pri.GET("/attachment/:id/download-temp-link", attachmentTempLinkCtrl.IssueDownloadTempLink)
+	pri.GET("/issue/:idIssue/attachment", attachmentCtrl.ListIssueAttachments)
+	pri.POST("/issue/:idIssue/attachment/upload-temp-link", attachmentTempLinkCtrl.IssueUploadTempLink)
 
 	pri.GET("/project", projectCtrl.GetProjects)
 	pri.GET("/project/:idProject", projectCtrl.GetProject)

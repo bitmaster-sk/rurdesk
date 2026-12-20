@@ -361,3 +361,35 @@ func (s *AgentChatScopeSuite) TestRunToken_RunBelongsToOneConversation() {
 	s.Require().Error(err)
 	s.Contains(err.Error(), "conversation_id_run_uidx")
 }
+
+// A chat turn reads attachments of the tasks and projects in its scope only; it never uploads, and
+// the creator and direct-recipient shortcuts of the agent's own key do not apply to it.
+func (s *AgentChatScopeSuite) TestChatScope_Attachments() {
+	turn := s.startTurn(ptr(s.P1))
+	downloadTempLink := func(idAttachment fmt.Stringer) string {
+		return fmt.Sprintf("/api/private/attachment/%s/download-temp-link", idAttachment)
+	}
+	issueAttachments := func(idIssue int64) string {
+		return fmt.Sprintf("/api/private/issue/%d/attachment", idIssue)
+	}
+
+	res := Request(s.T(), s.App, "GET", downloadTempLink(s.Attachment.IdAttachment), "", turn.token)
+	s.requireOk(res)
+	var tempLink model.AttachmentTempLinkRes
+	s.Require().NoError(json.NewDecoder(res.Body).Decode(&tempLink))
+	s.Equal(http.StatusOK, s.status("GET", tempLink.Path, "", ""))
+
+	s.Equal(http.StatusOK, s.status("GET", issueAttachments(s.IssueP1.IdIssue), "", turn.token))
+	s.Equal(http.StatusForbidden, s.status("GET", issueAttachments(s.IssueP2.IdIssue), "", turn.token))
+
+	ownOutsideScope := uploadAttachmentOk(s.T(), s.App, s.AgentKey, model.IssueRecipientType, s.IssueP2.IdIssue, "own.png", pngContent)
+	s.Equal(http.StatusForbidden, s.status("GET", downloadTempLink(ownOutsideScope.IdAttachment), "", turn.token))
+	s.Equal(http.StatusOK, s.status("GET", downloadTempLink(ownOutsideScope.IdAttachment), "", s.AgentKey))
+
+	direct := uploadAttachmentOk(s.T(), s.App, s.Token, model.TeammateRecipientType, s.Agent, "direct.png", pngContent)
+	s.Equal(http.StatusForbidden, s.status("GET", downloadTempLink(direct.IdAttachment), "", turn.token))
+	s.Equal(http.StatusOK, s.status("GET", downloadTempLink(direct.IdAttachment), "", s.AgentKey))
+
+	s.Equal(http.StatusForbidden, s.status("POST",
+		fmt.Sprintf("/api/private/issue/%d/attachment/upload-temp-link", s.IssueP1.IdIssue), `{"fileName":"notes.txt"}`, turn.token))
+}

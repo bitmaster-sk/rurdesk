@@ -53,6 +53,11 @@ func (s AttachmentScope) HasScope(other AttachmentScope) bool {
 	return ok && otherOk && recipientType == otherType && idRecipient == otherIdRecipient
 }
 
+// IsTaskOrProjectScope reports whether the scope is a task or a project, not a team, a user or a wiki space.
+func (s AttachmentScope) IsTaskOrProjectScope() bool {
+	return s.IdIssue != nil || s.IdProject != nil
+}
+
 type Attachment struct {
 	IdAttachment uuid.UUID `json:"idAttachment" db:"id_attachment"`
 	FileName     string    `json:"fileName"     db:"file_name"`
@@ -68,4 +73,33 @@ type AttachmentRes struct {
 	FileName     string    `json:"fileName"`
 	MimeType     string    `json:"mimeType"`
 	Size         int64     `json:"size"`
+}
+
+// AttachmentTempLinkRes is a one-time link. Attachment and LocalName are set on download temp links only.
+type AttachmentTempLinkRes struct {
+	Path             string         `json:"path"`
+	ExpiresInSeconds int            `json:"expiresInSeconds"`
+	Attachment       *AttachmentRes `json:"attachment,omitempty"`
+	LocalName        string         `json:"localName,omitempty"`
+}
+
+type AttachmentUploadedRes struct {
+	AttachmentRes
+	Markdown string `json:"markdown"`
+}
+
+func (a *Attachment) ToRes() AttachmentRes {
+	return AttachmentRes{IdAttachment: a.IdAttachment, FileName: a.FileName, MimeType: a.MimeType, Size: a.Size}
+}
+
+// IssueAttachment is a row of the join of a task's links with its attachments: one place the task
+// links a file from, its description (IdMessage nil) or a comment.
+type IssueAttachment struct {
+	IdAttachment uuid.UUID `json:"idAttachment" db:"id_attachment"`
+	FileName     string    `json:"fileName"     db:"file_name"`
+	MimeType     string    `json:"mimeType"     db:"mime_type"`
+	Size         int64     `json:"size"         db:"size"`
+	CreateBy     *int64    `json:"createBy"     db:"create_by"`
+	CreateAt     time.Time `json:"createAt"     db:"create_at"`
+	IdMessage    *int64    `json:"idMessage"    db:"id_message"`
 }

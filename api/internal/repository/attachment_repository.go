@@ -73,6 +73,32 @@ func (r *AttachmentRepository) LoadByIds(ctx context.Context, idsAttachment []uu
 	return attachments, nil
 }
 
+// LoadByIssue loads every place a task links a file from: its description and its comments. A file
+// linked from both appears twice.
+func (r *AttachmentRepository) LoadByIssue(ctx context.Context, idIssue int64) ([]*model.IssueAttachment, error) {
+	db := extctx.GetDb(ctx, r.pool)
+	rows, err := db.Query(ctx, `
+		SELECT a.id_attachment, a.file_name, a.mime_type, a.size, a.create_by, a.create_at, NULL::bigint AS id_message
+		FROM issues.issue_attachment l JOIN files.attachment a USING (id_attachment)
+		WHERE l.id_issue = $1
+		UNION ALL
+		SELECT a.id_attachment, a.file_name, a.mime_type, a.size, a.create_by, a.create_at, im.id_message
+		FROM messages.issue_message im
+		JOIN messages.message_attachment l USING (id_message)
+		JOIN files.attachment a USING (id_attachment)
+		WHERE im.id_issue_to = $1
+		ORDER BY create_at, id_attachment
+	`, idIssue)
+	if err != nil {
+		return nil, fmt.Errorf("querying attachments of issue %d: %w", idIssue, err)
+	}
+	attachments, err := pgx.CollectRows(rows, pgx.RowToAddrOfStructByName[model.IssueAttachment])
+	if err != nil {
+		return nil, fmt.Errorf("collecting attachments of issue %d: %w", idIssue, err)
+	}
+	return attachments, nil
+}
+
 func (r *AttachmentRepository) ReplaceMessageLinks(ctx context.Context, idMessage int64, idsAttachment []uuid.UUID) error {
 	db := extctx.GetDb(ctx, r.pool)
 	if _, err := db.Exec(ctx, `DELETE FROM messages.message_attachment WHERE id_message = $1`, idMessage); err != nil {

@@ -65,7 +65,7 @@ func listChatTools(t *testing.T) map[string]bool {
 func TestChatToolSet_ReadOnly(t *testing.T) {
 	names := listChatTools(t)
 
-	for _, want := range []string{"complete_stage", "get_issue", "search_wiki", "list_issue_messages"} {
+	for _, want := range []string{"complete_stage", "get_issue", "search_wiki", "list_issue_messages", "get_attachment", "list_attachments"} {
 		require.True(t, names[want], "chat must expose %s", want)
 	}
 	for _, banned := range []string{
@@ -75,6 +75,7 @@ func TestChatToolSet_ReadOnly(t *testing.T) {
 		"add_relation", "update_relation", "remove_relation",
 		"create_track", "update_track", "delete_track",
 		"suggest_wiki_change", "upsert_wiki_page",
+		"upload_attachment",
 		// The run token is refused by REST for these routes.
 		"get_my_issues", "list_track_records",
 	} {

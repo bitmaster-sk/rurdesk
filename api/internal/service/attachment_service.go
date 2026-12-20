@@ -73,6 +73,7 @@ type WikiSpaceAccessChecker interface {
 type AttachmentStorer interface {
 	Insert(ctx context.Context, attachment *model.Attachment) error
 	LoadById(ctx context.Context, idAttachment uuid.UUID) (*model.Attachment, error)
+	LoadByIssue(ctx context.Context, idIssue int64) ([]*model.IssueAttachment, error)
 }
 
 type AttachmentService struct {
@@ -110,7 +111,7 @@ func (s *AttachmentService) Upload(ctx context.Context, user model.User, upload 
 	if upload.Size > s.MaxSizeBytes() {
 		return nil, errs.ErrAttachmentTooLarge
 	}
-	if err := s.checkUploadAccess(ctx, user, upload.Scope); err != nil {
+	if err := s.CheckUploadAccess(ctx, user, upload.Scope); err != nil {
 		return nil, err
 	}
 
@@ -157,27 +158,61 @@ func sanitizeAttachmentFileName(raw string) string {
 }
 
 func (s *AttachmentService) Open(ctx context.Context, user model.User, idAttachment uuid.UUID) (*model.Attachment, io.ReadCloser, error) {
-	attachment, err := s.repo.LoadById(ctx, idAttachment)
-	if errors.Is(err, repository.ErrAttachmentNotFound) {
-		return nil, nil, errs.ErrNotFound
-	}
+	attachment, err := s.Stat(ctx, user, idAttachment)
 	if err != nil {
 		return nil, nil, err
 	}
-	if err := s.checkReadAccess(ctx, user, attachment); err != nil {
-		return nil, nil, err
-	}
-	content, err := s.storage.Get(ctx, idAttachment)
-	if errors.Is(err, repository.ErrAttachmentNotFound) {
-		return nil, nil, errs.ErrNotFound
-	}
+	content, err := s.openContent(ctx, idAttachment)
 	if err != nil {
 		return nil, nil, err
 	}
 	return attachment, content, nil
 }
 
-func (s *AttachmentService) checkUploadAccess(ctx context.Context, user model.User, scope model.AttachmentScope) error {
+// Stat loads an attachment the user may read, without its content.
+func (s *AttachmentService) Stat(ctx context.Context, user model.User, idAttachment uuid.UUID) (*model.Attachment, error) {
+	attachment, err := s.load(ctx, idAttachment)
+	if err != nil {
+		return nil, err
+	}
+	if err := s.checkReadAccess(ctx, user, attachment); err != nil {
+		return nil, err
+	}
+	return attachment, nil
+}
+
+// LoadByIssue loads every place a task the user may write to links a file from.
+func (s *AttachmentService) LoadByIssue(ctx context.Context, user model.User, idIssue int64) ([]*model.IssueAttachment, error) {
+	if err := s.CheckUploadAccess(ctx, user, model.AttachmentScope{IdIssue: &idIssue}); err != nil {
+		return nil, err
+	}
+	return s.repo.LoadByIssue(ctx, idIssue)
+}
+
+func (s *AttachmentService) load(ctx context.Context, idAttachment uuid.UUID) (*model.Attachment, error) {
+	attachment, err := s.repo.LoadById(ctx, idAttachment)
+	if errors.Is(err, repository.ErrAttachmentNotFound) {
+		return nil, errs.ErrNotFound
+	}
+	if err != nil {
+		return nil, err
+	}
+	return attachment, nil
+}
+
+func (s *AttachmentService) openContent(ctx context.Context, idAttachment uuid.UUID) (io.ReadCloser, error) {
+	content, err := s.storage.Get(ctx, idAttachment)
+	if errors.Is(err, repository.ErrAttachmentNotFound) {
+		return nil, errs.ErrNotFound
+	}
+	if err != nil {
+		return nil, err
+	}
+	return content, nil
+}
+
+// CheckUploadAccess answers whether the user may attach a file in the scope.
+func (s *AttachmentService) CheckUploadAccess(ctx context.Context, user model.User, scope model.AttachmentScope) error {
 	if scope.IdSpace != nil {
 		return s.spaceChecker.CheckSpaceEdit(ctx, user, *scope.IdSpace)
 	}
@@ -185,6 +220,14 @@ func (s *AttachmentService) checkUploadAccess(ctx context.Context, user model.Us
 }
 
 func (s *AttachmentService) checkReadAccess(ctx context.Context, user model.User, attachment *model.Attachment) error {
+	// A run token without the agent's own access (a chat turn) reads task and project files only,
+	// and only within its scope; the creator and recipient shortcuts would reach outside it.
+	if scope, ok := extctx.GetRunScope(ctx); ok && !scope.HasAgentAccess {
+		if !attachment.IsTaskOrProjectScope() {
+			return errs.ErrForbidden
+		}
+		return s.checkContextAccess(ctx, user.IdUser, attachment.AttachmentScope)
+	}
 	if attachment.CreateBy != nil && *attachment.CreateBy == user.IdUser {
 		return nil
 	}
