@@ -151,7 +151,7 @@ contract.
 
 | Var                        | Purpose                                                                                                                                                                                                                                                                                                                          |
 | -------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `TRACKER_URL`              | Base URL of the tracker, e.g. `http://rurdesk.proxy`. The fixed endpoint paths are appended in code: `/mcp/sse` for the agent's MCP client (implement stage; every other stage gets the restricted `/mcp/plan/sse` subset automatically), `/mcp/chat/sse` (and `/mcp/chat/http`) for chat stages, with a read-only run token scoped to the conversation, and `/api/private` for REST calls (status reports, heartbeats, recovery report). |
+| `TRACKER_URL`              | Base URL of the tracker, e.g. `http://rurdesk.proxy`. The fixed endpoint paths are appended in code: `/mcp/sse` for the agent's MCP client (implement stage; every other stage gets the restricted `/mcp/plan/sse` subset automatically: read tools, `complete_stage` and, as its one write, `upload_attachment`), `/mcp/chat/sse` (and `/mcp/chat/http`) for chat stages, with a read-only run token scoped to the conversation, and `/api/private` for REST calls (status reports, heartbeats, recovery report). |
 | `GATEWAY_TO_TRACKER_TOKEN` | The agent's API token. Sent as Bearer on the gateway's own tracker requests. The agent never gets it: its MCP client authenticates with the attempt's run token (`rdr_…`) from `stage_execute`. Issued in the tracker admin UI (agent credentials).                                                                                                                      |
 | `TRACKER_TO_GATEWAY_TOKEN` | **Hex-encoded** 32-byte HMAC token shared with the tracker. Used to verify the `X-Tracker-Signature` header on incoming `POST /event` calls. Mismatch → 401.                                                                                                                                                                     |
 | `MODELS`                   | Comma-separated models this gateway allows. goose: `provider/model`, split on the first `/` (`ollama/qwen3:8b`). claude-code: bare model names (`sonnet,opus`), always on the Console account. Reported to the tracker in `ReportRecovered`; a `stage_execute` naming another model fails with `model_not_allowed` before the agent starts. |
@@ -168,6 +168,15 @@ contract.
 > the clone's config are reset. The `TrackerClient` replaces the tokens of running stages
 > with `***` in every body it posts. A `stage_execute` without `repo` fails with
 > `tracker_missing_repo`.
+
+> **Stage temp directory and attachments.** Each stage process, chat included,
+> runs with its own `TMPDIR` (`StageTempDir`, removed when the stage ends). Agents
+> download task attachments there with `curl` from the one-time links of
+> `get_attachment` and prepare uploads there for `upload_attachment`. Both images
+> install `zip` and `unzip`. In chat, Claude Code runs with
+> `--tools Read,Bash,WebSearch,WebFetch` and
+> `--disallowedTools Write,Edit,NotebookEdit,Task`: like the Goose chat it keeps a
+> shell and is read-only by instruction only.
 
 > **The agent works only in its run worktree.** Each run gets a worktree in
 > `<clone>/.agent-runs/<idRun>`; nobody works in the main clone around it. Two

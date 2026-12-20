@@ -23,12 +23,14 @@ import (
 
 const defaultClaudeBinary = "claude"
 
-// chatBuiltinTools is the allow-list of built-in tools for a chat turn: reading, searching and
-// web research. MCP tools (the tracker) are not built-ins and stay available.
-const chatBuiltinTools = "Read,Grep,Glob,WebSearch,WebFetch"
+// chatBuiltinTools is the allow-list of built-in tools for a chat turn: reading, the shell and web
+// research. MCP tools (the tracker) are not built-ins and stay available. The shell is there to
+// search the code and to download attachments with curl; as with Goose, the chat is read-only by
+// instruction, not by tool set. The CLI does not offer Grep and Glob next to Bash.
+const chatBuiltinTools = "Read,Bash,WebSearch,WebFetch"
 
-// chatDisallowedTools is the second fence behind the allow-list: no shell, file edits or subagents.
-const chatDisallowedTools = "Bash,Write,Edit,NotebookEdit,Task"
+// chatDisallowedTools is the second fence behind the allow-list: no file edits or subagents.
+const chatDisallowedTools = "Write,Edit,NotebookEdit,Task"
 
 // noAttributionSettings keeps the CLI from signing commits with a Co-Authored-By trailer. The
 // flag outranks the settings files, so a repository cannot turn it back on.
@@ -67,9 +69,7 @@ func NewClaudeCodeAdapter(cfg *common.Config, thinkingSender common.ThinkingSend
 func (a *ClaudeCodeAdapter) Run(ctx context.Context, task common.Task) (common.RunStats, error) {
 	stats := common.RunStats{}
 	task.Vocab = common.ToolVocabClaudeCode
-	if task.Stage == common.StageChat {
-		task.Vocab = common.ToolVocabClaudeCodeChat
-	}
+	task.TrackerURL = a.cfg.TrackerURL
 	prompt, err := common.RenderPrompt(task)
 	if err != nil {
 		return stats, fmt.Errorf("rendering prompt: %w", err)
@@ -131,11 +131,19 @@ func (a *ClaudeCodeAdapter) Run(ctx context.Context, task common.Task) (common.R
 			"--disallowedTools", chatDisallowedTools)
 	}
 
+	// Every stage process gets its own TMPDIR for the attachments it downloads or prepares.
+	stageTempDir, cleanupStageTempDir, err := common.StageTempDir(task.IdTask)
+	if err != nil {
+		return stats, err
+	}
+	defer cleanupStageTempDir()
+
 	cmd := exec.CommandContext(runCtx, claudeBinary(), args...)
 	common.StopGracefully(cmd, common.ProcessKillGrace)
 	cmd.Dir = task.WorktreePath
 	cmd.Env = childEnv(a.cfg.ClaudeCode.OAuthToken, task.AgentGitToken(), task.WorktreePath)
 	cmd.Env = append(cmd.Env, task.GitIdentityEnv()...)
+	cmd.Env = append(cmd.Env, "TMPDIR="+stageTempDir)
 	// The prompt must never be an argument: the agent's own `pkill -f <word>` would match it and kill claude.
 	cmd.Stdin = strings.NewReader(prompt)
 

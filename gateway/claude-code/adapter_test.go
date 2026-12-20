@@ -595,6 +595,7 @@ func TestRunPassesPromptOnStdinNotInArgs(t *testing.T) {
 	}
 	t.Setenv("CLAUDE_CODE_BINARY", stub)
 	cfg := &common.Config{
+		TrackerURL:    "http://issue.proxy",
 		TrackerMCPUrl: "http://issue.proxy/mcp/sse",
 		AgentApiKey:   "deadbeef",
 		ClaudeCode:    &common.ClaudeCodeConfig{},
@@ -633,6 +634,7 @@ func TestRunPassesPromptOnStdinNotInArgs(t *testing.T) {
 	}
 	task.MaxTurns = 60
 	task.Vocab = common.ToolVocabClaudeCode
+	task.TrackerURL = "http://issue.proxy"
 	wantPrompt, err := common.RenderPrompt(task)
 	if err != nil {
 		t.Fatalf("rendering prompt: %v", err)
@@ -820,13 +822,15 @@ func assertAgentEnvHasNoSecrets(t *testing.T, envFile string, secrets ...string)
 	}
 }
 
-// A chat turn reads only: its built-in tools are an allow-list (Read, Grep, Glob, web) backed by a
-// deny list, and it leaves no session transcript on the gateway host. Issue stages keep every tool and session.
+// A chat turn has no file edits or subagents: its built-in tools are an allow-list (Read, Bash, web)
+// backed by a deny list, and it leaves no session transcript on the gateway host. Bash stays, as in the
+// Goose chat, so it can download attachments with curl; it is read-only by instruction. Issue stages
+// keep every tool and session.
 func TestClaudeAdapter_ChatRestrictsToolsAndSkipsSessionPersistence(t *testing.T) {
 	chatArgs := []string{
 		"--no-session-persistence",
-		"--tools", "Read,Grep,Glob,WebSearch,WebFetch",
-		"--disallowedTools", "Bash,Write,Edit,NotebookEdit,Task",
+		"--tools", "Read,Bash,WebSearch,WebFetch",
+		"--disallowedTools", "Write,Edit,NotebookEdit,Task",
 	}
 	cfg := &common.Config{TrackerMCPUrl: "http://issue.proxy/mcp/sse", AgentApiKey: "deadbeef", ClaudeCode: &common.ClaudeCodeConfig{}}
 	for _, tt := range []struct {
@@ -886,7 +890,7 @@ func TestClaudeAdapter_ChatPassesTheModelAndEffort(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, want := range []string{"--model\nsonnet\n", "--effort\nhigh\n", "--tools\nRead,Grep,Glob,WebSearch,WebFetch\n"} {
+	for _, want := range []string{"--model\nsonnet\n", "--effort\nhigh\n", "--tools\nRead,Bash,WebSearch,WebFetch\n"} {
 		if !strings.Contains(string(args), want) {
 			t.Errorf("chat args missing %q\n--- args ---\n%s", want, args)
 		}
@@ -1240,7 +1244,8 @@ func TestClaudeAdapter_ThinkingMasksSecrets(t *testing.T) {
 	}
 }
 
-// Claude Code offers Grep and Glob only to a process without Bash, which is the chat.
+// Claude Code offers Grep and Glob only to a process without Bash; every stage, the chat included,
+// has Bash, so every prompt searches through it.
 func TestClaudeAdapter_PromptNamesTheToolsOfItsStage(t *testing.T) {
 	cfg := &common.Config{TrackerMCPUrl: "http://issue.proxy/mcp/sse", AgentApiKey: "deadbeef", ClaudeCode: &common.ClaudeCodeConfig{}}
 	for _, tt := range []struct {
@@ -1249,7 +1254,7 @@ func TestClaudeAdapter_PromptNamesTheToolsOfItsStage(t *testing.T) {
 		notWant string
 	}{
 		{common.StageDesign, "`Bash` (read-only `rg`/`grep`)", "`Grep`"},
-		{common.StageChat, "`Grep`", "`rg`"},
+		{common.StageChat, "`Bash` (read-only `rg`/`grep`)", "`Grep`"},
 	} {
 		t.Run(tt.stage, func(t *testing.T) {
 			dir := t.TempDir()
@@ -1307,5 +1312,59 @@ func TestClaudeAdapter_CommitsAsTheTrackerAgentWithoutAttribution(t *testing.T) 
 	}
 	if want := "--settings\n" + `{"attribution":{"commit":"","pr":""}}` + "\n"; !strings.Contains(string(args), want) {
 		t.Errorf("args lack %q\n--- args ---\n%s", want, args)
+	}
+}
+
+// Every stage process gets its own TMPDIR: it exists and is writable while the stage runs, and is
+// gone afterwards.
+func TestClaudeAdapter_StageGetsPrivateTempDir(t *testing.T) {
+	cfg := &common.Config{TrackerMCPUrl: "http://issue.proxy/mcp/sse", AgentApiKey: "deadbeef", ClaudeCode: &common.ClaudeCodeConfig{}}
+	for _, tt := range []struct {
+		name string
+		task common.Task
+	}{
+		{"chat", common.Task{Stage: common.StageChat, RunToken: testRunToken, Chat: &common.ChatContext{Mode: common.ChatModeReply}}},
+		{"design", common.Task{Stage: common.StageDesign}},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			reportFile := filepath.Join(t.TempDir(), "tmpdir.txt")
+			stub := filepath.Join(t.TempDir(), "claude-stub.sh")
+			script := "#!/bin/sh\n" +
+				`touch "$TMPDIR/probe"; status=$?` + "\n" +
+				`printf '%s\n%s\n' "$TMPDIR" "$status" > ` + reportFile + "\n" +
+				"cat > /dev/null\n" +
+				`echo '{"type":"assistant","message":{"content":[{"type":"tool_use","id":"t1","name":"mcp__tracker__complete_stage"}]}}'` + "\n" +
+				`echo '{"type":"result","subtype":"success","is_error":false}'` + "\n"
+			if err := os.WriteFile(stub, []byte(script), 0o755); err != nil {
+				t.Fatalf("writing stub: %v", err)
+			}
+			t.Setenv("CLAUDE_CODE_BINARY", stub)
+			task := tt.task
+			task.IdRun, task.IdTask, task.WorktreePath, task.Model, task.MaxTurns = 7, 1, t.TempDir(), common.Model{Name: "opus"}, 60
+
+			if _, err := NewClaudeCodeAdapter(cfg, nil).Run(context.Background(), task); err != nil {
+				t.Fatalf("Run: %v", err)
+			}
+
+			assertPrivateTempDir(t, reportFile)
+		})
+	}
+}
+
+func assertPrivateTempDir(t *testing.T, reportFile string) {
+	t.Helper()
+	raw, err := os.ReadFile(reportFile)
+	if err != nil {
+		t.Fatalf("reading report: %v", err)
+	}
+	dir, status, _ := strings.Cut(strings.TrimRight(string(raw), "\n"), "\n")
+	if status != "0" {
+		t.Errorf("touch in TMPDIR %q exited %s", dir, status)
+	}
+	if dir == "" || filepath.Clean(dir) == filepath.Clean(os.TempDir()) {
+		t.Errorf("TMPDIR = %q, want a private directory", dir)
+	}
+	if _, err := os.Stat(dir); !errors.Is(err, os.ErrNotExist) {
+		t.Errorf("TMPDIR %q still exists after the run (err=%v)", dir, err)
 	}
 }

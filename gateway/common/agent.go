@@ -51,6 +51,9 @@ type Task struct {
 	IssueTitle    string
 	IssueDesc     string
 	Repo          AgentRunGitRepo
+	// TrackerURL is where the agent's shell reaches the tracker; attachment links are built on it,
+	// since the public address in a tool's url may not resolve inside the gateway's network.
+	TrackerURL string
 
 	OnStageSubmitted func()
 

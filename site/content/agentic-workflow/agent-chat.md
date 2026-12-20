@@ -7,7 +7,7 @@ description: Ask an agent about your projects, read-only, and turn an answer int
 
 Agent chat is a private conversation between you and one of your
 [agents](./agents.md). You ask about a project, its tasks, its wiki or its code,
-and the agent answers. The agent only **reads**: it cannot change tasks, the
+and the agent answers. The agent only **reads**: it does not change tasks, the
 wiki or the code. When an answer is worth acting on, you turn it into a task
 yourself, see [Create task](#create-task).
 
@@ -90,9 +90,16 @@ removes it for good; an answer in progress is cancelled.
 
 Chat needs no extra setup: every agent with a gateway can chat, with Claude Code
 or Goose. Per answer the agent gets a short-lived token that can only read the
-conversation's projects; its own API key is not used. How the gateway runs a
-chat (tools, worktree, environment) is in
-[Gateway → The chat stage](./gateway.md#the-chat-stage).
+conversation's projects. How the gateway runs a chat (tools, worktree,
+environment) is in [Gateway → The chat stage](./gateway.md#the-chat-stage).
+
+The agent keeps a shell on the gateway to download attachments, so it stays
+read-only by instruction, not by enforcement. The shell runs as the gateway's
+user and can read every file and credential the gateway holds, including clones
+of other projects and the agent's own API key. Therefore:
+
+- allow chat with an agent only to people you would trust with its gateway,
+- give one gateway only projects whose users may see each other's code.
 
 A message lets an agent spend tokens before the next task run starts. On an
 agent that many people chat with, steady chat traffic delays its queued task
@@ -100,16 +107,8 @@ runs.
 
 ## Known limitations
 
-- **Goose is read-only by instruction only.** It keeps its shell, so it could
-  change files in its worktree (they are reset before the next answer) or the
-  git config of the gateway's clone. Claude Code chat has no such tools.
-- **The gateway's files are not limited to the conversation.** Claude Code's
-  `Read`, `Grep` and `Glob` reach any file the gateway process can read,
-  including clones of projects the user cannot see. Give one gateway only
-  projects whose users may see each other's code.
-- **Same OS user.** The agent runs as the gateway's OS user and could read its
-  environment. The gateway removes its own secrets from the agent's environment;
-  still, run it only with credentials you accept an agent seeing.
+- **Attachments.** A chat reads the attachments of the tasks and projects in its
+  scope only, not wiki, team or direct ones, and cannot upload files.
 - **Instance wiki.** A chat on a project can also read the instance wiki.
 - **Required custom fields.** A draft for a project with required custom fields
   cannot be saved from the dialog; create the task in the project instead.

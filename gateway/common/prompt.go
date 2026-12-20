@@ -121,19 +121,6 @@ var ToolVocabClaudeCode = ToolVocab{
 	Tracker:   "`mcp__tracker__*`",
 }
 
-// ToolVocabClaudeCodeChat is the Claude Code vocabulary of a chat: it has no `Bash`,
-// and without it the CLI does offer `Grep` and `Glob`.
-var ToolVocabClaudeCodeChat = ToolVocab{
-	Grep:      "`Grep`",
-	ReadFile:  "`Read`",
-	ListDir:   "`Glob`",
-	Glob:      "`Glob`",
-	WriteFile: "`Write`",
-	Replace:   "`Edit`",
-	RunShell:  "`Bash`",
-	Tracker:   "`mcp__tracker__*`",
-}
-
 // ToolVocabGoose is Block Goose's vocabulary. Goose's developer extension has
 // `shell`, `tree`, `write` and `edit` but no read tool, so reading goes
 // through `shell` and ALLOWED/FORBIDDEN carries a mode qualifier for it.
@@ -157,7 +144,7 @@ FORBIDDEN in this stage: {{.Vocab.WriteFile}}, {{.Vocab.Replace}}, {{.Vocab.RunS
 
 Outcomes:
 - If you have a question that materially affects the design, call ` + "`complete_stage`" + ` with ` + "`outcome=question_asked`" + `, ` + "`message=<your question>`" + `, ` + "`message_kind=brainstorming_question`" + `. That call ends your turn — stop right after it. The run goes to awaiting_input; the user's reply arrives later as a separate new run, so do NOT wait for it or keep working.
-- If the issue is clear enough to proceed, call ` + "`complete_stage`" + ` with ` + "`outcome=no_action_needed`" + `, ` + "`message=No clarifications needed.`" + `, ` + "`message_kind=brainstorming_complete`" + `.{{if .IsShortWorkflow}} The next stage is the implementation, so this is your last chance to ask questions.{{else}} The run advances to the Design stage.{{end}}`
+- If the issue is clear enough to proceed, call ` + "`complete_stage`" + ` with ` + "`outcome=no_action_needed`" + `, ` + "`message=No clarifications needed.`" + `, ` + "`message_kind=brainstorming_complete`" + `.{{if .IsShortWorkflow}} The next stage is the implementation, so this is your last chance to ask questions.{{else}} The run advances to the Design stage.{{end}}` + attachmentReadGuidance
 
 const designBody = `You are in the DESIGN stage. The brainstorming stage is complete. Your job is to write a high-level design document — explain the approach, the components involved, and the key changes. NO code, NO files modified. Use read tools to verify file paths and symbols.
 
@@ -168,7 +155,19 @@ FORBIDDEN: {{.Vocab.WriteFile}}, {{.Vocab.Replace}}, {{.Vocab.RunShell}}.
 Steps:
 1. Explore the codebase to verify every file/symbol you reference exists.
 2. Write the design as plain markdown. Cover: problem statement, proposed approach, components/modules involved, key trade-offs.
-3. Call ` + "`complete_stage`" + ` with ` + "`outcome=output_submitted`" + `, ` + "`message=<design markdown>`" + `, ` + "`message_kind=design`" + `.` + mockupGuidance
+3. Call ` + "`complete_stage`" + ` with ` + "`outcome=output_submitted`" + `, ` + "`message=<design markdown>`" + `, ` + "`message_kind=design`" + `.` + attachmentReadGuidance + attachmentUploadGuidance + mockupGuidance
+
+// attachmentReadGuidance tells every stage that works on a task, the chat included, how to read the
+// task's attachments. It names no harness tool, so it fits every ToolVocab.
+const attachmentReadGuidance = `
+
+Attachments: ` + "`list_attachments`" + ` lists the files of a task; its ` + "`issue_id`" + ` is the task's internal ` + "`idIssue`" + `, never the #number. ` + "`get_attachment`" + ` takes an attachment id (the UUID of an ` + "`attachment:`" + ` link) and returns a one-time link and a ` + "`localName`" + `. Download with ` + "`curl -fSL -o \"$TMPDIR/<localName>\" \"{{.TrackerURL}}<path>\"`" + ` and read the file from there; build the link from ` + "`path`" + `, not ` + "`url`" + `, whose public address may not resolve here. Use ` + "`localName`" + `, never the original file name, in a command. This download is allowed in every stage, also where other file writes and shell commands are forbidden. Files under ` + "`$TMPDIR`" + ` are not code changes; they are deleted when you finish. Unpack archives into a directory under ` + "`$TMPDIR`" + ` (` + "`unzip -d`" + `, ` + "`tar -C`" + `), never into the working directory.`
+
+// attachmentUploadGuidance tells the issue stages that submit their own message how to attach a
+// file. Brainstorming (fixed message) and the chat (no upload) leave it out.
+const attachmentUploadGuidance = `
+
+To attach a file to the task, write it under ` + "`$TMPDIR`" + `, call ` + "`upload_attachment`" + `, send it with ` + "`curl --fail-with-body -sS -T \"$TMPDIR/<file>\" \"{{.TrackerURL}}<path>\"`" + ` and put the returned markdown link into the message you submit with ` + "`complete_stage`" + `; a file whose link appears nowhere is deleted after 24 hours. Do not copy attachment links that already exist in the task into that message. Pack several files with ` + "`zip -r \"$TMPDIR/<archive>.zip\"`" + `; the archive, too, never goes into the working directory. This is allowed in every stage, also where other file writes and shell commands are forbidden.`
 
 // mockupGuidance is appended only to the Design stage: how to embed an HTML
 // mockup when requested. The tracker renders a ` + "```mockup" + ` block as a
@@ -217,7 +216,7 @@ FORBIDDEN: {{.Vocab.WriteFile}}, {{.Vocab.Replace}}, {{.Vocab.RunShell}}. Nothin
 1. Verify EVERY referenced file and symbol with {{.Vocab.Grep}} / {{.Vocab.ReadFile}} — a plan that references missing code is worse than no plan.
 2. For each file: one line of intent, then a ` + "```diff" + ` block with the actual change.
 3. List the tests to add, also as ` + "```diff" + ` blocks where possible.
-4. Call ` + "`complete_stage`" + ` with ` + "`outcome=output_submitted`" + `, ` + "`message=<plan markdown>`" + `, ` + "`message_kind=implementation_plan`" + `.`
+4. Call ` + "`complete_stage`" + ` with ` + "`outcome=output_submitted`" + `, ` + "`message=<plan markdown>`" + `, ` + "`message_kind=implementation_plan`" + `.` + attachmentReadGuidance + attachmentUploadGuidance
 
 const implementationInstructions = `{{if not .IsShortWorkflow}}Implement the **Approved implementation plan** above, together with anything the conversation has asked for since it was written; do not re-fetch it from the tracker.{{else}}Implement the task from its **Description** and the conversation above. Read the relevant code before you change it and keep the change as small as the task allows.{{end}} Work in this worktree. Commit and **push** to branch ` + "`{{.Branch}}`" + `.
 
@@ -254,7 +253,7 @@ Such an attempt does not have to produce code, so it can end two ways:
 - **You changed something** — push to ` + "`{{.Branch}}`" + ` and complete exactly as above, with ` + "`message_kind=pull_request_pushed`" + `.
 - **You did not** — the comment asked a question, or you are refusing it as described. Call ` + "`complete_stage`" + ` with ` + "`outcome=output_submitted`" + `, ` + "`message_kind=review_reply`" + `, ` + "`message=<your reply>`" + ` and NO ` + "`branch_name`" + `. Nothing is pushed, and the user's next comment brings you back. This ending is available only once the PR exists, never on an attempt that still has to open it.
 
-If something goes wrong (build error you can't fix, push rejected), call ` + "`complete_stage`" + ` with ` + "`outcome=errored`" + ` and ` + "`error_reason=<short reason>`" + `.`
+If something goes wrong (build error you can't fix, push rejected), call ` + "`complete_stage`" + ` with ` + "`outcome=errored`" + ` and ` + "`error_reason=<short reason>`" + `.` + attachmentReadGuidance + attachmentUploadGuidance
 
 const releaseNotesBody = `You are in the RELEASE NOTES stage. Write the release notes of version **{{.Release.Name}}**. There is no repository in this stage: do not look for code.
 
@@ -331,10 +330,11 @@ The code was refreshed since your last answer: it was at commit ` + "`{{.Chat.He
 {{end}}
 ## Read-only
 You only read; you must not change anything:
-- no code changes: do not create, edit or delete files, and do not commit or push;
+- no code changes: do not create, edit or delete files anywhere; the only exception is downloads under ` + "`$TMPDIR`" + `; do not commit or push;
+- never read or print environment variables, tokens or credential files;
 - no changes in the tracker: do not create or update tasks, comments, messages or wiki pages. The tracker refuses such calls in a chat.
 
-ALLOWED tools: {{.Vocab.Grep}}, {{.Vocab.ReadFile}}, {{.Vocab.Glob}}, the read-only {{.Vocab.Tracker}} tools, and web search and fetch when you have them.
+ALLOWED tools: {{.Vocab.Grep}}, {{.Vocab.ReadFile}}, {{.Vocab.Glob}}, the read-only {{.Vocab.Tracker}} tools, and web search and fetch when you have them.` + attachmentReadGuidance + `
 
 FORBIDDEN: {{.Vocab.WriteFile}}, {{.Vocab.Replace}}, {{.Vocab.RunShell}}.
 
