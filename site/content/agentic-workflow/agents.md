@@ -290,7 +290,10 @@ While a stage runs, its row is open and scrolls itself: thinking and tool calls
 are appended live — no refresh — next to the stage name, a working dot and the
 elapsed time. Thinking reads as prose; each tool call sits in its own small card
 with the argument that identifies it and a coloured icon for what the call did —
-run a command, write, or read.
+run a command, write, or read. A shell command shows whole, every line of it, up
+to 16 KB; a web fetch shows its URL, a web search its query, and any other tool
+its arguments, cut to 400 bytes. Tokens and keys the gateway knows read as `***`,
+see [Live thinking](./gateway.md#live-thinking).
 
 ![An open Thinking row, the agent's reasoning for the brainstorming stage read as prose](../../site/assets/img/thinking-expanded.png)
 

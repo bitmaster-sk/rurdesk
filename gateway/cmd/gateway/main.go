@@ -35,6 +35,7 @@ func main() {
 	}
 
 	trackerClient := common.NewTrackerClient(cfg)
+	trackerClient.RedactEnvSecrets(os.Environ())
 	agentAdapter := selectAdapter(cfg, trackerClient)
 	dedup := common.NewDedupCache(24 * time.Hour)
 	defer dedup.Close()

@@ -12,6 +12,7 @@ type StreamEvent struct {
 	Chars      int    // len(Text), for the log
 	Tool       string // tool name for the "tool" kind
 	ToolDetail string // the argument that identifies the call (command, path, …)
+	DetailKind common.DetailKind
 }
 
 // StreamResult holds the run outcome (status, tokens, toolCalls, providerError)

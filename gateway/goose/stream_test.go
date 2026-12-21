@@ -443,11 +443,15 @@ func (r *recordingSender) SendThinking(_ context.Context, _ int64, _ int, events
 	return nil
 }
 
+func (r *recordingSender) RedactSecrets(text string) string {
+	return text
+}
+
 // Thinking and tool calls reach the relay; answer text does not, because it
 // already becomes the stage's output message.
 func TestStreamAggregator_RelaysThinkingAndToolsOnly(t *testing.T) {
 	sender := &recordingSender{}
-	batcher := common.NewThinkingBatcher(sender, 42)
+	batcher := common.NewThinkingBatcher(sender, 42, common.ThinkingLimits{})
 	batcher.Start(context.Background())
 
 	a := newStreamAggregator(1, func(ev entity.StreamEvent) {
@@ -482,7 +486,7 @@ func toolLineWithArgs(name, args string) string {
 // The queued event carries the detail alongside the name so the feed can show both.
 func TestQueueThinkingEvent_CarriesToolDetail(t *testing.T) {
 	sender := &recordingSender{}
-	batcher := common.NewThinkingBatcher(sender, 42)
+	batcher := common.NewThinkingBatcher(sender, 42, common.ThinkingLimits{})
 	batcher.Start(context.Background())
 
 	a := newStreamAggregator(1, func(ev entity.StreamEvent) { queueThinkingEvent(ev, batcher) })
@@ -497,6 +501,38 @@ func TestQueueThinkingEvent_CarriesToolDetail(t *testing.T) {
 	}
 	if sender.events[0].Tool != "developer__shell" || sender.events[0].Text != "npm test" {
 		t.Errorf("relayed event = %+v", sender.events[0])
+	}
+}
+
+func TestStreamAggregator_EmitsTheDetailKind(t *testing.T) {
+	emit, events := collectEvents()
+	a := newStreamAggregator(1, emit)
+	a.line([]byte(toolLineWithArgs("developer__shell", `{"command":"npm test"}`)))
+	a.line([]byte(toolLineWithArgs("tracker__get_issue", `{"issue_id":3}`)))
+	a.finish()
+
+	got := *events
+	if len(got) != 2 {
+		t.Fatalf("events = %+v, want 2", got)
+	}
+	if got[0].DetailKind != common.DetailCommand || got[1].DetailKind != common.DetailShort {
+		t.Errorf("detail kinds = %v, %v; want command, short", got[0].DetailKind, got[1].DetailKind)
+	}
+}
+
+func TestQueueThinkingEvent_CarriesTheDetailKind(t *testing.T) {
+	sender := &recordingSender{}
+	batcher := common.NewThinkingBatcher(sender, 42, common.ThinkingLimits{CommandMaxBytes: 1024, BatchMaxBytes: 1024})
+	batcher.Start(context.Background())
+	command := strings.Repeat("c", 800)
+
+	queueThinkingEvent(entity.StreamEvent{Kind: "tool", Tool: "developer__shell", ToolDetail: command, DetailKind: common.DetailCommand}, batcher)
+	batcher.Stop()
+
+	sender.mu.Lock()
+	defer sender.mu.Unlock()
+	if len(sender.events) != 1 || sender.events[0].Text != command {
+		t.Errorf("relayed %+v, want the 800 byte command whole", sender.events)
 	}
 }
 

@@ -137,9 +137,13 @@ needs no repository.
 - **Chat.** [Agent chat](./agent-chat.md) uses the same clone for a detached,
   read-only worktree, see [The chat stage](#the-chat-stage).
 - **Masking.** The gateway replaces the token with `***` in everything it sends
-  to the tracker itself: the live thinking stream and error details. Text the
-  agent posts through its own MCP tools does not pass through the gateway and is
-  not masked.
+  to the tracker itself: the live thinking stream and error details. In the
+  thinking stream it also masks the value of every variable in its own
+  environment whose name ends in `_TOKEN`, `_KEY`, `_SECRET` or `_PASSWORD`
+  (8 characters or longer), before a long tool call is cut. Only the literal
+  value is found — not a base64 or URL-encoded form, a value split across
+  strings, or a secret that is in no variable. Text the agent posts through its
+  own MCP tools does not pass through the gateway and is not masked.
 - **Long commands.** One shell command of the agent may run for up to 30
   minutes by default, enough for a full test suite, and is stopped after that.
   The variables that change it are in [Goose settings](#goose-settings) and
@@ -201,6 +205,8 @@ These apply to both agents. The variables of one agent are in
 | `WORKSPACE_BASE`                  | `/worktrees`      | Root for the clones and their per-run worktrees; must match the workspace volume mount.                                                                                                                                                                                                                                 |
 | `WORKTREE_RETENTION_DAYS`         | `7`               | Days a run worktree may stay unused before the gateway removes it. A failed or cancelled run keeps its worktree for Continue until then. Must be a whole number of at least 1. |
 | `UNPUSHED_BRANCH_RETENTION_DAYS`  | `30`              | Days a local branch with commits that never reached the git host outlives its worktree. Branches whose commits are all on the host go together with the worktree. Must be a whole number of at least 1. |
+| `THINKING_COMMAND_MAX_KB`         | `16`              | Longest shell command shown in the thinking stream, in KB; a longer one is cut and ends in `…`. Whole number from 1 to 10240. Every command counts against the stage's thinking budget (`agent.thinking_max_kb` in the tracker). |
+| `THINKING_BATCH_MAX_KB`           | `256`             | Largest batch of thinking the gateway sends to the tracker at once, in KB. The tracker stores a batch whole or not at all, so keep it well under `agent.thinking_max_kb`. Whole number from 1 to 10240, not below `THINKING_COMMAND_MAX_KB`. |
 
 ## Deploying with Docker Compose
 
@@ -241,6 +247,11 @@ can show them live (see
 them about once a second, and the whole channel is best-effort: if the tracker
 rejects the batches — an older tracker, for instance — the gateway logs one
 warning, stops relaying for that stage, and the run continues untouched.
+
+A tool call carries its whole shell command up to `THINKING_COMMAND_MAX_KB`, and
+any other detail up to 400 bytes. Secrets are masked first (see **Masking** under
+[Repositories](#repositories)), then a long detail is cut and ends in `…`. A
+batch holds at most `THINKING_BATCH_MAX_KB`; a backlog goes out in several.
 
 Both agents stream their thinking. Claude Code has a setting for it, see
 [Claude Code settings](#claude-code-settings).

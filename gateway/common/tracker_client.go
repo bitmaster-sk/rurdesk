@@ -24,13 +24,16 @@ type TrackerClient struct {
 	cfg     *Config
 	client  *http.Client
 	secrets *SecretSet
+	// envSecrets are masked in thinking events only.
+	envSecrets *SecretSet
 }
 
 func NewTrackerClient(cfg *Config) *TrackerClient {
 	return &TrackerClient{
-		cfg:     cfg,
-		client:  &http.Client{Timeout: 15 * time.Second},
-		secrets: NewSecretSet(),
+		cfg:        cfg,
+		client:     &http.Client{Timeout: 15 * time.Second},
+		secrets:    NewSecretSet(),
+		envSecrets: NewSecretSet(),
 	}
 }
 
@@ -61,6 +64,21 @@ func (tc *TrackerClient) RedactSecret(secret string) {
 
 func (tc *TrackerClient) ForgetSecret(secret string) {
 	tc.secrets.Remove(secret)
+}
+
+// RedactEnvSecrets registers the secret-looking values of environ for masking
+// in thinking events.
+func (tc *TrackerClient) RedactEnvSecrets(environ []string) {
+	for _, secret := range EnvSecrets(environ) {
+		tc.envSecrets.Add(secret)
+	}
+}
+
+// RedactSecrets masks every registered secret in a thinking event's text.
+func (tc *TrackerClient) RedactSecrets(text string) string {
+	secrets := append(tc.secrets.longestFirst(), tc.envSecrets.longestFirst()...)
+	sortLongestFirst(secrets)
+	return redactText(text, secrets)
 }
 
 // SendTaskHeartbeat refreshes last_heartbeat_at on the agent_task row.

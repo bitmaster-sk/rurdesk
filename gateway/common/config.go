@@ -36,6 +36,7 @@ type Config struct {
 	// no remote outlives its worktree.
 	WorktreeRetention       time.Duration
 	UnpushedBranchRetention time.Duration
+	ThinkingLimits          ThinkingLimits
 	ClaudeCode              *ClaudeCodeConfig
 	Goose                   *GooseConfig
 }
@@ -146,6 +147,10 @@ func LoadConfig(adapterType string) (*Config, error) {
 	if err != nil {
 		return nil, err
 	}
+	thinkingLimits, err := loadThinkingLimits()
+	if err != nil {
+		return nil, err
+	}
 	cfg := &Config{
 		TrackerURL:              trackerURL,
 		TrackerMCPUrl:           trackerURL + trackerMCPPath,
@@ -161,6 +166,7 @@ func LoadConfig(adapterType string) (*Config, error) {
 		MaxTurnsLimit:           envInt("MAX_TURNS_LIMIT", 0),
 		WorktreeRetention:       worktreeRetention,
 		UnpushedBranchRetention: unpushedBranchRetention,
+		ThinkingLimits:          thinkingLimits,
 	}
 
 	switch adapterType {
@@ -220,6 +226,45 @@ func envDays(key string, defaultDays int) (time.Duration, error) {
 		return 0, fmt.Errorf("%s must be at least 1, got %d", key, days)
 	}
 	return time.Duration(days) * 24 * time.Hour, nil
+}
+
+const (
+	defaultThinkingCommandMaxKb = 16
+	defaultThinkingBatchMaxKb   = 256
+	// Matches the upper bound of the tracker's agent.thinking_max_kb budget.
+	maxThinkingKb = 10240
+)
+
+func loadThinkingLimits() (ThinkingLimits, error) {
+	commandKb, err := envKb("THINKING_COMMAND_MAX_KB", defaultThinkingCommandMaxKb)
+	if err != nil {
+		return ThinkingLimits{}, err
+	}
+	batchKb, err := envKb("THINKING_BATCH_MAX_KB", defaultThinkingBatchMaxKb)
+	if err != nil {
+		return ThinkingLimits{}, err
+	}
+	if batchKb < commandKb {
+		return ThinkingLimits{}, fmt.Errorf("THINKING_BATCH_MAX_KB (%d) must not be below THINKING_COMMAND_MAX_KB (%d)", batchKb, commandKb)
+	}
+	return ThinkingLimits{CommandMaxBytes: commandKb * 1024, BatchMaxBytes: batchKb * 1024}, nil
+}
+
+// envKb returns defaultKb when key is unset and fails on anything but a whole
+// number of KB between 1 and maxThinkingKb.
+func envKb(key string, defaultKb int) (int, error) {
+	val := os.Getenv(key)
+	if val == "" {
+		return defaultKb, nil
+	}
+	kb, err := strconv.Atoi(val)
+	if err != nil {
+		return 0, fmt.Errorf("%s must be a whole number of KB, got %q", key, val)
+	}
+	if kb < 1 || kb > maxThinkingKb {
+		return 0, fmt.Errorf("%s must be between 1 and %d, got %d", key, maxThinkingKb, kb)
+	}
+	return kb, nil
 }
 
 func envInt(key string, defaultVal int) int {

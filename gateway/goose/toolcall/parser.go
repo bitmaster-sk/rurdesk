@@ -2,20 +2,26 @@
 package toolcall
 
 import (
+	"bytes"
 	"encoding/json"
-	"maps"
-	"slices"
 	"strings"
+
+	"github.com/bitmaster-sk/rurdesk/gateway/common"
 )
 
-const detailChars = 400
+const (
+	developerExtension = "developer"
+	shellTool          = "shell"
+)
 
-// Tried in order; anything else falls back to the compact argument JSON.
-var detailArgKeys = []string{"command", "path", "file_path", "filePath", "pattern", "query", "uri", "url"}
+// Tried in order for a developer tool other than shell; a path comes before
+// command so the text editor shows its file.
+var detailArgKeys = []string{"path", "file_path", "filePath", "pattern", "query", "uri", "url", "command"}
 
 type Call struct {
-	Name   string
-	Detail string
+	Name       string
+	Detail     string
+	DetailKind common.DetailKind
 }
 
 // Aliases are tolerated so a goose rename does not zero the tool count.
@@ -34,36 +40,65 @@ func Parse(raw json.RawMessage) Call {
 	}
 	var block struct {
 		Value struct {
-			Name      string                     `json:"name"`
-			Arguments map[string]json.RawMessage `json:"arguments"`
+			Name      string          `json:"name"`
+			Arguments json.RawMessage `json:"arguments"`
 		} `json:"value"`
 	}
 	if err := json.Unmarshal(raw, &block); err != nil {
 		return Call{}
 	}
-	return Call{Name: block.Value.Name, Detail: detail(block.Value.Arguments)}
+	call := Call{Name: block.Value.Name}
+	var arguments map[string]json.RawMessage
+	if err := json.Unmarshal(block.Value.Arguments, &arguments); err != nil {
+		return call
+	}
+	call.Detail, call.DetailKind = detail(call.Name, arguments)
+	return call
 }
 
-func detail(arguments map[string]json.RawMessage) string {
+func detail(name string, arguments map[string]json.RawMessage) (string, common.DetailKind) {
+	tool, isDeveloper := developerTool(name)
+	if tool == shellTool && isDeveloper {
+		value, _ := stringArg(arguments, "command")
+		return value, common.DetailCommand
+	}
 	if len(arguments) == 0 {
-		return ""
+		return "", common.DetailShort
 	}
-	for _, key := range detailArgKeys {
-		if value, ok := stringArg(arguments, key); ok {
-			return truncateRunes(value, detailChars)
+	if isDeveloper {
+		for _, key := range detailArgKeys {
+			if value, ok := stringArg(arguments, key); ok {
+				return value, common.DetailShort
+			}
 		}
 	}
-	// Keys are sorted so a tool always shows the same argument between calls.
-	for _, key := range slices.Sorted(maps.Keys(arguments)) {
-		if value, ok := stringArg(arguments, key); ok {
-			return truncateRunes(firstLine(value), detailChars)
+	return compactArguments(arguments), common.DetailShort
+}
+
+// developerTool strips the developer extension prefix; a tool of another
+// extension is reported as not a developer tool.
+func developerTool(name string) (string, bool) {
+	extension, tool, isPrefixed := strings.Cut(name, "__")
+	if !isPrefixed {
+		return name, true
+	}
+	return tool, extension == developerExtension
+}
+
+// compactArguments decodes the arguments and encodes them again, so escapes
+// such as \u003c read as the character.
+func compactArguments(arguments map[string]json.RawMessage) string {
+	decoded := make(map[string]any, len(arguments))
+	for key, argument := range arguments {
+		decoder := json.NewDecoder(bytes.NewReader(argument))
+		decoder.UseNumber()
+		var value any
+		if err := decoder.Decode(&value); err != nil {
+			return ""
 		}
+		decoded[key] = value
 	}
-	compact, err := json.Marshal(arguments)
-	if err != nil {
-		return ""
-	}
-	return truncateRunes(string(compact), detailChars)
+	return common.CompactJson(decoded)
 }
 
 func stringArg(arguments map[string]json.RawMessage, key string) (string, bool) {
@@ -76,20 +111,4 @@ func stringArg(arguments map[string]json.RawMessage, key string) (string, bool) 
 		return "", false
 	}
 	return value, true
-}
-
-func firstLine(value string) string {
-	index := strings.IndexByte(value, '\n')
-	if index < 0 {
-		return value
-	}
-	return strings.TrimRight(value[:index], "\r ") + "…"
-}
-
-func truncateRunes(s string, maxChars int) string {
-	runes := []rune(s)
-	if len(runes) <= maxChars {
-		return s
-	}
-	return string(runes[:maxChars]) + "…"
 }

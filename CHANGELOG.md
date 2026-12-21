@@ -5,6 +5,16 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Changed
+
+- **Whole tool calls in thinking** — a shell command shows whole, every line of it, up to
+  16 KB (`THINKING_COMMAND_MAX_KB`); `WebFetch` shows its URL, `WebSearch` its query and
+  MCP tools their arguments, in both agents. The gateway masks the values of its
+  `*_TOKEN`, `*_KEY`, `*_SECRET` and `*_PASSWORD` variables before it cuts a long call,
+  and sends thinking in batches of at most 256 KB (`THINKING_BATCH_MAX_KB`).
+
 ## [1.9.0] - 2026-12-03
 
 Chat with an agent outside the task workflow, a new side menu, the tracker on phones and

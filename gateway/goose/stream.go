@@ -30,7 +30,7 @@ func logStreamEvent(ev entity.StreamEvent, idRun int64) {
 	case "text":
 		log.Info().Int64("idRun", idRun).Str("phase", "text").Int("chars", ev.Chars).Str("text", ev.Text).Msg("goose stream")
 	case "tool":
-		log.Info().Int64("idRun", idRun).Str("phase", "tool").Str("tool", ev.Tool).Str("detail", ev.ToolDetail).Msg("goose stream")
+		log.Info().Int64("idRun", idRun).Str("phase", "tool").Str("tool", ev.Tool).Str("detail", common.TruncateToolDetail(ev.ToolDetail, common.ToolDetailMaxBytes)).Msg("goose stream")
 	}
 }
 
@@ -40,7 +40,7 @@ func queueThinkingEvent(ev entity.StreamEvent, batcher *common.ThinkingBatcher) 
 	case "thinking":
 		batcher.Add(common.ThinkingEvent{Kind: common.ThinkingKindThinking, Text: ev.Text})
 	case "tool":
-		batcher.Add(common.ThinkingEvent{Kind: common.ThinkingKindTool, Tool: ev.Tool, Text: ev.ToolDetail})
+		batcher.Add(common.ThinkingEvent{Kind: common.ThinkingKindTool, Tool: ev.Tool, Text: ev.ToolDetail, DetailKind: ev.DetailKind})
 	}
 }
 
@@ -159,7 +159,7 @@ func (a *streamAggregator) handleMessage(sl model.StreamLine) {
 					a.onCompleteStage()
 				}
 			}
-			a.emit(entity.StreamEvent{Kind: "tool", Tool: call.Name, ToolDetail: call.Detail})
+			a.emit(entity.StreamEvent{Kind: "tool", Tool: call.Name, ToolDetail: call.Detail, DetailKind: call.DetailKind})
 		}
 	}
 }
