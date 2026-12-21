@@ -151,7 +151,7 @@ func (a *GooseAdapter) Run(ctx context.Context, task common.Task) (common.RunSta
 	// stream-json emits one NDJSON event per token/tool; scan line-by-line and
 	// feed the aggregator, which coalesces the firehose into grouped log lines
 	// and accumulates the terminal stats (tokens, tool count, provider error).
-	thinking := common.NewThinkingBatcher(a.thinkingSender, task.IdTask)
+	thinking := common.NewThinkingBatcher(a.thinkingSender, task.IdTask, a.cfg.ThinkingLimits)
 	thinking.Start(runCtx)
 	agg := newStreamAggregator(task.IdRun, func(ev entity.StreamEvent) {
 		logStreamEvent(ev, task.IdRun)

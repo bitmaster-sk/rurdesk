@@ -19,6 +19,8 @@ func setBaseEnv(t *testing.T) {
 	t.Setenv("MAX_TURNS_LIMIT", "")
 	t.Setenv("WORKTREE_RETENTION_DAYS", "")
 	t.Setenv("UNPUSHED_BRANCH_RETENTION_DAYS", "")
+	t.Setenv("THINKING_COMMAND_MAX_KB", "")
+	t.Setenv("THINKING_BATCH_MAX_KB", "")
 }
 
 func TestLoadConfigClaudeCodeNoAPIKeyRequired(t *testing.T) {
@@ -290,5 +292,47 @@ func TestLoadConfig_RetentionDays(t *testing.T) {
 				}
 			})
 		}
+	}
+}
+
+func TestLoadConfig_ThinkingLimits(t *testing.T) {
+	cases := []struct {
+		name       string
+		commandKb  string
+		batchKb    string
+		want       ThinkingLimits
+		wantErrKey string
+	}{
+		{name: "defaults", want: ThinkingLimits{CommandMaxBytes: 16 * 1024, BatchMaxBytes: 256 * 1024}},
+		{name: "custom", commandKb: "32", batchKb: "512", want: ThinkingLimits{CommandMaxBytes: 32 * 1024, BatchMaxBytes: 512 * 1024}},
+		{name: "upper bound", commandKb: "10240", batchKb: "10240", want: ThinkingLimits{CommandMaxBytes: 10240 * 1024, BatchMaxBytes: 10240 * 1024}},
+		{name: "command not a number", commandKb: "abc", wantErrKey: "THINKING_COMMAND_MAX_KB"},
+		{name: "command zero", commandKb: "0", wantErrKey: "THINKING_COMMAND_MAX_KB"},
+		{name: "command too big", commandKb: "10241", wantErrKey: "THINKING_COMMAND_MAX_KB"},
+		{name: "batch not a number", batchKb: "1.5", wantErrKey: "THINKING_BATCH_MAX_KB"},
+		{name: "batch zero", batchKb: "0", wantErrKey: "THINKING_BATCH_MAX_KB"},
+		{name: "batch too big", batchKb: "10241", wantErrKey: "THINKING_BATCH_MAX_KB"},
+		{name: "batch below command", commandKb: "64", batchKb: "32", wantErrKey: "THINKING_BATCH_MAX_KB"},
+	}
+	for _, testCase := range cases {
+		t.Run(testCase.name, func(t *testing.T) {
+			setBaseEnv(t)
+			t.Setenv("THINKING_COMMAND_MAX_KB", testCase.commandKb)
+			t.Setenv("THINKING_BATCH_MAX_KB", testCase.batchKb)
+
+			cfg, err := LoadConfig("goose")
+			if testCase.wantErrKey != "" {
+				if err == nil || !strings.Contains(err.Error(), testCase.wantErrKey) {
+					t.Fatalf("LoadConfig error = %v, want one naming %s", err, testCase.wantErrKey)
+				}
+				return
+			}
+			if err != nil {
+				t.Fatalf("LoadConfig: %v", err)
+			}
+			if cfg.ThinkingLimits != testCase.want {
+				t.Errorf("ThinkingLimits = %+v, want %+v", cfg.ThinkingLimits, testCase.want)
+			}
+		})
 	}
 }

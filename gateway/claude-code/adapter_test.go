@@ -922,6 +922,10 @@ func (s *recordingThinkingSender) SendThinking(_ context.Context, _ int64, _ int
 	return nil
 }
 
+func (s *recordingThinkingSender) RedactSecrets(text string) string {
+	return text
+}
+
 func (s *recordingThinkingSender) received() []common.ThinkingEvent {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -930,7 +934,7 @@ func (s *recordingThinkingSender) received() []common.ThinkingEvent {
 
 func TestDrainEvents_ForwardsThinkingDeltasAndToolUse(t *testing.T) {
 	sender := &recordingThinkingSender{}
-	batcher := common.NewThinkingBatcher(sender, 31)
+	batcher := common.NewThinkingBatcher(sender, 31, common.ThinkingLimits{})
 	batcher.Start(context.Background())
 
 	drainEvents(strings.NewReader(readStreamFixture(t, "Glob")), common.DefaultMaxOutputLineBytes, 7,
@@ -959,21 +963,25 @@ func TestDrainEvents_ForwardsThinkingDeltasAndToolUse(t *testing.T) {
 }
 
 func TestToolDetail(t *testing.T) {
+	heredoc := "cat > /tmp/body.json <<'EOF'\n{\"a\": 1}\nEOF\ncurl -X POST https://api.example.test/v1 -d @/tmp/body.json"
 	tests := []struct {
-		name  string
-		tool  string
-		input map[string]any
-		want  string
+		name     string
+		tool     string
+		input    map[string]any
+		want     string
+		wantKind common.DetailKind
 	}{
-		{"bash command", "Bash", map[string]any{"command": "go test ./...", "description": "run tests"}, "go test ./..."},
-		{"multi-line command keeps the first line", "Bash", map[string]any{"command": "cat <<EOF\nbody\nEOF"}, "cat <<EOF…"},
-		{"read path", "Read", map[string]any{"file_path": "/w/main.go"}, "/w/main.go"},
-		{"edit path", "Edit", map[string]any{"file_path": "/w/a.go", "old_string": "x"}, "/w/a.go"},
-		{"write path", "Write", map[string]any{"file_path": "/w/b.go", "content": "y"}, "/w/b.go"},
-		{"grep pattern", "Grep", map[string]any{"pattern": "func main", "path": "/w"}, "func main"},
-		{"glob pattern", "Glob", map[string]any{"pattern": "**/*.go"}, "**/*.go"},
-		{"other tool", "mcp__tracker__get_issue", map[string]any{"idIssue": 3}, ""},
-		{"no input", "Bash", nil, ""},
+		{"bash command", "Bash", map[string]any{"command": "go test ./...", "description": "run tests"}, "go test ./...", common.DetailCommand},
+		{"multi-line command whole", "Bash", map[string]any{"command": heredoc}, heredoc, common.DetailCommand},
+		{"web fetch url", "WebFetch", map[string]any{"url": "https://example.test/a?b=c", "prompt": "summarize"}, "https://example.test/a?b=c", common.DetailShort},
+		{"web search query", "WebSearch", map[string]any{"query": "golang json encoder", "allowed_domains": []string{"go.dev"}}, "golang json encoder", common.DetailShort},
+		{"read path", "Read", map[string]any{"file_path": "/w/main.go"}, "/w/main.go", common.DetailShort},
+		{"edit path", "Edit", map[string]any{"file_path": "/w/a.go", "old_string": "x"}, "/w/a.go", common.DetailShort},
+		{"write path", "Write", map[string]any{"file_path": "/w/b.go", "content": "y"}, "/w/b.go", common.DetailShort},
+		{"grep pattern", "Grep", map[string]any{"pattern": "func main", "path": "/w"}, "func main", common.DetailShort},
+		{"glob pattern", "Glob", map[string]any{"pattern": "**/*.go"}, "**/*.go", common.DetailShort},
+		{"mcp tool shows its arguments", "mcp__tracker__search_issues", map[string]any{"query": "a<b && c>d", "project_id": 3}, `{"project_id":3,"query":"a<b && c>d"}`, common.DetailShort},
+		{"no input", "Bash", nil, "", common.DetailCommand},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -985,10 +993,36 @@ func TestToolDetail(t *testing.T) {
 				}
 				input = encoded
 			}
-			if got := toolDetail(model.ContentBlock{Type: "tool_use", Name: tt.tool, Input: input}); got != tt.want {
-				t.Errorf("toolDetail = %q, want %q", got, tt.want)
+			got, kind := toolDetail(model.ContentBlock{Type: "tool_use", Name: tt.tool, Input: input})
+			if got != tt.want || kind != tt.wantKind {
+				t.Errorf("toolDetail = %q, %v; want %q, %v", got, kind, tt.want, tt.wantKind)
 			}
 		})
+	}
+}
+
+func TestToolDetail_InvalidInput(t *testing.T) {
+	got, _ := toolDetail(model.ContentBlock{Type: "tool_use", Name: "Bash", Input: json.RawMessage(`{"command":`)})
+	if got != "" {
+		t.Errorf("toolDetail = %q, want empty", got)
+	}
+}
+
+func TestDrainEvents_ForwardsAMultiLineBashCommandWhole(t *testing.T) {
+	command := "curl -sS \\\n  -H 'Accept: application/json' \\\n  https://api.example.test/items"
+	input, err := json.Marshal(map[string]any{"command": command})
+	if err != nil {
+		t.Fatal(err)
+	}
+	line := `{"type":"assistant","message":{"content":[{"type":"tool_use","name":"Bash","input":` + string(input) + `}]}}`
+	var events []common.ThinkingEvent
+
+	drainEvents(strings.NewReader(line+"\n"), common.DefaultMaxOutputLineBytes, 7,
+		nil, nil, nil, nil, func(event common.ThinkingEvent) { events = append(events, event) })
+
+	want := common.ThinkingEvent{Kind: common.ThinkingKindTool, Tool: "Bash", Text: command, DetailKind: common.DetailCommand}
+	if len(events) != 1 || events[0] != want {
+		t.Fatalf("events = %+v, want %+v", events, want)
 	}
 }
 

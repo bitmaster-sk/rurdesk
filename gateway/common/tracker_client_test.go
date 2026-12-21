@@ -131,3 +131,35 @@ func TestReportModelThinking(t *testing.T) {
 		t.Errorf("isThinkingByModel = %v, want %v", body["isThinkingByModel"], want)
 	}
 }
+
+func TestTrackerClient_RedactSecretsMasksEnvAndRunSecretsLongestFirst(t *testing.T) {
+	for range 50 {
+		client := NewTrackerClient(&Config{})
+		client.RedactSecret("run_token_123")
+		client.RedactEnvSecrets([]string{"PROVIDER_API_KEY=key_run_token_123_tail", "SHORT_TOKEN=abc"})
+
+		got := client.RedactSecrets("a key_run_token_123_tail b run_token_123 c abc")
+
+		if want := "a *** b *** c abc"; got != want {
+			t.Fatalf("RedactSecrets = %q, want %q", got, want)
+		}
+	}
+}
+
+func TestTrackerClient_EnvSecretsDoNotChangeOtherRequests(t *testing.T) {
+	var body map[string]any
+	server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
+		_ = json.NewDecoder(request.Body).Decode(&body)
+		writer.WriteHeader(http.StatusOK)
+	}))
+	t.Cleanup(server.Close)
+	client := NewTrackerClient(&Config{TrackerAPIUrl: server.URL, WebhookSecret: []byte("secret"), AgentApiKey: "agent-key"})
+	client.RedactEnvSecrets([]string{"SIGNING_KEY=deadbeefcafe"})
+
+	if err := client.UpdateTaskStats(context.Background(), 7, RunStats{}, "deadbeefcafe"); err != nil {
+		t.Fatalf("UpdateTaskStats: %v", err)
+	}
+	if body["headCommit"] != "deadbeefcafe" {
+		t.Errorf("headCommit = %v, want it unchanged", body["headCommit"])
+	}
+}

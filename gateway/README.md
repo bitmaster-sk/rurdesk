@@ -203,6 +203,8 @@ contract.
 | `WORKSPACE_BASE`                       | `/worktrees`     | Root for the clones and their per-run worktrees. Must match the `gateway-workspace` volume mount.                                    |
 | `WORKTREE_RETENTION_DAYS`              | `7`              | Days an unused run worktree stays on disk. Failed and cancelled runs keep theirs for Continue; Restart removes it once no other stage is running. Whole number, at least 1. |
 | `UNPUSHED_BRANCH_RETENTION_DAYS`       | `30`             | Days a local agent branch with commits on no remote outlives its worktree; fully pushed branches go with the worktree. Whole number, at least 1. |
+| `THINKING_COMMAND_MAX_KB`              | `16`             | Cap of a shell command's detail in the thinking stream, in KB; other tool details are capped at 400 bytes. Whole number 1–10240. |
+| `THINKING_BATCH_MAX_KB`                | `256`            | Cap of one thinking batch sent to the tracker, in KB; an event larger than the cap goes alone. Whole number 1–10240, not below `THINKING_COMMAND_MAX_KB`. |
 | `MODEL_DEFAULT`                        | first of `MODELS` | Model run when `stage_execute` names none. Must be in `MODELS`, or the gateway refuses to start.                                     |
 | `MAX_TURNS_LIMIT`                      | no limit         | Ceiling on the `maxTurns` the tracker sends. Reported in `ReportRecovered` so the tracker caps at it; a higher value still fails with `max_turns_over_limit`. Without `maxTurns` the gateway uses 250 / 500 (implementation), capped by this limit. |
 | `ANTHROPIC_API_KEY` / `GOOGLE_API_KEY` | unset            | BYOK credential for the `anthropic` / `google` provider.                                                                             |

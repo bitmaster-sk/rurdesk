@@ -40,6 +40,8 @@ type ToolInput struct {
 	Command  string `json:"command"`
 	FilePath string `json:"file_path"`
 	Pattern  string `json:"pattern"`
+	Url      string `json:"url"`
+	Query    string `json:"query"`
 }
 
 // PartialEvent is the API stream event a "stream_event" line wraps.

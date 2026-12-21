@@ -1,6 +1,7 @@
 package claudecode
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -181,7 +182,7 @@ func (a *ClaudeCodeAdapter) Run(ctx context.Context, task common.Task) (common.R
 	var usage resultUsage
 	completeStageCalled := false
 
-	thinking := common.NewThinkingBatcher(a.thinkingSender, task.IdTask)
+	thinking := common.NewThinkingBatcher(a.thinkingSender, task.IdTask, a.cfg.ThinkingLimits)
 	thinking.Start(runCtx)
 	done := make(chan struct{})
 	go func() {
@@ -498,41 +499,46 @@ func toolUses(ev model.StreamLine) []common.ThinkingEvent {
 		if block.Type != "tool_use" {
 			continue
 		}
-		calls = append(calls, common.ThinkingEvent{Kind: common.ThinkingKindTool, Tool: block.Name, Text: toolDetail(block)})
+		detail, kind := toolDetail(block)
+		calls = append(calls, common.ThinkingEvent{Kind: common.ThinkingKindTool, Tool: block.Name, Text: detail, DetailKind: kind})
 	}
 	return calls
 }
 
-// toolDetailMaxChars caps a tool detail like the goose adapter does.
-const toolDetailMaxChars = 400
-
-// toolDetail is the one line that identifies a tool call: the command, the
-// file or the pattern; other tools show none.
-func toolDetail(block model.ContentBlock) string {
-	var input model.ToolInput
-	if len(block.Input) > 0 {
-		if err := json.Unmarshal(block.Input, &input); err != nil {
-			return ""
-		}
+// toolDetail identifies a tool call: the whole shell command, the URL, the
+// query, the file or the pattern; other tools show their input as JSON.
+func toolDetail(block model.ContentBlock) (string, common.DetailKind) {
+	kind := common.DetailShort
+	if block.Name == "Bash" {
+		kind = common.DetailCommand
 	}
-	var value string
+	if len(block.Input) == 0 {
+		return "", kind
+	}
+	var input model.ToolInput
+	if err := json.Unmarshal(block.Input, &input); err != nil {
+		return "", kind
+	}
 	switch block.Name {
 	case "Bash":
-		value = input.Command
+		return input.Command, kind
+	case "WebFetch":
+		return input.Url, kind
+	case "WebSearch":
+		return input.Query, kind
 	case "Read", "Edit", "Write":
-		value = input.FilePath
+		return input.FilePath, kind
 	case "Grep", "Glob":
-		value = input.Pattern
-	default:
-		return ""
+		return input.Pattern, kind
 	}
-	if index := strings.IndexByte(value, '\n'); index >= 0 {
-		value = strings.TrimRight(value[:index], "\r ") + "…"
+	// Decoded and encoded again so escapes such as \u003c read as the character.
+	var arguments any
+	decoder := json.NewDecoder(bytes.NewReader(block.Input))
+	decoder.UseNumber()
+	if err := decoder.Decode(&arguments); err != nil {
+		return "", kind
 	}
-	if runes := []rune(value); len(runes) > toolDetailMaxChars {
-		value = string(runes[:toolDetailMaxChars]) + "…"
-	}
-	return value
+	return common.CompactJson(arguments), kind
 }
 
 // countToolUses counts tool_use content blocks in an `assistant` event.
