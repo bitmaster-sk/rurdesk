@@ -270,16 +270,20 @@ to be configured.
 - **Permissions.** In an issue or release notes run the agent reaches with it what
   it reaches with its API token. A chat turn is limited, see
   [The chat stage](#the-chat-stage). A run token completes only tasks of its own
-  run, cannot manage API keys and cannot open the WebSocket.
+  run, cannot manage API keys and cannot open the WebSocket. Neither token can
+  approve a stage or use the other run actions
+  [reserved for people](./agents.md#approving-a-stage).
 - **After the attempt.** Further MCP calls are refused with a message that tells
   the agent to stop.
 - **Missing token.** A stage that arrives without one fails with
   `tracker_missing_run_token`. **Update the tracker before its gateways**: a new
   gateway does not work with a tracker that sends no run token, while an older
   gateway keeps working with a new tracker.
-- **Limits.** The token limits how long leaked credentials work, not what the
-  agent may do while it runs. The agent runs as the same system user as the
-  gateway, so an agent with a shell can still reach the gateway's own secrets.
+- **Limits.** Apart from those run actions, the token limits how long leaked
+  credentials work, not what the agent may do while it runs. The agent runs as the
+  same system user as the gateway, so an agent with a shell can still reach the
+  gateway's own secrets. Do not keep a person's API token there: with it the agent
+  could approve its own work.
 
 ## Attachments and the stage temp directory
 

@@ -883,7 +883,8 @@ func (ic *IssueController) continueLatestRun(ctx context.Context, idIssue, idUse
 			return nil, err
 		}
 	}
-	continued, _, err := agent.ContinueRun(ctx, ic.agentRunRepo, ic.agentTaskRepo, locked, constants.ActorTypeUser, idUser, "agent assigned")
+	user, _ := extctx.GetUser(ctx)
+	continued, _, err := agent.ContinueRun(ctx, ic.agentRunRepo, ic.agentTaskRepo, locked, user.ActorType(), idUser, "agent assigned")
 	if errors.Is(err, errs.ErrNoStageToContinue) {
 		return nil, nil
 	}

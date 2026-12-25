@@ -3,6 +3,8 @@ package model
 import (
 	"encoding/json"
 	"time"
+
+	"github.com/bitmaster-sk/rurdesk/api/internal/constants"
 )
 
 type User struct {
@@ -44,6 +46,13 @@ func (u *User) Public() PublicUser {
 		IsActive:       u.IsActive,
 		AvatarInitials: u.AvatarInitials,
 	}
+}
+
+func (u *User) ActorType() string {
+	if u.IsAgent {
+		return constants.ActorTypeAgent
+	}
+	return constants.ActorTypeUser
 }
 
 func (u *User) MarshalBinary() ([]byte, error) {
