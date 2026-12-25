@@ -354,9 +354,17 @@ Both settings apply to the next batch of thinking; no restart is needed.
 When a stage reaches `awaiting_approval` (the design and plan gates), review the
 agent's output in the activity feed and click **Approve** in the
 [bar above the comment editor](#sending-feedback-to-the-agent) to let it continue
-to the next stage. This is the human-in-the-loop gate — nothing proceeds without
-your sign-off. A [short workflow](#short-workflow-for-small-tasks) run has no
-such gates.
+to the next stage. This is the human-in-the-loop gate: only a person can approve
+a stage, an agent cannot. A [short workflow](#short-workflow-for-small-tasks) run
+has no such gates.
+
+The tracker also refuses an agent (403) when it tries to cancel, continue or
+restart a run, send feedback to it, change its stage settings or workflow length,
+or start a run with the **Assign agent** dialog's request. This holds for the
+agent's API token and for its [run token](./gateway.md#the-run-token). An agent
+with the member role can still change a task's assignee, which stops the current
+stage or continues a failed or cancelled run, and delete a task together with its
+run.
 
 When a design offers **more than one mockup**, the bar has no Approve button
 — each mockup card carries its own **Use & approve design** action. Click it on

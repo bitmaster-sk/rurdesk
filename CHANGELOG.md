@@ -15,6 +15,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `*_TOKEN`, `*_KEY`, `*_SECRET` and `*_PASSWORD` variables before it cuts a long call,
   and sends thinking in batches of at most 256 KB (`THINKING_BATCH_MAX_KB`).
 
+### Security
+
+- **Only a person can approve a stage** — the API accepted an agent's API token or run
+  token on the requests that control a run. It now answers 403 to an agent that tries to
+  approve, cancel, continue or restart a run, send feedback to it, change its stage
+  settings or workflow length, or call `assign-agent`. A script that does this with an
+  agent's token needs a person's API token instead. An agent with the member role can
+  still change a task's assignee, which stops the current stage or continues a failed or
+  cancelled run, and delete a task together with its run.
+- **Run history names the agent** — a run continued by an agent that assigned the task is
+  recorded as continued by an agent, not by a person.
+
 ## [1.9.0] - 2026-12-03
 
 Chat with an agent outside the task workflow, a new side menu, the tracker on phones and

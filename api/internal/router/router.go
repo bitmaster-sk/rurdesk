@@ -98,6 +98,8 @@ func New(
 
 	auth := middleware.Auth(cache, apiKeyAuth, runTokenAuth)
 	pri := api.Group("/private", auth)
+	// Requests that control an agent run belong here, not in pri: an agent must not approve its own work.
+	human := pri.Group("", middleware.HumanOnly())
 
 	pri.GET("/user", userCtrl.GetByToken)
 	pri.GET("/users", userCtrl.ListUsers)
@@ -364,11 +366,11 @@ func New(
 
 	// Agent runs (user-facing)
 	pri.GET("/agent/run/:idRun", agentRunCtrl.GetRun)
-	pri.POST("/agent/run/:idRun/approve", agentRunCtrl.Approve)
-	pri.POST("/agent/run/:idRun/cancel", agentRunCtrl.Cancel)
-	pri.POST("/agent/run/:idRun/continue", agentRunCtrl.Continue)
-	pri.POST("/agent/run/:idRun/feedback", agentRunCtrl.SendFeedback)
-	pri.POST("/agent/run/:idRun/restart", agentRunCtrl.Restart)
+	human.POST("/agent/run/:idRun/approve", agentRunCtrl.Approve)
+	human.POST("/agent/run/:idRun/cancel", agentRunCtrl.Cancel)
+	human.POST("/agent/run/:idRun/continue", agentRunCtrl.Continue)
+	human.POST("/agent/run/:idRun/feedback", agentRunCtrl.SendFeedback)
+	human.POST("/agent/run/:idRun/restart", agentRunCtrl.Restart)
 	pri.GET("/agent/run/:idRun/stats", agentRunCtrl.Stats)
 	pri.GET("/agent/run/:idRun/thinking", agentThinkingCtrl.Get)
 	pri.GET("/agent/conversation/:id/thinking", agentThinkingCtrl.GetChatTurn) // owner only, ?idTask= one turn
@@ -391,8 +393,8 @@ func New(
 	pri.POST("/agent/conversation/:id/stop", agentConversationCtrl.Stop)
 	pri.GET("/agent/run/:idRun/stage-plan", agentRunCtrl.GetStagePlan)
 	pri.GET("/agent/run/:idRun/wiki-read", wikiAgentCtrl.GetRunReads)
-	pri.PATCH("/agent/run/:idRun/stage-plan", agentRunCtrl.PatchStagePlanEntry)
-	pri.PATCH("/agent/run/:idRun/workflow", agentRunCtrl.PatchWorkflow)
+	human.PATCH("/agent/run/:idRun/stage-plan", agentRunCtrl.PatchStagePlanEntry)
+	human.PATCH("/agent/run/:idRun/workflow", agentRunCtrl.PatchWorkflow)
 	pri.GET("/project/:idProject/agent/runs", agentRunCtrl.GetRunsByProject)
 	pri.GET("/project/:idProject/issue/:idIssuePublic/agent/run", agentRunCtrl.GetRunByIssue)
 
@@ -410,7 +412,7 @@ func New(
 	// Workflow event→state map (project owner only)
 	pri.GET("/project/:idProject/workflow-event-state-map", workflowEventMapCtrl.GetMappings)
 	pri.PUT("/project/:idProject/workflow-event-state-map", workflowEventMapCtrl.ReplaceMappings)
-	pri.POST("/project/:idProject/issue/:idIssuePublic/assign-agent", issueCtrl.AssignAgent)
+	human.POST("/project/:idProject/issue/:idIssuePublic/assign-agent", issueCtrl.AssignAgent)
 	pri.GET("/project/:idProject/skills", projectSkillCtrl.Get)
 	pri.PUT("/project/:idProject/skills", projectSkillCtrl.Replace)
 	pri.GET("/project/:idProject/agents/overview", agentOverviewCtrl.Get)
