@@ -1471,6 +1471,7 @@
         "agent_conversation_no_access": "You no longer have access to this conversation's project.",
         "agent_not_in_project": "You and the agent must both be members of the project.",
         "agent_conversation_not_retryable": "There is no failed answer to retry.",
+        "agent_conversation_not_answering": "The agent is no longer answering.",
         "agent_model_not_offered": "The agent's gateway does not offer this model.",
         "agent_conversation_draft_pending": "A task draft is already being prepared.",
         "agent_conversation_busy": "The agent is answering. Change the model once it is done.",
@@ -1934,6 +1935,7 @@
         "DELETE": "Delete",
         "DELETE_CONFIRM": "Delete this conversation permanently? Messages and the agent's thinking will be removed.",
         "RETRY": "Retry",
+        "STOP": "Stop",
         "CREATE_TASK": "Create task",
         "UNTITLED_TASK": "Untitled task",
         "TOKENS": "{{tokens}} tokens",
@@ -1981,6 +1983,7 @@
             "HEARTBEAT_STALE": "The agent stopped responding while it worked on the answer.",
             "AGENT_ERROR": "The agent ran into an error and could not answer.",
             "CODE_REFRESHED": "The agent now reads the code at commit {{detail}}.",
+            "CANCELLED": "You stopped this answer.",
             "OTHER": "{{detail}}"
         },
         "NEW_FORM": {

@@ -20,13 +20,15 @@ import (
 type AgentConversationController struct {
 	conversations *service.AgentConversationService
 	dispatcher    *agent.Dispatcher
+	kinds         *agent.RunKinds
 }
 
 func NewAgentConversationController(
 	conversations *service.AgentConversationService,
 	dispatcher *agent.Dispatcher,
+	kinds *agent.RunKinds,
 ) *AgentConversationController {
-	return &AgentConversationController{conversations: conversations, dispatcher: dispatcher}
+	return &AgentConversationController{conversations: conversations, dispatcher: dispatcher, kinds: kinds}
 }
 
 func (ctrl *AgentConversationController) GetConversations(c *gin.Context) {
@@ -258,6 +260,42 @@ func (ctrl *AgentConversationController) Retry(c *gin.Context) {
 		ResponseErr(c, err)
 		return
 	}
+	c.Status(http.StatusNoContent)
+}
+
+// Stop ends the turn the agent is answering, then tells the gateway to stop that task; a failed
+// delivery does not undo the stop. 409 AGENT_CONVERSATION_NOT_ANSWERING when idTask is not the active turn.
+func (ctrl *AgentConversationController) Stop(c *gin.Context) {
+	idConversation, ok := conversationId(c)
+	if !ok {
+		return
+	}
+	var req model.StopAgentConversationReq
+	if err := c.ShouldBindJSON(&req); err != nil {
+		ResponseErr(c, errs.ErrValidation.WithMessage(err.Error()))
+		return
+	}
+	ctx := c.Request.Context()
+	owner, _ := extctx.GetUser(ctx)
+	run, err := ctrl.conversations.LoadOwnedRun(ctx, &owner, idConversation)
+	if err != nil {
+		ResponseErr(c, err)
+		return
+	}
+	chat, isChat := ctrl.kinds.For(run).(*agent.ChatRun)
+	if !isChat {
+		ResponseErr(c, errs.ErrAgentConversationNotAnswering)
+		return
+	}
+	if err := chat.Stop(ctx, run, req.IdTask); err != nil {
+		ResponseErr(c, err)
+		return
+	}
+	go func() {
+		if err := ctrl.dispatcher.DispatchCancelled(context.Background(), run, []int64{req.IdTask}); err != nil {
+			log.Warn().Err(err).Int64("idRun", run.IdRun).Int64("idTask", req.IdTask).Msg("chat stop: failed to tell the gateway to stop the turn")
+		}
+	}()
 	c.Status(http.StatusNoContent)
 }
 

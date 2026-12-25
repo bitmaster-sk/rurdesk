@@ -206,6 +206,23 @@ func (s *AgentConversationService) LoadConversations(ctx context.Context, owner 
 	return s.repo.LoadConversationsByUser(ctx, owner.IdUser, idProject)
 }
 
+// LoadOwnedRun returns the chat run of the owner's conversation; a conversation without a run is
+// not answering.
+func (s *AgentConversationService) LoadOwnedRun(ctx context.Context, owner *model.User, idConversation int64) (*model.AgentRun, error) {
+	conversation, err := s.loadOwned(ctx, owner, idConversation, false)
+	if err != nil {
+		return nil, err
+	}
+	if conversation.IdRun == nil {
+		return nil, errs.ErrAgentConversationNotAnswering
+	}
+	run, err := s.runRepo.LoadById(ctx, *conversation.IdRun)
+	if err != nil {
+		return nil, fmt.Errorf("loading chat run of conversation %d: %w", idConversation, err)
+	}
+	return run, nil
+}
+
 // DeleteConversation removes the conversation, its run and the run's turns in one transaction. It returns the
 // deleted chat run (nil before the first message) so the caller can drop its worktree.
 func (s *AgentConversationService) DeleteConversation(ctx context.Context, owner *model.User, idConversation int64) (*model.AgentRun, error) {

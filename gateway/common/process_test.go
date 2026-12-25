@@ -136,7 +136,7 @@ func TestStopGracefullyEndsTheChildOnCancel(t *testing.T) {
 			ctx, cancel := context.WithCancel(context.Background())
 			t.Cleanup(cancel)
 			cmd := exec.CommandContext(ctx, "sh", "-c", tt.script)
-			StopGracefully(cmd, grace)
+			StopGracefully(cmd, grace, "")
 			stdout, err := cmd.StdoutPipe()
 			if err != nil {
 				t.Fatalf("stdout pipe: %v", err)

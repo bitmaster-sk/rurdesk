@@ -72,6 +72,11 @@ type CreateAgentConversationMessageReq struct {
 	Message string `json:"message" binding:"required,max=20000"`
 }
 
+// StopAgentConversationReq names the turn to stop, the agentStatus.idTask the client saw.
+type StopAgentConversationReq struct {
+	IdTask int64 `json:"idTask" binding:"required,gt=0"`
+}
+
 // AgentConversationListItem is a conversation in the owner's list. IsUnread: the
 // agent wrote after the owner last read it. TokensUsed and CostUsd sum every turn; CostUsd is nil
 // while no turn has a cost, CostEstimated when any priced turn is estimated.

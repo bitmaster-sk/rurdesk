@@ -125,13 +125,24 @@
             } @else {
             <div class="agent-chat-system" data-testid="chat-system-line">
                 <span>{{ entry.systemKey ?? '' | translate: entry.systemParams }}</span>
-                @if (entry.idMessage === idMessageRetryable()) {
+                @if (hasSystemThinking(entry)) {
+                <app-chat-thinking-pill
+                    [isOpen]="isThinkingOpen(entry)"
+                    (toggled)="onToggleThinking(entry)"
+                />
+                } @if (entry.idMessage === idMessageRetryable()) {
                 <ui-button size="small" variant="text" data-testid="chat-retry" (click)="onRetry()">
                     {{ 'AGENT_CHAT.RETRY' | translate }}
                 </ui-button>
                 }
             </div>
-            } } @empty {
+            @if (hasSystemThinking(entry) && isThinkingOpen(entry)) {
+            <div class="flex flex-col px-[var(--ui-space-l)] pb-[var(--ui-space-s)]">
+                <ng-container
+                    *ngTemplateOutlet="thinkingLead; context: { $implicit: entry, isContinued: false }"
+                />
+            </div>
+            } } } @empty {
             <div class="agent-chat-empty">{{ 'AGENT_CHAT.EMPTY_CONVERSATION' | translate }}</div>
             } @if (isAnswering()) {
             <app-chat-row [author]="current.agent">
@@ -143,6 +154,19 @@
                     (thinkingChange)="onLiveThinking($event)"
                 />
             </app-chat-row>
+            <div class="flex justify-center py-[var(--ui-space-s)]">
+                <ui-button
+                    variant="outlined"
+                    severity="secondary"
+                    size="small"
+                    data-testid="chat-stop"
+                    [label]="'AGENT_CHAT.STOP' | translate"
+                    [disabled]="isStopping() || idTaskLive() === null"
+                    (click)="onStop()"
+                >
+                    <tabler-icon icon="player-stop" [size]="14" />
+                </ui-button>
+            </div>
             }
         </div>
         @if (sendError(); as key) {

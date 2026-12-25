@@ -109,6 +109,15 @@ export class AgentConversationApi {
         );
     }
 
+    /** Stops the running turn `idTask`; the page handles a refusal itself. */
+    public stop$(idConversation: number, idTask: number): Observable<void> {
+        return this.http.post<void>(
+            `${BASE}/${idConversation}/stop`,
+            { idTask },
+            { context: RequestContext.disableErrorToast() }
+        );
+    }
+
     /** Asks the agent to draft one task about the given agent answer. */
     public insertTaskDraft$(idConversation: number, idMessage: number): Observable<void> {
         return this.http.post<void>(`${BASE}/${idConversation}/task-draft`, { idMessage });

@@ -51,7 +51,13 @@ agent** may read in those projects.
   waits, the header shows its position in the queue.
 - While the agent answers, you see its **thinking** and tool calls live. Later,
   the **Thinking** pill on the answer shows them again.
+- **Stop**, under the live thinking, ends the answer at once: the agent and the
+  commands it started stop, and the conversation shows that you stopped it. You
+  can write the next message right away; a message you sent while it was
+  answering gets its answer next.
 - A failed answer ends with an error line and a **Retry** button.
+- A stopped or failed answer keeps its **Thinking** pill, so you can see how far
+  the agent got.
 - The header shows the agent, its state, the tokens and the cost of the
   conversation, the model and the projects. On a phone it shows the agent and its
   state; the rest is in **Conversation settings** in the **⋮** menu, with pin and
