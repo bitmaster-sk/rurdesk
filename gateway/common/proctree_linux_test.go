@@ -62,28 +62,22 @@ func TestProcTreeDescendantsOfFindsGrandchildWithoutEnv(t *testing.T) {
 }
 
 func TestProcTreeParsesCommandNameWithParenthesisAndSpace(t *testing.T) {
-	sleepPath, err := exec.LookPath("sleep")
-	if err != nil {
-		t.Skipf("sleep not found: %v", err)
-	}
-	binary, err := os.ReadFile(sleepPath)
-	if err != nil {
-		t.Fatalf("reading sleep: %v", err)
-	}
+	// A script, because its name becomes the command name whatever the system binaries are.
 	odd := filepath.Join(t.TempDir(), "a) b")
-	if err := os.WriteFile(odd, binary, 0o755); err != nil {
-		t.Fatalf("copying sleep: %v", err)
+	if err := os.WriteFile(odd, []byte("#!/bin/sh\necho $$\nread -r line\n"), 0o755); err != nil {
+		t.Fatalf("writing %q: %v", odd, err)
 	}
 	stage := t.TempDir()
-	cmd := exec.Command(odd, "300")
+	cmd := exec.Command(odd)
 	cmd.Env = append(os.Environ(), "TMPDIR="+stage)
-	if err := cmd.Start(); err != nil {
-		t.Fatalf("starting %q: %v", odd, err)
+	if _, err := cmd.StdinPipe(); err != nil {
+		t.Fatalf("stdin pipe: %v", err)
 	}
-	t.Cleanup(func() {
-		_ = cmd.Process.Kill()
-		_ = cmd.Wait()
-	})
+	startWithPids(t, cmd, 1)
+	comm, err := os.ReadFile("/proc/" + strconv.Itoa(cmd.Process.Pid) + "/comm")
+	if err != nil || strings.TrimSpace(string(comm)) != "a) b" {
+		t.Fatalf("command name %q: %v", comm, err)
+	}
 
 	var got *processInfo
 	for _, info := range stageEnvProcesses(stage) {
