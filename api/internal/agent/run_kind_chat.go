@@ -277,6 +277,54 @@ func (r *ChatRun) fail(ctx context.Context, run *model.AgentRun, task *model.Age
 	return nextPhase, nil
 }
 
+// Stop ends the owner's active turn idTask: the task is cancelled, a system message of kind cancelled
+// closes the turn and the run parks as after any other turn. Returns ErrAgentConversationNotAnswering
+// when idTask is not the run's active latest turn.
+func (r *ChatRun) Stop(ctx context.Context, run *model.AgentRun, idTask int64) error {
+	var message *model.AgentConversationMessage
+	var idOwner int64
+	err := extctx.RunInTx(ctx, r.pool, func(ctx context.Context) error {
+		conversation, err := r.conversationRepo.LoadConversationByRunForUpdate(ctx, run.IdRun)
+		if err != nil {
+			return err
+		}
+		if conversation == nil {
+			return errs.ErrAgentConversationNotAnswering
+		}
+		if _, err := r.runRepo.LoadByIdForUpdate(ctx, run.IdRun); err != nil {
+			return err
+		}
+		tasks, err := r.taskRepo.LoadByRun(ctx, run.IdRun)
+		if err != nil {
+			return err
+		}
+		latest := latestChatTask(tasks)
+		if latest == nil || latest.IdTask != idTask || latest.Status != constants.TaskStatusActive {
+			return errs.ErrAgentConversationNotAnswering
+		}
+		if _, err := r.taskRepo.TransitionStatus(ctx, idTask, constants.TaskStatusActive, constants.TaskStatusCancelled); err != nil {
+			if errors.Is(err, repository.ErrTaskStatusMismatch) {
+				return errs.ErrAgentConversationNotAnswering
+			}
+			return err
+		}
+		message, err = r.conversationRepo.InsertMessage(ctx, conversation.IdConversation,
+			constants.ConversationAuthorSystem, constants.ConversationMessageCancelled, constants.ChatTurnStoppedBody, nil, &idTask)
+		if err != nil {
+			return err
+		}
+		idOwner = conversation.IdUser
+		_, err = r.endTurn(ctx, run.IdRun, conversation, latest)
+		return err
+	})
+	if err != nil {
+		return err
+	}
+	r.thinking.Compact(ctx, idTask)
+	r.notifyOwner(idOwner, message)
+	return nil
+}
+
 // failTask reports whether the task ends failed: an active task fails, an already failed one only
 // when the failure allows it, a completed or cancelled one never.
 func (r *ChatRun) failTask(ctx context.Context, task *model.AgentTask, failure turnFailure) (bool, error) {

@@ -291,6 +291,7 @@ describe('AgentChatPage (browser)', () => {
             insertProject$: vi.fn(() => of(undefined)),
             deleteProject$: vi.fn(() => of(undefined)),
             retry$: vi.fn(() => of(undefined)),
+            stop$: vi.fn(() => of(undefined)),
             setPinned$: vi.fn(() => of(undefined)),
             updateSettings$: vi.fn(() => of(undefined)),
             insertTaskDraft$: vi.fn(() => of(undefined)),
@@ -799,6 +800,199 @@ describe('AgentChatPage (browser)', () => {
 
         expect(retryButtons(host)).toHaveLength(0);
         expect(api['retry$']).toHaveBeenCalledTimes(1);
+    });
+
+    describe('stopping an answer', () => {
+        function stopButton(): { stub: UiButtonStub; host: HTMLElement } | null {
+            const debug = fixture.debugElement.query(
+                item => item.attributes['data-testid'] === 'chat-stop'
+            );
+            return debug
+                ? {
+                      host: debug.nativeElement as HTMLElement,
+                      stub: debug.injector.get(UiButtonStub)
+                  }
+                : null;
+        }
+
+        function renderAnswering(): HTMLElement {
+            api['loadOne$'].mockReturnValue(
+                of(detail({}, { state: AgentStatusState.Busy, stage: 'chat', idTask: 9 }))
+            );
+            return render({ idConversation: '4' });
+        }
+
+        it('offers Stop only while the agent answers', () => {
+            api['loadOne$'].mockReturnValue(
+                of(detail({}, { state: AgentStatusState.Queued, queuePosition: 1 }))
+            );
+            render({ idConversation: '4' });
+            expect(stopButton()).toBeNull();
+
+            fixture.destroy();
+            renderAnswering();
+
+            expect(stopButton()).not.toBeNull();
+        });
+
+        it('puts Stop below the live thinking of the agent', () => {
+            const host = renderAnswering();
+            const live = fixture.debugElement.query(debug => debug.name === 'app-chat-thinking')
+                .nativeElement as HTMLElement;
+
+            expect(
+                live.compareDocumentPosition(stopButton()!.host) & Node.DOCUMENT_POSITION_FOLLOWING
+            ).toBeTruthy();
+            expect(rowOf(live).contains(stopButton()!.host)).toBe(false);
+            expect(host.querySelector('.agent-chat-messages')!.lastElementChild).toBe(
+                stopButton()!.host.parentElement
+            );
+        });
+
+        it('stops the running turn, waits on the request and then reloads the detail', () => {
+            const stopped = new Subject<void>();
+            api['stop$'].mockReturnValue(stopped);
+            renderAnswering();
+            api['loadOne$'].mockClear();
+
+            stopButton()!.host.click();
+            fixture.detectChanges();
+
+            expect(api['stop$']).toHaveBeenCalledWith(4, 9);
+            expect(stopButton()!.stub.disabled()).toBe(true);
+
+            api['loadOne$'].mockReturnValue(of(detail()));
+            stopped.next();
+            stopped.complete();
+            fixture.detectChanges();
+
+            expect(api['loadOne$']).toHaveBeenCalledWith(4);
+            expect(stopButton()).toBeNull();
+        });
+
+        it('reloads quietly when the agent had already finished', () => {
+            api['stop$'].mockReturnValue(
+                throwError(() => ({
+                    status: 409,
+                    error: {
+                        code: 'AGENT_CONVERSATION_NOT_ANSWERING',
+                        translateKey: 'error.agent_conversation_not_answering'
+                    }
+                }))
+            );
+            const host = renderAnswering();
+            api['loadOne$'].mockClear();
+
+            stopButton()!.host.click();
+            fixture.detectChanges();
+
+            expect(api['loadOne$']).toHaveBeenCalledWith(4);
+            expect(host.querySelector('[data-testid="agent-chat-send-error"]')).toBeNull();
+        });
+
+        it('shows why the stop failed above the composer', () => {
+            api['stop$'].mockReturnValue(
+                throwError(() => ({
+                    status: 403,
+                    error: { code: 'FORBIDDEN', translateKey: 'error.forbidden' }
+                }))
+            );
+            const host = renderAnswering();
+
+            stopButton()!.host.click();
+            fixture.detectChanges();
+
+            expect(
+                host.querySelector('[data-testid="agent-chat-send-error"]')!.textContent
+            ).toContain('error.forbidden');
+            expect(stopButton()!.stub.disabled()).toBe(false);
+        });
+
+        it('shows a stopped answer as a muted line without Retry', () => {
+            api['loadMessages$'].mockReturnValue(
+                of([
+                    message({}),
+                    message({
+                        idMessage: 13,
+                        author: AgentConversationAuthor.System,
+                        kind: AgentConversationMessageKind.Cancelled,
+                        body: 'The user stopped this answer.',
+                        idTask: 9
+                    })
+                ])
+            );
+            const host = render({ idConversation: '4' });
+
+            const lines = host.querySelectorAll('[data-testid="chat-system-line"]');
+            expect(lines).toHaveLength(1);
+            expect(lines[0].textContent).toContain('AGENT_CHAT.SYSTEM.CANCELLED');
+            expect(retryButtons(host)).toHaveLength(0);
+        });
+    });
+
+    describe('thinking of a turn that ended without an answer', () => {
+        function systemLine(kind: AgentConversationMessageKind, hasThinking = true) {
+            return message({
+                idMessage: 13,
+                author: AgentConversationAuthor.System,
+                kind,
+                body: 'x',
+                idUser: null,
+                idTask: 3,
+                hasThinking
+            });
+        }
+
+        function pills(host: HTMLElement): HTMLButtonElement[] {
+            return Array.from(
+                host.querySelectorAll<HTMLButtonElement>('[data-testid="chat-thinking-toggle"]')
+            );
+        }
+
+        function finished(): ChatThinkingStub[] {
+            return fixture.debugElement
+                .queryAll(debug => debug.name === 'app-chat-thinking')
+                .map(debug => debug.injector.get(ChatThinkingStub))
+                .filter(stub => !stub.isLive());
+        }
+
+        it.each([AgentConversationMessageKind.Cancelled, AgentConversationMessageKind.Error])(
+            'offers the thinking of a %s line behind the pill',
+            kind => {
+                api['loadMessages$'].mockReturnValue(of([message({}), systemLine(kind)]));
+                const host = render({ idConversation: '4' });
+                const line = host.querySelector('[data-testid="chat-system-line"]')!;
+
+                expect(pills(host)).toHaveLength(1);
+                expect(line.contains(pills(host)[0])).toBe(true);
+                expect(finished()).toHaveLength(0);
+
+                pills(host)[0].click();
+                fixture.detectChanges();
+
+                expect(api['loadThinking$']).toHaveBeenCalledWith(4, 3);
+                expect(pills(host)[0].getAttribute('aria-expanded')).toBe('true');
+                expect(finished()[0].events()).toEqual([thought('reading gc.go')]);
+            }
+        );
+
+        it('offers no pill for a line without thinking', () => {
+            api['loadMessages$'].mockReturnValue(
+                of([message({}), systemLine(AgentConversationMessageKind.Cancelled, false)])
+            );
+            const host = render({ idConversation: '4' });
+
+            expect(pills(host)).toHaveLength(0);
+        });
+
+        it('offers no pill for a code refresh line', () => {
+            api['loadMessages$'].mockReturnValue(
+                of([message({}), systemLine(AgentConversationMessageKind.CodeRefreshed)])
+            );
+            const host = render({ idConversation: '4' });
+
+            expect(pills(host)).toHaveLength(0);
+        });
     });
 
     function draftDialog(): TaskDraftDialogStub | null {

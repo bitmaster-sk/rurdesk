@@ -77,6 +77,8 @@ export abstract class AgentConversationMessageConverter {
                 return ERROR_KEYS[source.body] ?? 'AGENT_CHAT.SYSTEM.ERROR';
             case AgentConversationMessageKind.CodeRefreshed:
                 return 'AGENT_CHAT.SYSTEM.CODE_REFRESHED';
+            case AgentConversationMessageKind.Cancelled:
+                return 'AGENT_CHAT.SYSTEM.CANCELLED';
             default:
                 return 'AGENT_CHAT.SYSTEM.OTHER';
         }

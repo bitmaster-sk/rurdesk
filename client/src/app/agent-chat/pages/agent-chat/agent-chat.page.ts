@@ -47,6 +47,8 @@ import { AgentConversationUnreadStore } from '../../store/agent-conversation-unr
 
 const CONTINUATION_MS = 5 * 60 * 1000;
 
+const NOT_ANSWERING = 'AGENT_CONVERSATION_NOT_ANSWERING';
+
 /**
  * `/agent-chat` lists the owner's conversations, `?new=1` starts one and
  * `/agent-chat/:idConversation` opens one. The list holds every conversation; `?idProject=`, or
@@ -97,6 +99,8 @@ export class AgentChatPage implements OnInit {
     protected readonly projectError = signal<string | null>(null);
     /** The task draft the owner is editing into an issue. */
     protected readonly draftBody = signal<string | null>(null);
+    /** The stop request of the running turn is on its way. */
+    protected readonly isStopping = signal(false);
 
     private readonly messages = signal<AgentConversationMessage[]>([]);
     // The task of the running turn as the first thinking notice named it, before
@@ -375,6 +379,30 @@ export class AgentChatPage implements OnInit {
             });
     }
 
+    // A stop that comes too late, after the turn ended, only reloads the detail.
+    protected onStop(): void {
+        const idConversation = this.idConversation();
+        const idTask = this.idTaskLive();
+        if (idConversation === null || idTask === null || this.isStopping()) {
+            return;
+        }
+        this.sendError.set(null);
+        this.isStopping.set(true);
+        this.api
+            .stop$(idConversation, idTask)
+            .pipe(finalize(() => this.isStopping.set(false)))
+            .subscribe({
+                next: () => this.reloadDetail(),
+                error: (err: unknown) => {
+                    if (ApiError.bodyOf(err)?.code === NOT_ANSWERING) {
+                        this.reloadDetail();
+                    } else if (this.idConversation() === idConversation) {
+                        this.sendError.set(ApiError.translateKeyOf(err) ?? 'error.internal');
+                    }
+                }
+            });
+    }
+
     // The draft arrives as an agent message; no issue run starts.
     protected onCreateTask(idMessage: number): void {
         const idConversation = this.idConversation();
@@ -404,6 +432,15 @@ export class AgentChatPage implements OnInit {
         return (
             entry.idTask !== null &&
             (entry.hasThinking || (this.thinkingByTask().get(entry.idTask)?.length ?? 0) > 0)
+        );
+    }
+
+    // A turn that ended in a system line instead of an answer keeps its thinking there.
+    protected hasSystemThinking(entry: AgentChatEntry): boolean {
+        return (
+            (entry.kind === AgentConversationMessageKind.Error ||
+                entry.kind === AgentConversationMessageKind.Cancelled) &&
+            this.hasThinking(entry)
         );
     }
 

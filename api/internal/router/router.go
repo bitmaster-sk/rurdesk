@@ -388,6 +388,7 @@ func New(
 	pri.PUT("/agent/conversation/:id/settings", agentConversationCtrl.UpdateSettings)
 	pri.POST("/agent/conversation/:id/task-draft", agentConversationCtrl.CreateTaskDraft)
 	pri.POST("/agent/conversation/:id/retry", agentConversationCtrl.Retry)
+	pri.POST("/agent/conversation/:id/stop", agentConversationCtrl.Stop)
 	pri.GET("/agent/run/:idRun/stage-plan", agentRunCtrl.GetStagePlan)
 	pri.GET("/agent/run/:idRun/wiki-read", wikiAgentCtrl.GetRunReads)
 	pri.PATCH("/agent/run/:idRun/stage-plan", agentRunCtrl.PatchStagePlanEntry)

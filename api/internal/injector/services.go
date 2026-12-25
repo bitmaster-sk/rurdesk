@@ -1519,7 +1519,7 @@ func GetAgentThinkingController() (*controller.AgentThinkingController, error) {
 
 func GetAgentConversationController() *controller.AgentConversationController {
 	instance, _ := di.GetWithNew("agent-conversation-controller", func() (any, error) {
-		return controller.NewAgentConversationController(GetAgentConversationService(), GetDispatcher()), nil
+		return controller.NewAgentConversationController(GetAgentConversationService(), GetDispatcher(), GetRunKinds()), nil
 	})
 	return instance.(*controller.AgentConversationController)
 }

@@ -165,6 +165,7 @@ var (
 	ErrAgentConversationNotRetryable = newErr("AGENT_CONVERSATION_NOT_RETRYABLE", "the conversation has no failed turn to retry", "error.agent_conversation_not_retryable", http.StatusConflict)
 	ErrAgentConversationBusy         = newErr("AGENT_CONVERSATION_BUSY", "the agent is answering; change the settings when it is done", "error.agent_conversation_busy", http.StatusConflict)
 	ErrAgentConversationDraftPending = newErr("AGENT_CONVERSATION_DRAFT_PENDING", "a task draft is already being prepared", "error.agent_conversation_draft_pending", http.StatusConflict)
+	ErrAgentConversationNotAnswering = newErr("AGENT_CONVERSATION_NOT_ANSWERING", "the agent is no longer answering this turn", "error.agent_conversation_not_answering", http.StatusConflict)
 	ErrAgentChatModelNotOffered      = newErr("AGENT_MODEL_NOT_OFFERED", "the agent's gateway does not offer this model", "error.agent_model_not_offered", http.StatusUnprocessableEntity)
 
 	// ── Project scoping ────────────────────────────────────────────────────

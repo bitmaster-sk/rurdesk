@@ -10,7 +10,11 @@ const (
 	ConversationMessageTaskDraft     = "task_draft"
 	ConversationMessageError         = "error"
 	ConversationMessageCodeRefreshed = "code_refreshed"
+	ConversationMessageCancelled     = "cancelled"
 )
+
+// ChatTurnStoppedBody is the body of the system message that ends a turn the owner stopped.
+const ChatTurnStoppedBody = "The user stopped this answer."
 
 // Modes of a chat turn: an ordinary reply, or a task draft the owner asked for.
 const (

@@ -117,6 +117,26 @@ describe('AgentConversationMessageConverter.toEntry', () => {
         expect(entry.systemParams).toEqual({ detail: '0123456' });
     });
 
+    it('says the owner stopped the answer and keeps the stopped turn', () => {
+        const entry = AgentConversationMessageConverter.toEntry(
+            message({
+                author: AgentConversationAuthor.System,
+                kind: AgentConversationMessageKind.Cancelled,
+                body: 'The user stopped this answer.',
+                idUser: null,
+                idTask: 3,
+                hasThinking: true
+            }),
+            owner,
+            agent
+        );
+
+        expect(entry.message).toBeNull();
+        expect(entry.systemKey).toBe('AGENT_CHAT.SYSTEM.CANCELLED');
+        expect(entry.idTask).toBe(3);
+        expect(entry.hasThinking).toBe(true);
+    });
+
     it('marks a message the server has not stored yet as pending', () => {
         const entry = AgentConversationMessageConverter.toEntry(
             message({ idMessage: -1 }),
