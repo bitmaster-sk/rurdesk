@@ -61,11 +61,65 @@ func (s *ProcessSessions) Terminate(runID RunID) {
 }
 
 // Only the goroutine that started cmd may call Wait: a second concurrent Wait blocks forever.
-func StopGracefully(cmd *exec.Cmd, grace time.Duration) {
+// On cancel it also SIGKILLs what the agent started (Linux only); killLeftovers must run after cmd.Wait.
+func StopGracefully(cmd *exec.Cmd, grace time.Duration, stageTempDir string) (killLeftovers func()) {
+	var (
+		mu        sync.Mutex
+		cancelled bool
+		snapshot  []processInfo
+	)
+	finished := make(chan struct{})
+	var finishOnce sync.Once
+	kill := func() {
+		mu.Lock()
+		taken := snapshot
+		mu.Unlock()
+		killStageProcesses(stageTempDir, taken)
+	}
 	cmd.Cancel = func() error {
-		return cmd.Process.Signal(syscall.SIGTERM)
+		agentPid := cmd.Process.Pid
+		// Taken before SIGTERM: once the agent dies its children are reparented and no longer found by ppid.
+		descendants := descendantsOf(agentPid)
+		mu.Lock()
+		cancelled = true
+		snapshot = descendants
+		mu.Unlock()
+		err := cmd.Process.Signal(syscall.SIGTERM)
+		go func() {
+			if waitForExit(agentPid, grace, finished) {
+				kill()
+			}
+		}()
+		return err
 	}
 	cmd.WaitDelay = grace
+	return func() {
+		finishOnce.Do(func() { close(finished) })
+		mu.Lock()
+		wasCancelled := cancelled
+		mu.Unlock()
+		if wasCancelled {
+			kill()
+		}
+	}
+}
+
+// waitForExit polls until pid exits or grace runs out; it returns false when finished closes first.
+func waitForExit(pid int, grace time.Duration, finished <-chan struct{}) bool {
+	deadline := time.NewTimer(grace)
+	defer deadline.Stop()
+	ticker := time.NewTicker(20 * time.Millisecond)
+	defer ticker.Stop()
+	for !processExited(pid) {
+		select {
+		case <-finished:
+			return false
+		case <-deadline.C:
+			return true
+		case <-ticker.C:
+		}
+	}
+	return true
 }
 
 func DrainStderr(reader io.Reader, maxLineBytes int, idRun int64, source string) {

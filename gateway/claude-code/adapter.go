@@ -140,7 +140,8 @@ func (a *ClaudeCodeAdapter) Run(ctx context.Context, task common.Task) (common.R
 	defer cleanupStageTempDir()
 
 	cmd := exec.CommandContext(runCtx, claudeBinary(), args...)
-	common.StopGracefully(cmd, common.ProcessKillGrace)
+	killLeftovers := common.StopGracefully(cmd, common.ProcessKillGrace, stageTempDir)
+	defer killLeftovers()
 	cmd.Dir = task.WorktreePath
 	cmd.Env = childEnv(a.cfg.ClaudeCode.OAuthToken, task.AgentGitToken(), task.WorktreePath)
 	cmd.Env = append(cmd.Env, task.GitIdentityEnv()...)

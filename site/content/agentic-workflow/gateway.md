@@ -294,6 +294,12 @@ brainstorming submits a fixed message when nothing is unclear, so it has no
 place for an upload link. If the gateway is killed
 mid-stage, the directory stays until the container is recreated.
 
+Cancelling a stage stops the agent with `SIGTERM` and, once it exits or after a
+10-second grace period, also kills every process it started: its children and
+anything still running with the stage's `TMPDIR`, such as a server or a watcher
+the agent left in the background. This works on Linux, so in the gateway
+images, not when the gateway runs directly on macOS.
+
 Both images carry `zip`, `unzip` and `tar` to pack and unpack attachments, and
 `pdftotext` (poppler-utils) to read PDF ones.
 

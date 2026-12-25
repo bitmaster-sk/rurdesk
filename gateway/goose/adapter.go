@@ -116,7 +116,8 @@ func (a *GooseAdapter) Run(ctx context.Context, task common.Task) (common.RunSta
 	defer cleanupStageTempDir()
 
 	cmd := exec.CommandContext(runCtx, gooseBinary(), args...)
-	common.StopGracefully(cmd, common.ProcessKillGrace)
+	killLeftovers := common.StopGracefully(cmd, common.ProcessKillGrace, stageTempDir)
+	defer killLeftovers()
 	cmd.Dir = task.WorktreePath
 	cmd.Env = childEnv(a.cfg.Goose, task.Model.Provider, task.Effort, task.AgentGitToken(), task.WorktreePath, stageMarker)
 	cmd.Env = append(cmd.Env, task.GitIdentityEnv()...)
