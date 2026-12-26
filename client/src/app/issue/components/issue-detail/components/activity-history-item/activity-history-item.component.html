@@ -96,6 +96,18 @@
                                 </span>
                             }
                         }
+                        @case ('relation') {
+                            <span class="field">
+                                {{ (row.isAdded ? '+ ' : '− ') + (row.labelKey | translate) + ' ' }}
+                            </span>
+                            <a
+                                class="relation-link"
+                                [class.relation-link--removed]="!row.isAdded"
+                                [routerLink]="['/project', idProject(), 'issue', row.idIssuePublic]"
+                            >
+                                #{{ row.idIssuePublic }} {{ row.title }}
+                            </a>
+                        }
                         @case ('value') {
                             <span class="field">{{ (row.labelKey | translate) + ': ' }}</span>
                             <ng-container

@@ -9,6 +9,7 @@ export enum IssueHistoryField {
     ScheduledAt = 'scheduled_at',
     Points = 'points',
     Tags = 'tags',
+    Relation = 'relation',
     IsSummary = 'is_summary',
     RollupEstimated = 'rollup_estimated',
     RollupTracked = 'rollup_tracked'

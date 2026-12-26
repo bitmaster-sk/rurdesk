@@ -14,6 +14,7 @@ import { ProjectApi } from '../api/project.api.service';
 import { Project } from '../model/project.model';
 import { AclStore } from '../store/acl.store';
 import { CommandPaletteService } from '../../core/command/command-palette.service';
+import { IssueCreateService } from '../../issue/service/issue-create.service';
 import { SessionService } from '../../auth/service/session.service';
 
 @Injectable({ providedIn: 'root' })
@@ -24,6 +25,7 @@ export class NavigationCommandProvider implements CommandProvider {
     private readonly palette = inject(CommandPaletteService);
     private readonly session = inject(SessionService);
     private readonly i18n = inject(I18nService);
+    private readonly issueCreate = inject(IssueCreateService);
     private readonly t: Translator = (k, p) => this.i18n.instant(k, p);
 
     private projects: { idProject: number; name: string }[] = [];
@@ -50,11 +52,8 @@ export class NavigationCommandProvider implements CommandProvider {
         const global = NavigationCommands.buildGlobal(
             ctx,
             {
-                // `0` is the app's new-issue sentinel (same target as the Tasks page "+" button)
-                // → opens the blank issue form, not the table listing.
                 createIssue: () => {
-                    if (ctx.idProject != null)
-                        void this.router.navigate(['/project', ctx.idProject, 'issue', 0]);
+                    if (ctx.idProject != null) this.issueCreate.open({ idProject: ctx.idProject });
                 },
                 openShortcuts: () => this.palette.openHelp(),
                 signOut: () => this.session.end('/login')

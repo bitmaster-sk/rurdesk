@@ -202,3 +202,35 @@ describe('HistoryGroupConverter.toRows', () => {
         ]);
     });
 });
+
+describe('HistoryGroupConverter relations', () => {
+    const child = { label: 'child', idIssuePublic: 305, title: 'Subtask' };
+
+    it('tells an added relation from a removed one', () => {
+        const [group] = HistoryGroupConverter.toGroups([
+            row({ field: IssueHistoryField.Relation, oldValue: null, newValue: child }),
+            row({
+                field: IssueHistoryField.Relation,
+                oldValue: { ...child, label: 'scheduled_by', idIssuePublic: 306 },
+                newValue: null
+            })
+        ]);
+
+        expect(HistoryGroupConverter.toRows(group, lookups)).toEqual([
+            {
+                kind: 'relation',
+                labelKey: 'RELATION.CHILD',
+                isAdded: true,
+                idIssuePublic: 305,
+                title: 'Subtask'
+            },
+            {
+                kind: 'relation',
+                labelKey: 'RELATION.SCHEDULED_BY',
+                isAdded: false,
+                idIssuePublic: 306,
+                title: 'Subtask'
+            }
+        ]);
+    });
+});

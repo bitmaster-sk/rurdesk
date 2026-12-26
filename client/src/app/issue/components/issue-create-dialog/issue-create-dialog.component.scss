@@ -1,0 +1,36 @@
+::ng-deep .ui-dialog.issue-create-dialog {
+    width: min(64rem, 94vw);
+    max-height: 92dvh;
+
+    @media (max-width: 768px) {
+        width: 100vw;
+        max-width: none;
+        height: 100dvh;
+        max-height: none;
+        border: 0;
+        border-radius: 0;
+    }
+}
+
+.create-footer {
+    display: flex;
+    flex: 1;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-end;
+    gap: var(--ui-space);
+
+    @media (max-width: 768px) {
+        ui-button ::ng-deep .ui-button {
+            min-height: 44px;
+        }
+    }
+}
+
+.create-footer__discard {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--ui-space-s);
+    margin-right: auto;
+}

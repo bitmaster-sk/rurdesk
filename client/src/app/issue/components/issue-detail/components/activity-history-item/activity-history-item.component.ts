@@ -16,6 +16,7 @@ import { HistoryGroupConverter } from '../issue-activity-feed/converter/history-
     standalone: false
 })
 export class ActivityHistoryItemComponent {
+    public readonly idProject = input.required<number>();
     public readonly group = input.required<IssueHistoryGroup>();
     public readonly user = input<IssueHistoryUser | undefined>(undefined);
     public readonly lookups = input.required<IssueHistoryLookups>();

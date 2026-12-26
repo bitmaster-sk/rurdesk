@@ -7,13 +7,30 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **Relations in the task detail** — a panel lists the parent, children, scheduling and
+  other relations, and adds and removes them. A related task can be created right there.
+  The path of parent tasks is above the title.
+- **Relations in the history** — an added or removed relation is an entry on both tasks.
+
 ### Changed
 
+- **New task in a dialog** — a new or cloned task opens in a dialog instead of its own
+  page, and you stay where you were after creating it. `/project/:id/issue/0` still works
+  and opens the dialog.
+- **Live relations** — the table, the Gantt and the task detail follow relations that others
+  add or remove.
 - **Whole tool calls in thinking** — a shell command shows whole, every line of it, up to
   16 KB (`THINKING_COMMAND_MAX_KB`); `WebFetch` shows its URL, `WebSearch` its query and
   MCP tools their arguments, in both agents. The gateway masks the values of its
   `*_TOKEN`, `*_KEY`, `*_SECRET` and `*_PASSWORD` variables before it cuts a long call,
   and sends thinking in batches of at most 256 KB (`THINKING_BATCH_MAX_KB`).
+
+### Fixed
+
+- **Going from task to task** — the activity feed and the quality panel kept the content of
+  the previous task when a link led from one task to another in the same project.
 
 ### Security
 

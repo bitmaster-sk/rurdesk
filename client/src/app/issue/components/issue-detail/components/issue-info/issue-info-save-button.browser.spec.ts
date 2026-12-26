@@ -4,8 +4,9 @@ import { By } from '@angular/platform-browser';
 import { ControlValueAccessor, NG_VALUE_ACCESSOR, ReactiveFormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
 import { TranslateModule } from '@ngx-translate/core';
-import { NEVER, of } from 'rxjs';
-import { describe, expect, it, vi } from 'vitest';
+import { NEVER, Subject, of, throwError } from 'rxjs';
+import { page } from 'vitest/browser';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AuthStore } from 'src/app/auth/store/auth.store';
 import { IssueTypeStore } from 'src/app/issue-type/store/issue-type.store';
 import { TagStore } from 'src/app/tag/store/tag.store';
@@ -20,8 +21,16 @@ import { SeverityStore } from 'src/app/severity/store/severity.store';
 import { SecDurationPipe } from 'src/app/shared/duration/sec-duration.pipe';
 import { StateStore } from 'src/app/state/store/state.store';
 import { UiModule } from 'src/app/ui/ui.module';
-import { MessageBodyStub, TablerIconStub, TagInputStub } from 'src/testing/stubs';
+import {
+    IssueBreadcrumbStub,
+    IssueRelationsPanelStub,
+    MessageBodyStub,
+    TablerIconStub,
+    TagInputStub
+} from 'src/testing/stubs';
 import { IssueInfoComponent } from './issue-info.component';
+import 'src/tailwind.css';
+import 'src/styles.scss';
 
 abstract class ValueAccessorStub implements ControlValueAccessor {
     public writeValue(): void {
@@ -89,6 +98,7 @@ class DescriptionEditorStub extends ValueAccessorStub {
     ]
 })
 class IssueTypeDropdownStub extends ValueAccessorStub {
+    public readonly inputId = input('');
     public readonly issueTypes = input<unknown>(null);
 }
 
@@ -105,6 +115,7 @@ class IssueTypeDropdownStub extends ValueAccessorStub {
     ]
 })
 class StateDropdownStub extends ValueAccessorStub {
+    public readonly inputId = input('');
     public readonly states = input<unknown>(null);
 }
 
@@ -121,6 +132,7 @@ class StateDropdownStub extends ValueAccessorStub {
     ]
 })
 class SeverityDropdownStub extends ValueAccessorStub {
+    public readonly inputId = input('');
     public readonly severities = input<unknown>(null);
 }
 
@@ -142,6 +154,7 @@ class UserDropdownStub extends ValueAccessorStub {
 
 @Component({ selector: 'app-tracker', template: '', standalone: true })
 class TrackerStub {
+    public readonly inputId = input('');
     public readonly issue = input<unknown>(null);
     public readonly project = input<unknown>(null);
     public readonly trackAdded = output<unknown>();
@@ -152,6 +165,8 @@ class IssueCustomFieldsStub {
     public readonly issue = input<unknown>(null);
     public readonly project = input<unknown>(null);
     public readonly isNewIssue = input(false);
+    public readonly idPrefix = input('');
+    public readonly edited = output<void>();
     public readonly valuesChange = output<unknown>();
     public readonly missingRequiredChange = output<boolean>();
 }
@@ -199,9 +214,13 @@ const EXISTING = {
 const BLANK = { idProject: 7, title: '', description: '' } as unknown as Issue;
 
 let apiUpdate$: ReturnType<typeof vi.fn>;
+let apiInsert$: ReturnType<typeof vi.fn>;
+let navigate: ReturnType<typeof vi.fn>;
 
 async function render(issue: Issue): Promise<ComponentFixture<IssueInfoComponent>> {
     apiUpdate$ = vi.fn().mockReturnValue(of(EXISTING));
+    apiInsert$ = vi.fn().mockReturnValue(of(EXISTING));
+    navigate = vi.fn();
     await TestBed.configureTestingModule({
         declarations: [IssueInfoComponent, SecDurationPipe],
         imports: [
@@ -218,12 +237,14 @@ async function render(issue: Issue): Promise<ComponentFixture<IssueInfoComponent
             TrackerStub,
             IssueCustomFieldsStub,
             QualityPanelStub,
+            IssueRelationsPanelStub,
+            IssueBreadcrumbStub,
             IssueParticipantsStub,
             IssueWikiPanelStub,
             TagInputStub
         ],
         providers: [
-            { provide: IssueApi, useValue: { update$: apiUpdate$ } },
+            { provide: IssueApi, useValue: { update$: apiUpdate$, insert$: apiInsert$ } },
             { provide: StateStore, useValue: { statesByProject$: () => of([]) } },
             { provide: SeverityStore, useValue: { severitiesByProject$: () => of([]) } },
             { provide: IssueTypeStore, useValue: { issueTypesByProject$: () => of([]) } },
@@ -240,7 +261,7 @@ async function render(issue: Issue): Promise<ComponentFixture<IssueInfoComponent
             { provide: PinApi, useValue: { insert$: () => NEVER } },
             { provide: MrDiffApi, useValue: { loadStatus$: () => NEVER, load$: () => NEVER } },
             { provide: GitIntegrationApi, useValue: { loadOne$: () => NEVER } },
-            { provide: Router, useValue: { navigate: vi.fn() } }
+            { provide: Router, useValue: { navigate } }
         ]
     }).compileComponents();
     const fixture = TestBed.createComponent(IssueInfoComponent);
@@ -249,11 +270,6 @@ async function render(issue: Issue): Promise<ComponentFixture<IssueInfoComponent
     fixture.detectChanges();
     await fixture.whenStable();
     return fixture;
-}
-
-function saveButton(fixture: ComponentFixture<IssueInfoComponent>): HTMLButtonElement {
-    const el = fixture.nativeElement as HTMLElement;
-    return el.querySelector('[data-testid="issue-create-save"] button') as HTMLButtonElement;
 }
 
 function titleInput(fixture: ComponentFixture<IssueInfoComponent>): HTMLInputElement {
@@ -277,28 +293,129 @@ function typeInTitle(fixture: ComponentFixture<IssueInfoComponent>, value: strin
     fixture.detectChanges();
 }
 
-describe('IssueInfoComponent create save button (browser)', () => {
-    it('enables the save button while the cursor is still in the title input', async () => {
+function customFields(fixture: ComponentFixture<IssueInfoComponent>): IssueCustomFieldsStub {
+    return fixture.debugElement.query(By.directive(IssueCustomFieldsStub))
+        .componentInstance as IssueCustomFieldsStub;
+}
+
+function fill(fixture: ComponentFixture<IssueInfoComponent>): void {
+    descriptionEditor(fixture).type('typed description');
+    typeInTitle(fixture, 'typed title');
+}
+
+describe('IssueInfoComponent as the form of a new task (browser)', () => {
+    afterEach(async () => {
+        await page.viewport(414, 896);
+    });
+
+    it('can be created while the cursor is still in the title input', async () => {
         const fixture = await render(BLANK);
-        expect(saveButton(fixture).disabled).toBe(true);
+        expect(fixture.componentInstance.canCreate()).toBe(false);
 
         descriptionEditor(fixture).type('typed description');
         fixture.detectChanges();
-        // The required title is still empty, so the button stays off.
-        expect(saveButton(fixture).disabled).toBe(true);
+        // The required title is still empty.
+        expect(fixture.componentInstance.canCreate()).toBe(false);
 
         typeInTitle(fixture, 'typed title');
-        expect(saveButton(fixture).disabled).toBe(false);
-    });
-
-    it('disables the save button again when the title is cleared without blurring', async () => {
-        const fixture = await render(BLANK);
-        descriptionEditor(fixture).type('typed description');
-        typeInTitle(fixture, 'typed title');
-        expect(saveButton(fixture).disabled).toBe(false);
+        expect(fixture.componentInstance.canCreate()).toBe(true);
 
         typeInTitle(fixture, '');
-        expect(saveButton(fixture).disabled).toBe(true);
+        expect(fixture.componentInstance.canCreate()).toBe(false);
+    });
+
+    it('cannot be created while a required custom field is empty', async () => {
+        const fixture = await render(BLANK);
+        fill(fixture);
+
+        customFields(fixture).missingRequiredChange.emit(true);
+        expect(fixture.componentInstance.canCreate()).toBe(false);
+
+        customFields(fixture).missingRequiredChange.emit(false);
+        expect(fixture.componentInstance.canCreate()).toBe(true);
+    });
+
+    it('announces the created task and leaves the navigation to its host', async () => {
+        const fixture = await render(BLANK);
+        const created: Issue[] = [];
+        fixture.componentInstance.created.subscribe(issue => created.push(issue));
+        fill(fixture);
+
+        fixture.componentInstance.onSave();
+
+        expect(apiInsert$).toHaveBeenCalledWith(
+            expect.objectContaining({ title: 'typed title', description: 'typed description' })
+        );
+        expect(created).toEqual([EXISTING]);
+        expect(navigate).not.toHaveBeenCalled();
+    });
+
+    it('creates one task when asked twice', async () => {
+        const fixture = await render(BLANK);
+        const answer = new Subject<Issue>();
+        apiInsert$.mockReturnValue(answer);
+        fill(fixture);
+
+        fixture.componentInstance.onSave();
+        fixture.componentInstance.onSave();
+
+        expect(apiInsert$).toHaveBeenCalledTimes(1);
+        expect(fixture.componentInstance.canCreate()).toBe(false);
+    });
+
+    it('keeps the text and can try again after the server refused the task', async () => {
+        const fixture = await render(BLANK);
+        apiInsert$.mockReturnValue(throwError(() => new Error('500')));
+        fill(fixture);
+
+        fixture.componentInstance.onSave();
+        fixture.detectChanges();
+
+        expect(titleInput(fixture).value).toBe('typed title');
+        expect(fixture.componentInstance.canCreate()).toBe(true);
+    });
+
+    it('is dirty once something was typed or a custom field was edited', async () => {
+        const fixture = await render(BLANK);
+        expect(fixture.componentInstance.isDirty()).toBe(false);
+
+        customFields(fixture).edited.emit();
+        expect(fixture.componentInstance.isDirty()).toBe(true);
+
+        TestBed.resetTestingModule();
+        const other = await render(BLANK);
+        typeInTitle(other, 'typed title');
+        expect(other.componentInstance.isDirty()).toBe(true);
+    });
+
+    it('puts the prefix in front of the id of every field and into its label', async () => {
+        const fixture = await render(BLANK);
+        fixture.componentRef.setInput('idPrefix', 'new-');
+        fixture.detectChanges();
+        const root = fixture.nativeElement as HTMLElement;
+
+        const ids = [...root.querySelectorAll('[id^="issue-"], label[for^="issue-"]')];
+        expect(ids).toEqual([]);
+        expect(root.querySelector('label[for="new-issue-title"]')).not.toBeNull();
+        expect(root.querySelector('#new-issue-title')).toBe(
+            root.querySelector('input[formcontrolname="title"]')
+        );
+        expect(customFields(fixture).idPrefix()).toBe('new-');
+    });
+
+    it('puts the text on the left and the properties on the right, on a phone one under the other', async () => {
+        await page.viewport(1280, 900);
+        const fixture = await render(BLANK);
+        const root = fixture.nativeElement as HTMLElement;
+        const box = (selector: string): DOMRect =>
+            root.querySelector(selector)!.getBoundingClientRect();
+
+        expect(box('.issue-description').right).toBeLessThanOrEqual(box('.field-grid').left);
+        expect(box('.issue-description').width).toBeGreaterThan(box('.field-grid').width);
+        expect(box('.title-field').left).toBe(box('.issue-description').left);
+
+        await page.viewport(390, 844);
+        expect(box('.issue-description').bottom).toBeLessThanOrEqual(box('.field-grid').top);
     });
 
     it('keeps edit-mode autosave on blur: no update while typing, one update on blur', async () => {

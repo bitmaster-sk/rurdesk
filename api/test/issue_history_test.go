@@ -348,3 +348,114 @@ func TestIssueHistory_RejectedEditRecordsNothing(t *testing.T) {
 	require.Len(t, rows, before)
 	require.Empty(t, historyOf(rows, model.IssueHistoryFieldTitle, model.IssueHistorySourceUser))
 }
+
+func relationHistory(rows []model.ReadIssueHistoryDto) []model.ReadIssueHistoryDto {
+	return historyOf(rows, model.IssueHistoryFieldRelation, model.IssueHistorySourceUser)
+}
+
+func relationJSON(label string, issue model.Issue) string {
+	return fmt.Sprintf(`{"label":%q,"idIssuePublic":%d,"title":%q}`, label, issue.IdIssuePublic, issue.Title)
+}
+
+func TestIssueHistory_AddingAndRemovingARelationIsRecordedOnBothIssues(t *testing.T) {
+	cases := []struct {
+		relationType, subType, fromLabel, toLabel string
+	}{
+		{"hierarchy", "", "child", "parent"},
+		{"schedule", "finish_to_start", "schedules", "scheduled_by"},
+		{"schedule", "start_to_start", "starts_with", "starts_with"},
+		{"duplicates", "", "duplicates", "duplicates"},
+		{"relates_to", "", "relates_to", "relates_to"},
+	}
+	f := newHistoryFixture(t, "history-relation")
+	for _, tc := range cases {
+		t.Run(tc.relationType+tc.subType, func(t *testing.T) {
+			from, to := f.createIssue("From", nil, 0), f.createIssue("To", nil, 0)
+			res := f.relate(from, to, tc.relationType, tc.subType)
+			requireStatus(t, res, http.StatusOK)
+			var views []model.ReadIssueRelationRes
+			require.NoError(t, json.NewDecoder(res.Body).Decode(&views))
+			res = Request(t, f.app, "DELETE", fmt.Sprintf("%s/relation/%d", f.issueURL(from.IdIssuePublic), views[0].IdIssueRelation), "", f.adminToken)
+			requireStatus(t, res, http.StatusOK)
+
+			for _, side := range []struct {
+				issue, other model.Issue
+				label        string
+			}{{from, to, tc.fromLabel}, {to, from, tc.toLabel}} {
+				rows := relationHistory(f.history(side.issue))
+				require.Len(t, rows, 2)
+				requireJSON(t, `null`, rows[0].OldValue)
+				requireJSON(t, relationJSON(side.label, side.other), rows[0].NewValue)
+				requireJSON(t, relationJSON(side.label, side.other), rows[1].OldValue)
+				requireJSON(t, `null`, rows[1].NewValue)
+				require.Equal(t, f.adminId(), *rows[0].IdUser)
+			}
+		})
+	}
+}
+
+func TestIssueHistory_ChangingTheParentIsOneChangeOfTheSubtask(t *testing.T) {
+	f := newHistoryFixture(t, "history-parent")
+	oldParent, newParent, child := f.createIssue("Old", nil, 0), f.createIssue("New", nil, 0), f.createIssue("Child", nil, 0)
+	requireStatus(t, f.setParent(f.adminToken, child, &oldParent), http.StatusOK)
+
+	requireStatus(t, f.setParent(f.adminToken, child, &newParent), http.StatusOK)
+
+	rows := relationHistory(f.history(child))
+	require.Len(t, rows, 3)
+	requireJSON(t, relationJSON("parent", oldParent), rows[1].OldValue)
+	requireJSON(t, relationJSON("parent", newParent), rows[2].NewValue)
+	require.Equal(t, rows[1].IdChange, rows[2].IdChange)
+	require.NotEqual(t, rows[0].IdChange, rows[1].IdChange)
+	require.Len(t, relationHistory(f.history(oldParent)), 2)
+	require.Len(t, relationHistory(f.history(newParent)), 1)
+}
+
+func TestIssueHistory_RemainingWorkSubtaskIsRecorded(t *testing.T) {
+	f := newHistoryFixture(t, "history-remaining")
+	parent := f.createIssue("Vývoj", ptr(day(1)), 8*3600)
+	child := f.createIssue("Endpointy", ptr(day(3)), 3600)
+	body := fmt.Sprintf(`{"idParent":%d,"remainingWork":{"title":"Rest","description":""}}`, parent.IdIssuePublic)
+	requireStatus(t, Request(t, f.app, "PUT", f.issueURL(child.IdIssuePublic)+"/parent", body, f.adminToken), http.StatusOK)
+
+	rows := relationHistory(f.history(parent))
+	require.Len(t, rows, 2)
+	require.Equal(t, rows[0].IdChange, rows[1].IdChange)
+	require.Contains(t, string(rows[0].NewValue), `"Rest"`)
+	requireJSON(t, relationJSON("child", child), rows[1].NewValue)
+}
+
+func TestIssueHistory_AcceptedSplitRecordsTheSubtasks(t *testing.T) {
+	f := newHistoryFixture(t, "history-split")
+	parent := f.createIssue("Big", nil, 0)
+	res := Request(t, f.app, "POST", f.issueURL(parent.IdIssuePublic)+"/split/accept",
+		`{"children":[{"title":"One","description":"d"},{"title":"Two","description":"d"}]}`, f.adminToken)
+	requireStatus(t, res, http.StatusOK)
+	var out model.SplitAcceptRes
+	require.NoError(t, json.NewDecoder(res.Body).Decode(&out))
+
+	rows := relationHistory(f.history(parent))
+	require.Len(t, rows, 2)
+	require.Equal(t, rows[0].IdChange, rows[1].IdChange)
+	for i, child := range out.Children {
+		requireJSON(t, relationJSON("child", *child), rows[i].NewValue)
+		childRows := relationHistory(f.history(*child))
+		require.Len(t, childRows, 1)
+		requireJSON(t, relationJSON("parent", parent), childRows[0].NewValue)
+	}
+}
+
+func TestIssueHistory_RejectedRelationRecordsNothing(t *testing.T) {
+	f := newHistoryFixture(t, "history-relation-rejected")
+	parent, child, other := f.createIssue("Parent", nil, 0), f.createIssue("Child", nil, 0), f.createIssue("Other", nil, 0)
+	f.link(parent, child)
+
+	require.Equal(t, http.StatusUnprocessableEntity, f.relate(child, parent, "hierarchy", "").StatusCode)
+	require.Equal(t, http.StatusConflict, f.relate(other, child, "hierarchy", "").StatusCode)
+	require.Equal(t, http.StatusUnprocessableEntity, f.setParent(f.adminToken, parent, &child).StatusCode)
+	requireStatus(t, f.setParent(f.adminToken, child, &parent), http.StatusOK)
+
+	require.Len(t, relationHistory(f.history(parent)), 1)
+	require.Len(t, relationHistory(f.history(child)), 1)
+	require.Empty(t, relationHistory(f.history(other)))
+}

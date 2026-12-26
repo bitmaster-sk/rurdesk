@@ -2,6 +2,7 @@ package test
 
 import (
 	"encoding/json"
+	"fmt"
 	"net/http"
 
 	"github.com/bitmaster-sk/rurdesk/api/internal/model"
@@ -84,5 +85,30 @@ func (s *IssueRelationSuite) Test_DeleteRelation_Succeeds() {
 	json.NewDecoder(getRes.Body).Decode(&views)
 	for _, v := range views {
 		s.NotEqual(idRelation, v.IdIssueRelation)
+	}
+}
+
+func (s *IssueRelationSuite) loadViews(url string) []model.ReadIssueRelationRes {
+	res := Request(s.T(), s.App, "GET", url, "", s.Token)
+	s.Require().Equal(http.StatusOK, res.StatusCode)
+	var views []model.ReadIssueRelationRes
+	s.Require().NoError(json.NewDecoder(res.Body).Decode(&views))
+	return views
+}
+
+func (s *IssueRelationSuite) Test_GetRelations_CarriesProject() {
+	s.Equal(http.StatusOK, s.postRelation(s.IssueA, s.IssueB, "hierarchy", "", nil).StatusCode)
+	created := s.postRelation(s.IssueA, s.IssueC, "relates_to", "", nil)
+	s.Equal(http.StatusOK, created.StatusCode)
+	var createdViews []model.ReadIssueRelationRes
+	s.Require().NoError(json.NewDecoder(created.Body).Decode(&createdViews))
+
+	bulk := s.loadViews(fmt.Sprintf("/api/private/project/%d/relation", s.IdProject))
+	s.Len(bulk, 4)
+	for _, views := range [][]model.ReadIssueRelationRes{s.loadViews(s.relURL(s.IssueB)), bulk, createdViews} {
+		s.NotEmpty(views)
+		for _, view := range views {
+			s.Equal(s.IdProject, view.IdProject)
+		}
 	}
 }

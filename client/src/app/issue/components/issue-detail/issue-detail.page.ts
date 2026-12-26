@@ -12,19 +12,18 @@ import {
 } from '@angular/core';
 import { Track } from 'src/app/shared/tracker/model/track.model';
 import { ActivatedRoute, ParamMap, Router } from '@angular/router';
-import { Observable, concat, of } from 'rxjs';
+import { concat, of } from 'rxjs';
 import { filter, map, shareReplay, switchMap } from 'rxjs/operators';
 import { ProjectStore } from 'src/app/project/project.store';
-import { ProjectMemberStore } from 'src/app/project/project-member.store';
 import { BrowserTitleService } from 'src/app/core/browser-title.service';
 import { toSignal, takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ToastNotificationService } from 'src/app/core/toast-notification.service';
 import { NoticeService } from 'src/app/shared/notice/notice.service';
-import { I18nService } from 'src/app/shared/i18n/i18n.service';
 import { CommandPaletteService } from 'src/app/core/command/command-palette.service';
 import { IssueApi } from '../../api/issue.api.service';
 import { IssueConverter } from '../../converter/issue.converter';
-import { Issue, CreateIssueReq } from '../../model/issue.model';
+import { Issue } from '../../model/issue.model';
+import { IssueRelationStore } from '../../store/issue-relation.store';
 import { SavedViewStore } from 'src/app/project/store/saved-view.store';
 import { IssueLastViewStorage } from '../../util/issue-last-view.storage';
 import { IssueViewMode } from '../../constants/issue-view-modes.enum';
@@ -57,7 +56,7 @@ const SECTION_LABELS: Record<IssueInfoSection, string> = {
     styleUrls: ['./issue-detail.page.scss'],
     changeDetection: ChangeDetectionStrategy.OnPush,
     standalone: false,
-    providers: [AgentRunStore, LinkScope]
+    providers: [AgentRunStore, LinkScope, IssueRelationStore]
 })
 export class IssueDetailPage implements OnDestroy {
     private readonly route = inject(ActivatedRoute);
@@ -68,14 +67,13 @@ export class IssueDetailPage implements OnDestroy {
     private readonly savedViewStore = inject(SavedViewStore);
     private readonly toast = inject(ToastNotificationService);
     private readonly browserTitle = inject(BrowserTitleService);
-    private readonly i18n = inject(I18nService);
     private readonly commandPalette = inject(CommandPaletteService);
     private lastIdProject: number | null = null;
 
     public readonly agentRunStore = inject(AgentRunStore);
     public readonly project = toSignal(this.projectStore.project$);
-    private readonly members = toSignal(inject(ProjectMemberStore).users$, { initialValue: [] });
     private readonly linkScope = inject(LinkScope);
+    private readonly relationStore = inject(IssueRelationStore);
 
     public readonly splitPaneStorageKey = 'rurdesk.issueDetail.split';
 
@@ -92,7 +90,7 @@ export class IssueDetailPage implements OnDestroy {
     // The notice carries the full issue, so we swap it in directly — no refetch.
     public readonly issue$ = this.params$.pipe(
         switchMap(params =>
-            this.loadIssue(params).pipe(
+            this.issueApi.loadOne$(params.idProject, params.idIssuePublic).pipe(
                 switchMap(initial =>
                     concat(
                         of(initial),
@@ -110,8 +108,6 @@ export class IssueDetailPage implements OnDestroy {
     private readonly issue = toSignal(this.issue$);
 
     protected readonly isPhone = inject(UiViewportService).isPhone;
-    /** A new task keeps the form on the page; it has no conversation yet. */
-    protected readonly isPhoneDetail = computed(() => this.isPhone() && !!this.issue()?.idIssue);
 
     // The form owns what the head of the page shows: the task as last saved, the lists of
     // its project and the actions. On a phone it lives in the Details sheet, open or not.
@@ -178,21 +174,28 @@ export class IssueDetailPage implements OnDestroy {
         effect(() => {
             const issue = this.issue();
             const project = this.project();
-            if (!issue?.idIssuePublic || !issue.idIssue || !project?.idProject) {
+            if (!issue || !project?.idProject) {
                 return;
             }
             if (issue.idIssue === this.lastLoadedIdIssue) {
                 return;
             }
             this.lastLoadedIdIssue = issue.idIssue;
+            this.pendingTrack.set(null);
+            this.relationStore.open(project.idProject, issue.idIssuePublic);
             this.agentRunStore.loadForIssue(project.idProject, issue.idIssuePublic, issue.idIssue);
         });
 
         this.effectBrowserTabTitle();
 
         effect(() => {
+            this.idIssuePublicOfRoute();
+            untracked(() => this.detailsSheet()?.hide());
+        });
+
+        effect(() => {
             const current = this.info()?.currentIssue() ?? null;
-            if (current?.idIssue) {
+            if (current) {
                 this.savedIssue.set(current);
             }
         });
@@ -253,6 +256,13 @@ export class IssueDetailPage implements OnDestroy {
         this.pendingTrack.set(track);
     }
 
+    /** The split changes the task and adds subtasks; the server may not echo it to this client. */
+    protected onSplitAccepted(issue: Issue): void {
+        this.issueApi
+            .loadOne$(issue.idProject, issue.idIssuePublic)
+            .subscribe(split => this.notice.emitIssue(split));
+    }
+
     public onDeleteRequested(issue: Issue): void {
         this.pendingDeleteIssue.set(issue);
     }
@@ -291,50 +301,13 @@ export class IssueDetailPage implements OnDestroy {
         };
     }
 
-    private loadIssue(params: IssueDetailPageParams): Observable<Issue> {
-        if (params.idIssuePublic !== null) {
-            return this.issueApi.loadOne$(params.idProject, params.idIssuePublic);
-        }
-        const cloneSource = (history.state as { cloneSource?: Issue } | null)?.cloneSource;
-        // idIssue/idIssuePublic stay absent on purpose — the form reads their absence as "new issue".
-        const draft: CreateIssueReq = cloneSource
-            ? {
-                  idProject: params.idProject,
-                  idState: cloneSource.idState,
-                  idSeverity: cloneSource.idSeverity,
-                  idIssueType: cloneSource.idIssueType,
-                  title: this.i18n.instant('ISSUE.COPY_SUFFIX', { title: cloneSource.title }),
-                  description: cloneSource.description,
-                  assignedTo: IssueConverter.toCloneAssignee(
-                      cloneSource.assignedTo,
-                      this.members() ?? []
-                  ),
-                  estimated: cloneSource.estimated,
-                  points: cloneSource.points,
-                  scheduledAt: cloneSource.scheduledAt,
-                  tracked: 0
-              }
-            : {
-                  idProject: params.idProject,
-                  idState: null,
-                  idSeverity: null,
-                  idIssueType: null,
-                  title: '',
-                  description: '',
-                  tracked: 0
-              };
-        return of(draft as Issue);
-    }
-
     private toIssueDetailPageParams(params: ParamMap): IssueDetailPageParams | null {
         if (!params.get('idProject') || !params.get('idIssuePublic')) {
             return null;
         }
-        const idProject = Number(params.get('idProject'));
-        const idIssuePublic = Number(params.get('idIssuePublic'));
         return {
-            idProject,
-            idIssuePublic: idIssuePublic === 0 ? null : idIssuePublic
+            idProject: Number(params.get('idProject')),
+            idIssuePublic: Number(params.get('idIssuePublic'))
         };
     }
 }

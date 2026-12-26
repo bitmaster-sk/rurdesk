@@ -25,6 +25,16 @@ describe('IssueCalendarComponent keyboard navigation (TestBed)', () => {
         return comp.calendarRef().getApi();
     }
 
+    it('leaves the keys to an open dialog', () => {
+        const next = vi.spyOn(getApi(), 'next');
+        const dialog = document.createElement('div');
+        dialog.setAttribute('aria-modal', 'true');
+        document.body.append(dialog);
+        keyDown('ArrowRight');
+        dialog.remove();
+        expect(next).not.toHaveBeenCalled();
+    });
+
     // =========================================================================
     // Gate / editable target
     // =========================================================================

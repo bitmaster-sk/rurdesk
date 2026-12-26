@@ -1251,10 +1251,19 @@ func GetIssueRelationController() *controller.IssueRelationController {
 			GetHierarchyRollupService(),
 			GetIssueHierarchyRepository(),
 			GetCustomFieldValueRepository(),
+			GetIssueHistoryService(),
+			GetIssueRelationNoticeService(),
 			pool,
 		), nil
 	})
 	return instance.(*controller.IssueRelationController)
+}
+
+func GetIssueRelationNoticeService() *service.IssueRelationNoticeService {
+	instance, _ := di.GetWithNew("issue-relation-notice-service", func() (any, error) {
+		return service.NewIssueRelationNoticeService(GetProjectMemberService(), GetNotifier()), nil
+	})
+	return instance.(*service.IssueRelationNoticeService)
 }
 
 func GetIssueHierarchyRepository() *repository.IssueHierarchyRepository {
@@ -1295,7 +1304,7 @@ func GetHierarchyRollupService() *service.HierarchyRollupService {
 func GetSplitService() *service.SplitService {
 	instance, _ := di.GetWithNew("split-service", func() (any, error) {
 		pool := mustDb()
-		return service.NewSplitService(pool, GetAIProvider(), GetIssueRepository(), GetIssueRelationRepository(), GetStateRepository(), GetCustomFieldValueRepository(), GetHierarchyRollupService()), nil
+		return service.NewSplitService(pool, GetAIProvider(), GetIssueRepository(), GetIssueRelationRepository(), GetStateRepository(), GetCustomFieldValueRepository(), GetHierarchyRollupService(), GetIssueHistoryService()), nil
 	})
 	return instance.(*service.SplitService)
 }
@@ -1303,7 +1312,7 @@ func GetSplitService() *service.SplitService {
 func GetSplitController() *controller.SplitController {
 	instance, _ := di.GetWithNew("split-controller", func() (any, error) {
 		cache := mustCache()
-		return controller.NewSplitController(GetSplitService(), GetAclService(), cache, GetIssueRepository()), nil
+		return controller.NewSplitController(GetSplitService(), GetAclService(), cache, GetIssueRepository(), GetProjectRepository(), GetNotifier(), GetIssueRelationNoticeService()), nil
 	})
 	return instance.(*controller.SplitController)
 }

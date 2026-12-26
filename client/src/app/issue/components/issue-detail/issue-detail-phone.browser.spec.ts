@@ -4,10 +4,11 @@ import { By } from '@angular/platform-browser';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
-import { NEVER, Observable, Subject, of } from 'rxjs';
+import { BehaviorSubject, NEVER, Observable, Subject, of } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AgentRunStore } from 'src/app/agent/store/agent-run.store';
 import { CommandPaletteService } from 'src/app/core/command/command-palette.service';
+import { IssueRelationStore } from 'src/app/issue/store/issue-relation.store';
 import { LinkScope } from 'src/app/link/service/link-scope.service';
 import { SavedViewApi } from 'src/app/project/api/saved-view.api.service';
 import { ProjectStore } from 'src/app/project/project.store';
@@ -22,7 +23,7 @@ import { UiModule } from 'src/app/ui/ui.module';
 import en from 'src/assets/i18n/en.json';
 import { Fixtures } from 'src/testing/fixtures';
 import { sheetBackdrop, sheetPane } from 'src/testing/sheet';
-import { TablerIconStub } from 'src/testing/stubs';
+import { IssueCreateDialogStub, TablerIconStub } from 'src/testing/stubs';
 import { IssueApi } from '../../api/issue.api.service';
 import { IssueInfoSection } from '../../constants/issue-info-section.enum';
 import { IssueViewMode } from '../../constants/issue-view-modes.enum';
@@ -153,7 +154,8 @@ describe('IssueDetailPage on a phone (browser)', () => {
                 ActivityFeedStub,
                 PhoneHeaderStub,
                 PhoneBarStub,
-                SplitDialogHostStub
+                SplitDialogHostStub,
+                IssueCreateDialogStub
             ],
             providers: [
                 provideNoopAnimations(),
@@ -187,7 +189,8 @@ describe('IssueDetailPage on a phone (browser)', () => {
                             isSendingFeedback: signal(false)
                         }
                     },
-                    LinkScope
+                    LinkScope,
+                    { provide: IssueRelationStore, useValue: { open: vi.fn() } }
                 ]
             }
         });
@@ -258,15 +261,6 @@ describe('IssueDetailPage on a phone (browser)', () => {
         expect(info().section()).toBeNull();
     });
 
-    it("a new task on a phone keeps today's layout", async () => {
-        TestBed.resetTestingModule();
-        configure('0');
-        const el = await render();
-
-        expect(el.querySelector('app-issue-phone-bar')).toBeNull();
-        expect(el.querySelector('[uiSplitStart] app-issue-info')).not.toBeNull();
-    });
-
     it('opens Details at the asked section', async () => {
         await render();
 
@@ -288,6 +282,61 @@ describe('IssueDetailPage on a phone (browser)', () => {
 
         expect(info().section()).toBe(IssueInfoSection.Related);
         expect(tab(IssueInfoSection.Related)?.getAttribute('aria-selected')).toBe('true');
+    });
+
+    describe('on the way to another task', () => {
+        let params$: BehaviorSubject<ReturnType<typeof convertToParamMap>>;
+        const paramsOf = (idIssuePublic: string) =>
+            convertToParamMap({ idProject: '1', idIssuePublic });
+        const goTo = async (idIssuePublic: string): Promise<void> => {
+            params$.next(paramsOf(idIssuePublic));
+            fixture.detectChanges();
+            await fixture.whenStable();
+        };
+
+        beforeEach(() => {
+            params$ = new BehaviorSubject(paramsOf('5'));
+            TestBed.overrideProvider(ActivatedRoute, { useValue: { paramMap: params$ } });
+            TestBed.overrideProvider(IssueApi, {
+                useValue: {
+                    loadOne$: (_: number, idIssuePublic: number) =>
+                        of(Fixtures.issue({ idIssue: idIssuePublic * 2, idIssuePublic }))
+                }
+            });
+        });
+
+        it('starts a new feed without the time logged on the old task', async () => {
+            await render();
+            const track: Track = {
+                idTrack: 1,
+                idUser: 1,
+                idIssue: 10,
+                idIssuePublic: 5,
+                idProject: 1,
+                issueTitle: 'X',
+                tracked: 60,
+                startAt: null,
+                endAt: new Date(),
+                note: null
+            };
+            info().trackAdded.emit(track);
+            fixture.detectChanges();
+            expect(one(ActivityFeedStub).pendingTrack()).not.toBeNull();
+
+            await goTo('6');
+            expect(ActivityFeedStub.created).toBe(2);
+            expect(one(ActivityFeedStub).idIssue()).toBe(12);
+            expect(one(ActivityFeedStub).pendingTrack()).toBeNull();
+        });
+
+        it('closes the Details sheet', async () => {
+            await render();
+            await ask(IssueInfoSection.Related);
+            expect(sheetPane()).not.toBeNull();
+
+            await goTo('6');
+            expect(sheetPane()).toBeNull();
+        });
     });
 
     it('hides Development without a run and a PR', async () => {

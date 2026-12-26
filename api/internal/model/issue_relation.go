@@ -32,6 +32,7 @@ type IssueRelation struct {
 }
 
 type ReadIssueRelationRes struct {
+	IdProject       int64            `json:"idProject"`
 	IdIssueRelation int64            `json:"idIssueRelation"`
 	RelationType    string           `json:"relationType"`
 	RelationSubType *string          `json:"relationSubType"`

@@ -174,7 +174,7 @@ test('a ui-button with a routerLink is a single tab stop on the button itself', 
 });
 
 // Scenario:
-// - create a dedicated user, log in and create a project, then open the new-issue form
+// - create a dedicated user, log in and create a project, then open the new-task dialog
 // - tab to the title input and assert it keeps the halo shape: brand border plus a box-shadow aura
 // - assert it did NOT also pick up the global outline, so field controls show one shape and not two
 test('field controls keep the halo shape instead of gaining a second ring', async ({
@@ -188,9 +188,8 @@ test('field controls keep the halo shape instead of gaining a second ring', asyn
 
     await page.goto(`/project/${idProject}/issue/view/table`);
     await page.getByRole('button', { name: /add task/i }).click();
-    await page.waitForURL(`**/project/${idProject}/issue/0`);
 
-    const title = page.locator('input[formcontrolname="title"]');
+    const title = Interaction.newIssueDialog(page).locator('input[formcontrolname="title"]');
     await expect(title).toBeVisible();
     await tabTo(page, title);
 

@@ -113,7 +113,7 @@ export class HotkeyService {
         }
     }
 
-    private static isOverlayOpen(): boolean {
+    public static isOverlayOpen(): boolean {
         return document.querySelector(BLOCKING_OVERLAY) !== null;
     }
 

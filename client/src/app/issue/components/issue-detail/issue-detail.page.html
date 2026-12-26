@@ -15,8 +15,8 @@
     ></app-issue-info>
 </ng-template>
 
-@let isPhoneLayout = isPhoneDetail(); @if (isPhoneLayout) { @let shown = shownIssue() ?? issue; @let
-back = backTarget();
+@let isPhoneLayout = isPhone(); @if (isPhoneLayout) { @let shown = shownIssue() ?? issue; @let back
+= backTarget();
 <app-issue-phone-bar
     [backLink]="back?.commands ?? []"
     [backQueryParams]="back?.queryParams ?? null"
@@ -61,7 +61,8 @@ back = backTarget();
         class="comment-section flex-1 min-h-0 overflow-hidden flex flex-col"
         [class]="isPhoneLayout ? '' : 'pt-2 pb-2 pl-1 pr-2'"
     >
-        @if (issue.idIssue) {
+        <!-- Another task needs a new feed. -->
+        @for (idIssue of [issue.idIssue]; track idIssue) {
         <app-issue-activity-feed
             [idIssue]="issue.idIssue"
             [idIssuePublic]="issue.idIssuePublic"
@@ -124,7 +125,7 @@ back = backTarget();
 </ui-popover>
 }
 
-<app-split-dialog-host #splitDialog />
+<app-split-dialog-host #splitDialog (accepted)="onSplitAccepted($event)" />
 } @else {
 <!-- The shell leaves the top of the screen to this page; while the task loads, or when it
          cannot be loaded, the way back must still be there. -->
@@ -133,7 +134,10 @@ back = backTarget();
     [backLink]="back?.commands ?? []"
     [backQueryParams]="back?.queryParams ?? null"
 />
-} } }
+} }
+
+<app-issue-create-dialog [project]="project" />
+}
 
 <ui-dialog
     [visible]="!!pendingDeleteIssue()"

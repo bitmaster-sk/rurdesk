@@ -1,25 +1,41 @@
 @let usersMapValue = usersMap();
 @let isPhone = isPhoneLayout();
-<div class="issue-info" [class.p-2]="!isPhone" [class.issue-info--phone]="isPhone" cdkScrollable>
+<div
+    class="issue-info"
+    [class.p-2]="!isPhone && !isNewIssue()"
+    [class.issue-info--phone]="isPhone"
+    [class.issue-info--new]="isNewIssue()"
+    cdkScrollable
+>
     <div class="grid grid-cols-12 gap-1" [formGroup]="form">
+        @if (!isPhone && !isNewIssue()) {
+            <app-issue-breadcrumb
+                class="col-span-12"
+                [idProject]="currentIssue()?.idProject ?? 0"
+            />
+        }
+
         @if (shows(Section.Properties)) {
-            <div class="col-span-12 grid grid-cols-12 gap-1 m-0 p-0">
+            <div class="title-row col-span-12 grid grid-cols-12 gap-1 m-0 p-0">
                 <div
                     class="title-field pr-0 ui-field"
-                    [class.col-span-10]="!isPhone"
-                    [class.col-span-12]="isPhone"
+                    [class.col-span-10]="!isPhone && !isNewIssue()"
+                    [class.col-span-12]="isPhone || isNewIssue()"
                 >
                     @if (isNewIssue()) {
-                        <label for="issue-title" class="required">{{ 'TITLE' | translate }}</label>
+                        <label [for]="idPrefix() + 'issue-title'" class="required">
+                            {{ 'TITLE' | translate }}
+                        </label>
                     }
                     <input
                         #inputTitle
-                        id="issue-title"
+                        [id]="idPrefix() + 'issue-title'"
                         (focusout)="onInputTitleFocusout()"
                         formControlName="title"
                         type="text"
                         uiInput
                         class="w-full font-bold"
+                        [attr.cdkFocusInitial]="isNewIssue() ? '' : null"
                     />
                 </div>
                 @if (!isNewIssue() && !isPhone) {
@@ -37,10 +53,26 @@
                 }
             </div>
 
-            <div class="col-span-12 ui-field">
-                <label for="issue-tags">{{ 'TAG.PLURAL' | translate }}</label>
+            @if (isNewIssue()) {
+                <div class="issue-description col-span-12">
+                    <div class="edit ui-field col-span-12 p-0">
+                        <label class="required">{{ 'DESCRIPTION' | translate }}</label>
+                        <app-message-editor
+                            #createDescription
+                            mode="create"
+                            change="onchange"
+                            formControlName="description"
+                            [disableSendButton]="true"
+                            [attachmentScope]="descriptionAttachmentScope()"
+                        ></app-message-editor>
+                    </div>
+                </div>
+            }
+
+            <div class="tags-field col-span-12 ui-field">
+                <label [for]="idPrefix() + 'issue-tags'">{{ 'TAG.PLURAL' | translate }}</label>
                 <app-tag-input
-                    inputId="issue-tags"
+                    [inputId]="idPrefix() + 'issue-tags'"
                     formControlName="idsTag"
                     [idProject]="idProjectOfTags()"
                     [tags]="tags()"
@@ -53,30 +85,36 @@
 
             <div class="col-span-12 field-grid">
                 <div class="ui-field">
-                    <label for="issue-type">{{ 'ISSUE_TYPE.SINGULAR' | translate }}</label>
+                    <label [for]="idPrefix() + 'issue-type'">
+                        {{ 'ISSUE_TYPE.SINGULAR' | translate }}
+                    </label>
                     <app-issue-type-dropdown
                         [issueTypes]="issueTypes()"
                         [formControl]="idIssueTypeControl"
-                        inputId="issue-type"
+                        [inputId]="idPrefix() + 'issue-type'"
                     ></app-issue-type-dropdown>
                 </div>
 
                 <div class="ui-field">
-                    <label for="issue-state">{{ 'STATE.SINGULAR' | translate }}</label>
+                    <label [for]="idPrefix() + 'issue-state'">
+                        {{ 'STATE.SINGULAR' | translate }}
+                    </label>
                     <app-state-dropdown
                         [states]="states()"
                         formControlName="idState"
-                        inputId="issue-state"
+                        [inputId]="idPrefix() + 'issue-state'"
                         data-testid="issue-state"
                     ></app-state-dropdown>
                 </div>
 
                 <div class="ui-field">
-                    <label for="issue-severity">{{ 'SEVERITY.SINGULAR' | translate }}</label>
+                    <label [for]="idPrefix() + 'issue-severity'">
+                        {{ 'SEVERITY.SINGULAR' | translate }}
+                    </label>
                     <app-severity-dropdown
                         [severities]="severities()"
                         [formControl]="idSeverityControl"
-                        inputId="issue-severity"
+                        [inputId]="idPrefix() + 'issue-severity'"
                     ></app-severity-dropdown>
                 </div>
 
@@ -93,7 +131,7 @@
                 </div>
 
                 <div class="ui-field flex flex-col">
-                    <label for="issue-estimated" class="flex items-center gap-1">
+                    <label [for]="idPrefix() + 'issue-estimated'" class="flex items-center gap-1">
                         {{ 'ISSUE.TIME.ESTIMATED' | translate }}
                         @if (isSummary()) {
                             @let rollup = rollupProgress();
@@ -119,13 +157,20 @@
                             />
                         }
                     </label>
-                    <input id="issue-estimated" formControlName="estimated" type="text" uiInput />
+                    <input
+                        [id]="idPrefix() + 'issue-estimated'"
+                        formControlName="estimated"
+                        type="text"
+                        uiInput
+                    />
                 </div>
 
                 <div class="ui-field flex flex-col">
-                    <label for="issue-points">{{ 'ISSUE.POINTS' | translate }}</label>
+                    <label [for]="idPrefix() + 'issue-points'">
+                        {{ 'ISSUE.POINTS' | translate }}
+                    </label>
                     <input
-                        id="issue-points"
+                        [id]="idPrefix() + 'issue-points'"
                         formControlName="points"
                         type="number"
                         min="0"
@@ -134,7 +179,10 @@
                 </div>
 
                 <div class="ui-field flex flex-col">
-                    <label for="issue-scheduled-at" class="flex items-center gap-1">
+                    <label
+                        [for]="idPrefix() + 'issue-scheduled-at'"
+                        class="flex items-center gap-1"
+                    >
                         {{ 'ISSUE.SCHEDULED.AT' | translate }}
                         @if (isSummary()) {
                             <tabler-icon
@@ -152,7 +200,7 @@
                         uiDatepicker
                         mode="datetime"
                         formControlName="scheduledAt"
-                        id="issue-scheduled-at"
+                        [id]="idPrefix() + 'issue-scheduled-at'"
                         class="w-full"
                     />
                 </div>
@@ -160,14 +208,14 @@
                 @if (!isNewIssue()) {
                     <div class="ui-field tracker-field">
                         <div class="tracker-field__head">
-                            <label for="issue-tracker">
+                            <label [for]="idPrefix() + 'issue-tracker'">
                                 {{ 'ISSUE.TIME.TRACKER' | translate }}
                             </label>
                             <span class="tracker-field__total">
                                 @if (currentIssue()?.tracked || isSummary()) {
                                     {{ 'ISSUE.TIME.TRACKED' | translate }}
                                 }
-                                <strong id="issue-tracked">
+                                <strong [id]="idPrefix() + 'issue-tracked'">
                                     {{ trackedTotal() }}
                                 </strong>
                                 @if (isSummary() && currentIssue()?.rollupTracked) {
@@ -183,7 +231,7 @@
                         <app-tracker
                             [issue]="currentIssue()"
                             [project]="project()"
-                            inputId="issue-tracker"
+                            [inputId]="idPrefix() + 'issue-tracker'"
                             (trackAdded)="onTrackAdded($event)"
                         ></app-tracker>
                     </div>
@@ -193,28 +241,18 @@
                     [issue]="currentIssue()"
                     [project]="project()"
                     [isNewIssue]="isNewIssue()"
+                    [idPrefix]="idPrefix()"
+                    (edited)="onCustomFieldEdited()"
                     (valuesChange)="onCustomFieldValuesChange($event)"
                     (missingRequiredChange)="onCustomFieldsMissingRequired($event)"
                 ></app-issue-custom-fields>
             </div>
         }
 
-        @if (shows(Section.Description) || (isPhone && showInputDescription())) {
+        @if (!isNewIssue() && (shows(Section.Description) || (isPhone && showInputDescription()))) {
             <!-- An open editor outlives a look at another section: its text is not saved yet. -->
             <div class="issue-description col-span-12" [class.hidden]="!shows(Section.Description)">
-                @if (isNewIssue()) {
-                    <div class="edit ui-field col-span-12 p-0">
-                        <label class="required">{{ 'DESCRIPTION' | translate }}</label>
-                        <app-message-editor
-                            #createDescription
-                            mode="create"
-                            change="onchange"
-                            formControlName="description"
-                            [disableSendButton]="true"
-                            [attachmentScope]="descriptionAttachmentScope()"
-                        ></app-message-editor>
-                    </div>
-                } @else if (isPhone) {
+                @if (isPhone) {
                     @if (showInputDescription()) {
                         <div class="edit col-span-12 p-0">
                             <app-message-editor
@@ -310,8 +348,23 @@
                     </div>
                 </div>
             }
+        }
 
-            <div class="col-span-12 mt-2">
+        @if (!isNewIssue() && shows(Section.Related)) {
+            @if (currentIssue(); as issue) {
+                <app-issue-relations-panel
+                    class="col-span-12 mt-2"
+                    [issue]="issue"
+                    [states]="states()"
+                    [usersMap]="usersMapValue"
+                    [canEdit]="canUpdateIssue()"
+                    [canCreate]="canCreateIssue()"
+                />
+            }
+        }
+
+        @if (shows(Section.Properties)) {
+            <div class="quality-row col-span-12 mt-2">
                 <app-quality-panel
                     #qualityPanel
                     [idProject]="form.get('idProject')?.value ?? 0"
@@ -342,7 +395,7 @@
                     <app-issue-wiki-panel
                         [idProject]="project()?.idProject ?? 0"
                         [idIssue]="currentIssue()?.idIssue ?? null"
-                        [canEdit]="canEditWiki()"
+                        [canEdit]="canUpdateIssue()"
                     ></app-issue-wiki-panel>
                 </div>
             }
@@ -441,22 +494,6 @@
                 (linked)="onMrLinked($event)"
                 (cancelled)="onMrLinkCancelled()"
             />
-        }
-
-        @if (isNewIssue()) {
-            <div class="col-span-12 mt-2 flex justify-end">
-                <ui-button
-                    data-testid="issue-create-save"
-                    [disabled]="
-                        !form.valid || isMissingRequiredCustomField() || isDescriptionUploading()
-                    "
-                    severity="primary"
-                    [label]="'SAVE' | translate"
-                    (click)="onSave()"
-                >
-                    <tabler-icon icon="device-floppy" [size]="16" />
-                </ui-button>
-            </div>
         }
     </div>
 </div>

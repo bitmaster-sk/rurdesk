@@ -178,6 +178,82 @@
     }
 }
 
+// A new task: what it is about on the left, its properties on the right.
+.issue-info--new {
+    flex: none;
+    overflow: visible;
+    background: none;
+    border: 0;
+    border-radius: 0;
+
+    > div {
+        grid-template-columns: minmax(0, 1fr) 17rem;
+        grid-template-rows: auto 1fr auto;
+        column-gap: var(--ui-space-l);
+
+        > .title-row,
+        > .issue-description,
+        > .quality-row {
+            grid-column: 1;
+        }
+
+        > .tags-field,
+        > .field-grid {
+            grid-column: 2;
+        }
+
+        > .title-row,
+        > .tags-field {
+            grid-row: 1;
+        }
+
+        > .issue-description {
+            grid-row: 2;
+        }
+
+        // Ends level with the last property, which has the same margin.
+        > .quality-row {
+            grid-row: 3;
+            margin-bottom: var(--ui-space-l);
+        }
+
+        > .field-grid {
+            grid-row: 2 / span 2;
+            align-content: start;
+        }
+    }
+
+    // The editor takes the height of the properties beside it; a longer text scrolls inside.
+    .issue-description,
+    .issue-description .edit,
+    .issue-description ::ng-deep app-message-editor,
+    .issue-description ::ng-deep .editor-wrapper,
+    .issue-description ::ng-deep .editor-mention-container {
+        display: flex;
+        flex: 1 1 auto;
+        flex-direction: column;
+    }
+
+    .issue-description ::ng-deep .editor__content {
+        flex: 1 1 0;
+        min-height: 16rem;
+        max-height: none;
+    }
+
+    @media (max-width: 768px) {
+        --ui-input-min-height: 44px;
+        --ui-input-font-size: 16px;
+
+        > div {
+            display: block;
+        }
+
+        .issue-description ::ng-deep .editor__content {
+            min-height: 10rem;
+        }
+    }
+}
+
 .issue-info--phone {
     flex: none;
     overflow: visible;

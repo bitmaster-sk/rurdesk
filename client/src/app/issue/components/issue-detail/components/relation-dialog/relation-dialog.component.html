@@ -1,0 +1,103 @@
+<ui-dialog
+    panelClass="relation-dialog"
+    width="32rem"
+    [visible]="true"
+    [header]="'ISSUE.RELATIONS.DIALOG.TITLE' | translate"
+    [canClose]="canClose"
+    (hide)="closed.emit()"
+>
+    <div class="relation-dialog__body">
+        <app-relation-fields
+            [draft]="draft()"
+            [canSwitch]="canCreate()"
+            [hasParent]="hasParent()"
+            (draftChange)="onDraftChange($event)"
+            (switched)="newRequested.emit(draft().kind)"
+        />
+
+        <div class="ui-field">
+            <label for="relation-search">{{ 'ISSUE.RELATIONS.DIALOG.TASK' | translate }}</label>
+            <input
+                uiInput
+                cdkFocusInitial
+                id="relation-search"
+                type="text"
+                autocomplete="off"
+                class="w-full"
+                [placeholder]="'ISSUE.RELATIONS.DIALOG.SEARCH' | translate"
+                (input)="onSearch($event)"
+            />
+        </div>
+
+        <div
+            class="relation-dialog__hits"
+            role="listbox"
+            [attr.aria-label]="'ISSUE.RELATIONS.DIALOG.TASK' | translate"
+        >
+            @if (hits(); as found) {
+                @for (hit of found; track hit.idIssue) {
+                    @let isLinked = linkedIds().has(hit.idIssuePublic);
+                    <button
+                        type="button"
+                        role="option"
+                        class="relation-dialog__hit"
+                        data-testid="relation-hit"
+                        [attr.aria-selected]="chosen()?.idIssue === hit.idIssue"
+                        [disabled]="isLinked"
+                        (click)="onChoose(hit)"
+                    >
+                        <span class="relation-dialog__id">#{{ hit.idIssuePublic }}</span>
+                        <span class="relation-dialog__name">{{ hit.title }}</span>
+                        @if (isLinked) {
+                            <span>{{ 'ISSUE.RELATIONS.DIALOG.LINKED' | translate }}</span>
+                        } @else if (stateOf(hit); as state) {
+                            <app-state-badge [state]="state" size="xs" />
+                        }
+                    </button>
+                } @empty {
+                    <p class="relation-dialog__empty">
+                        {{ 'ISSUE.RELATIONS.DIALOG.EMPTY' | translate }}
+                    </p>
+                }
+            } @else {
+                <div class="flex justify-center p-3"><ui-loader [size]="20" /></div>
+            }
+        </div>
+
+        <div role="alert">
+            @if (error(); as message) {
+                <p class="relation-dialog__error" data-testid="relation-error">
+                    <tabler-icon icon="alert-circle" [size]="16" />
+                    <span>{{ message.key | translate: message.params }}</span>
+                </p>
+            }
+        </div>
+    </div>
+
+    <ng-template #footer>
+        <ui-button
+            variant="text"
+            severity="secondary"
+            data-testid="relation-cancel"
+            [disabled]="isSaving()"
+            [label]="'CANCEL' | translate"
+            (click)="closed.emit()"
+        />
+        <ui-button
+            data-testid="relation-save"
+            [disabled]="!canSave()"
+            [loading]="isSaving()"
+            [label]="'SAVE' | translate"
+            (click)="onSave()"
+        />
+    </ng-template>
+</ui-dialog>
+
+@if (isEstimateAsked() && parent(); as asked) {
+    <app-gantt-summary-dialog
+        [title]="asked.title"
+        [estimated]="asked.estimated ?? 0"
+        (chosen)="onEstimateChosen($event)"
+        (cancelled)="isEstimateAsked.set(false)"
+    />
+}

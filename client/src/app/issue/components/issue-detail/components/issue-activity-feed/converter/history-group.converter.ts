@@ -1,5 +1,6 @@
 import { format } from 'date-fns';
 import { IssueHistoryField } from 'src/app/issue/constants/issue-history-field.enum';
+import { RELATION_LABEL_KEYS } from 'src/app/issue/constants/relation-label-keys.constant';
 import {
     HistoryRow,
     HistoryTag,
@@ -7,7 +8,7 @@ import {
     IssueHistoryGroup,
     IssueHistoryLookups
 } from 'src/app/issue/entity/issue-history-group.entity';
-import { IssueHistory } from 'src/app/issue/model/issue-history.model';
+import { HistoryRelation, IssueHistory } from 'src/app/issue/model/issue-history.model';
 import { DurationConverter } from 'src/app/shared/duration/duration.converter';
 import { DurationFormatter } from 'src/app/shared/duration/duration.formatter';
 import { Tag } from 'src/app/tag/model/tag.model';
@@ -132,6 +133,16 @@ export abstract class HistoryGroupConverter {
     private static toRow(change: IssueHistory, lookups: IssueHistoryLookups): HistoryRow {
         if (change.field === IssueHistoryField.Description) {
             return { kind: 'description' };
+        }
+        if (change.field === IssueHistoryField.Relation) {
+            const relation = (change.newValue ?? change.oldValue) as HistoryRelation;
+            return {
+                kind: 'relation',
+                labelKey: RELATION_LABEL_KEYS[relation.label] ?? relation.label,
+                isAdded: change.newValue !== null,
+                idIssuePublic: relation.idIssuePublic,
+                title: relation.title
+            };
         }
         const labelKey = `ISSUE.HISTORY.FIELD.${change.field.toUpperCase()}`;
         if (change.field === IssueHistoryField.Tags) {

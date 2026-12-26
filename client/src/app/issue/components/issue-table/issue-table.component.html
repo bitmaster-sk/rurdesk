@@ -96,13 +96,15 @@
                     <tabler-icon icon="square-check" [size]="20" />
                 </button>
                 @if (aclStore.canCreateIssue()) {
-                    <a
+                    <button
+                        type="button"
                         class="ui-button ui-button--small ui-button--icon-only ui-button--primary"
-                        [routerLink]="['/project', project.idProject, 'issue', 0]"
+                        data-testid="phone-add"
                         [attr.aria-label]="'ISSUE.ADD' | translate"
+                        (click)="issueCreate.open({ idProject: project.idProject })"
                     >
                         <tabler-icon icon="plus" [size]="20" />
-                    </a>
+                    </button>
                 }
             </div>
         }

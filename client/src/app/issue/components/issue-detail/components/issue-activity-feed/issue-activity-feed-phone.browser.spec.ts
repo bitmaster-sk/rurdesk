@@ -132,7 +132,8 @@ describe('IssueActivityFeedComponent filter on a phone (browser)', () => {
                         Message: NEVER,
                         agentThinking$: NEVER,
                         wikiProposal$: NEVER,
-                        issue$: NEVER
+                        issue$: NEVER,
+                        relation$: NEVER
                     }
                 },
                 {

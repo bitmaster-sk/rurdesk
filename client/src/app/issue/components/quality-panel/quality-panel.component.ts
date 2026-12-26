@@ -1,13 +1,17 @@
 import {
     ChangeDetectionStrategy,
     Component,
+    DestroyRef,
     computed,
+    effect,
     inject,
     input,
-    OnInit,
     output,
-    signal
+    signal,
+    untracked
 } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { Observable, Subscription } from 'rxjs';
 import { HttpErrorResponse } from '@angular/common/http';
 import { QualityApi } from '../../api/quality.api.service';
 import { QualityReport, QualitySuggestion } from '../../model/quality.model';
@@ -19,7 +23,7 @@ import { QualityReport, QualitySuggestion } from '../../model/quality.model';
     changeDetection: ChangeDetectionStrategy.OnPush,
     standalone: false
 })
-export class QualityPanelComponent implements OnInit {
+export class QualityPanelComponent {
     public idProject = input.required<number>();
     public idIssue = input<number | null>(null);
     public title = input<string>('');
@@ -74,12 +78,14 @@ export class QualityPanelComponent implements OnInit {
     });
 
     private qualityApi = inject(QualityApi);
+    private readonly destroyRef = inject(DestroyRef);
+    private request: Subscription | null = null;
 
-    public ngOnInit(): void {
-        const idIssue = this.idIssue();
-        if (idIssue != null) {
-            this.loadCached(idIssue);
-        }
+    public constructor() {
+        effect(() => {
+            const idIssue = this.idIssue();
+            untracked(() => this.open(idIssue));
+        });
     }
 
     public onToggle(): void {
@@ -122,51 +128,52 @@ export class QualityPanelComponent implements OnInit {
         return this.dismissedIndexes().has(index);
     }
 
+    /** The panel stays on the page while the user goes from task to task. */
+    private open(idIssue: number | null): void {
+        this.request?.unsubscribe();
+        this.report.set(null);
+        this.errorMessage.set(null);
+        this.isChecking.set(false);
+        this.dismissedIndexes.set(new Set());
+        if (idIssue != null) {
+            this.loadCached(idIssue);
+        }
+    }
+
     private loadCached(idIssue: number): void {
-        this.qualityApi.load$(this.idProject(), idIssue).subscribe({
-            next: report => {
-                this.report.set(report);
-            },
-            error: (err: HttpErrorResponse) => {
-                if (err.status !== 404) {
-                    this.errorMessage.set('QUALITY.UNAVAILABLE');
+        this.request = this.qualityApi
+            .load$(this.idProject(), idIssue)
+            .pipe(takeUntilDestroyed(this.destroyRef))
+            .subscribe({
+                next: report => {
+                    this.report.set(report);
+                },
+                error: (err: HttpErrorResponse) => {
+                    if (err.status !== 404) {
+                        this.errorMessage.set('QUALITY.UNAVAILABLE');
+                    }
                 }
-            }
-        });
+            });
     }
 
     private runPreview(): void {
-        const title = this.title();
-        const description = this.description();
-        if (!title) return;
-
-        this.isChecking.set(true);
-        this.errorMessage.set(null);
-
-        this.qualityApi.preview$(this.idProject(), title, description).subscribe({
-            next: report => {
-                this.report.set(report);
-                this.isChecking.set(false);
-                this.dismissedIndexes.set(new Set());
-            },
-            error: (err: HttpErrorResponse) => {
-                this.isChecking.set(false);
-                this.errorMessage.set(
-                    err.status === 429 ? 'QUALITY.RATE_LIMITED' : 'QUALITY.UNAVAILABLE'
-                );
-            }
-        });
+        this.run(this.qualityApi.preview$(this.idProject(), this.title(), this.description()));
     }
 
     private runCheck(idIssue: number): void {
-        const title = this.title();
-        const description = this.description();
-        if (!title) return;
+        this.run(
+            this.qualityApi.check$(this.idProject(), idIssue, this.title(), this.description())
+        );
+    }
 
+    private run(report$: Observable<QualityReport>): void {
+        if (!this.title()) return;
+
+        this.request?.unsubscribe();
         this.isChecking.set(true);
         this.errorMessage.set(null);
 
-        this.qualityApi.check$(this.idProject(), idIssue, title, description).subscribe({
+        this.request = report$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
             next: report => {
                 this.report.set(report);
                 this.isChecking.set(false);

@@ -57,6 +57,7 @@ function makeRelationRef(idIssuePublic: number): IssueRelationRef {
 
 function makeRelation(over: Partial<ReadIssueRelationDto> = {}): ReadIssueRelationDto {
     return {
+        idProject: 1,
         idIssueRelation: 1,
         direction: IssueRelationDirection.Outbound,
         relationType: IssueRelationType.Schedule,

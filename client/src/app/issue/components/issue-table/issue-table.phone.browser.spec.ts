@@ -3,8 +3,10 @@ import { NgTemplateOutlet } from '@angular/common';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { of } from 'rxjs';
 import { page } from 'vitest/browser';
+import { AclStore } from 'src/app/project/store/acl.store';
 import { Fixtures } from 'src/testing/fixtures';
 import { IssueToolbarService } from '../../issue-toolbar.service';
+import { IssueCreateService } from '../../service/issue-create.service';
 import { IssueSelectionStore } from '../../store/issue-selection.store';
 import { IssueTableComponent } from './issue-table.component';
 import { configureTableTestBed, makeIssue, TableMocks } from './table-testbed.helper';
@@ -114,6 +116,17 @@ describe('IssueTableComponent on a phone', () => {
             ).toBeGreaterThanOrEqual(44);
             expect(button.getAttribute('aria-label')).toBeTruthy();
         });
+    });
+
+    it('opens the new-task dialog from the toolbar', async () => {
+        await create({}, 3, () =>
+            TestBed.overrideProvider(AclStore, { useValue: { canCreateIssue: () => true } })
+        );
+        const open = vi.spyOn(TestBed.inject(IssueCreateService), 'open').mockReturnValue();
+
+        query<HTMLElement>('[data-testid="phone-add"]')!.click();
+
+        expect(open).toHaveBeenCalledWith({ idProject: 10 });
     });
 
     it('counts no active filter while only closed tasks are hidden', async () => {

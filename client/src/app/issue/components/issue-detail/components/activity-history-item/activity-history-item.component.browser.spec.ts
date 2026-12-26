@@ -1,5 +1,6 @@
 import { CommonModule } from '@angular/common';
 import { TestBed } from '@angular/core/testing';
+import { provideRouter, RouterLink } from '@angular/router';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import en from 'src/assets/i18n/en.json';
 import { IssueHistoryField } from 'src/app/issue/constants/issue-history-field.enum';
@@ -86,6 +87,7 @@ describe('ActivityHistoryItemComponent (browser)', () => {
             declarations: [ActivityHistoryItemComponent],
             imports: [
                 CommonModule,
+                RouterLink,
                 TranslateModule.forRoot(),
                 TablerIconStub,
                 AvatarStub,
@@ -93,7 +95,8 @@ describe('ActivityHistoryItemComponent (browser)', () => {
                 SeverityCircleStub,
                 IssueTypeBadgeStub,
                 TagChipStub
-            ]
+            ],
+            providers: [provideRouter([])]
         }).compileComponents();
 
         const translate = TestBed.inject(TranslateService);
@@ -104,6 +107,7 @@ describe('ActivityHistoryItemComponent (browser)', () => {
     function render(input: IssueHistoryGroup, user: IssueHistoryUser | null = ALICE): HTMLElement {
         const fixture = TestBed.createComponent(ActivityHistoryItemComponent);
         fixture.componentRef.setInput('group', input);
+        fixture.componentRef.setInput('idProject', 10);
         fixture.componentRef.setInput('user', user ?? undefined);
         fixture.componentRef.setInput('lookups', lookups);
         fixture.detectChanges();
@@ -117,6 +121,19 @@ describe('ActivityHistoryItemComponent (browser)', () => {
     function text(el: Element | null): string {
         return (el?.textContent ?? '').replace(/\s+/g, ' ').trim();
     }
+
+    it('shows an added and a removed relation with a link to the other task', () => {
+        const child = { label: 'child', idIssuePublic: 305, title: 'Subtask' };
+        const el = render(
+            group([
+                change(IssueHistoryField.Relation, null, child),
+                change(IssueHistoryField.Relation, child, null)
+            ])
+        );
+
+        expect(rows(el).map(text)).toEqual(['+ child #305 Subtask', '− child #305 Subtask']);
+        expect(rows(el)[0].querySelector('a')?.getAttribute('href')).toBe('/project/10/issue/305');
+    });
 
     it('shows state and type as badges and severity as a dot with its name', () => {
         const el = render(

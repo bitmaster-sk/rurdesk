@@ -20,22 +20,10 @@ import { CreateIssueRelationDto, ReadIssueRelationDto } from '../../../model/iss
 import { IssueRelationApi } from '../../../api/issue-relation.api.service';
 import { IssueRelationType } from '../../../constants/issue-relation-type.enum';
 import { IssueRelationSubType } from '../../../constants/issue-relation-subtype.enum';
+import { RELATION_LABEL_KEYS } from '../../../constants/relation-label-keys.constant';
 import { IssueRelationDirection } from '../../../constants/issue-relation-direction.enum';
 import { IssueRelationRow, IssueTableRow } from '../entity/issue-table-row.entity';
 import { CursorPager } from '../../../util/cursor-pager';
-
-const RELATION_LABEL_KEYS: Record<string, string> = {
-    child: 'RELATION.CHILD',
-    parent: 'RELATION.PARENT',
-    duplicates: 'RELATION.DUPLICATES',
-    relates_to: 'RELATION.RELATES_TO',
-    schedules: 'RELATION.SCHEDULES',
-    scheduled_by: 'RELATION.SCHEDULED_BY',
-    starts_with: 'RELATION.STARTS_WITH',
-    finishes_with: 'RELATION.FINISHES_WITH',
-    triggers_end_of: 'RELATION.TRIGGERS_END_OF',
-    end_triggered_by: 'RELATION.END_TRIGGERED_BY'
-};
 
 @Injectable()
 export class IssueTableService {
@@ -117,12 +105,14 @@ export class IssueTableService {
                 takeUntilDestroyed(this.destroyRef)
             )
             .subscribe(({ filter, preserve, sev, ity, st, us }) => {
+                if (this.currentFilter?.idProject !== filter.idProject) {
+                    this.relationsMap.set(new Map());
+                }
                 this.currentFilter = filter;
                 this.severities.set(sev);
                 this.issueTypes.set(ity);
                 this.states.set(st);
                 this.users.set(us);
-                this.relationsMap.set(new Map());
                 if (preserve) {
                     this.pager.refetchExtent();
                 } else {

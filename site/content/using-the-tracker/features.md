@@ -100,7 +100,12 @@ summary of where the project stands:
 
 Tasks are the core unit of work. Create, edit, assign, and move them through
 states. Each task has a state, severity, type, [tags](tags.md), and a tracker,
-and can carry relations to other tasks.
+and can carry [relations](#relations-in-the-task-detail) to other tasks.
+
+A new task opens in a dialog over the page you are on: the description on the
+left, the properties on the right, and the whole screen on a phone. After
+**Create** you stay where you were and a message offers to **Open** the task.
+Closing the dialog asks first when you have written something.
 
 ![Task detail panel](../../site/assets/img/issue-detail.png)
 
@@ -130,6 +135,8 @@ Your split is remembered in the browser and applies to every task you open.
 
 The activity feed also records every change to a task's fields: state,
 severity, type, assignee, title, description, estimate, date, points and tags.
+An added or removed relation is an entry on both tasks, with a link to the other
+one.
 Each entry shows who made the change, when, and the old → new value. Fields
 changed in one save share one entry. A description change only says that the
 description changed, without the text.
@@ -340,7 +347,8 @@ tasks, which the list does by default, is not one of them.
   **Bulk edit**. The cross leaves selection mode. The selection stays when the
   phone turns to a wider layout.
 
-Relation mode is only on a computer; add relations in the task detail.
+Relation mode is only on a computer; on a phone add relations in the
+[task detail](#relations-in-the-task-detail), under **Details → Related**.
 
 ![The task list, its filter and selection mode on a phone](../../site/assets/img/table-phone.png)
 
@@ -569,10 +577,36 @@ dragging, the target handle lights up and the line snaps onto it — that's the
 nearer side. Cycles are rejected, including ones that go through a parent and its
 subtasks: a schedule relation and the parent / child tree may not form a loop.
 A schedule relation between a summary and one of its own subtasks is refused too.
-Relation validity is also enforced at the database level. Relations
-can likewise be added and removed from the task itself.
+Relation validity is also enforced at the database level.
 
 ![Dragging to create a relation](../../site/assets/img/relation-drag.webm)
+
+### Relations in the task detail
+
+The **Relations** panel under the description is closed until you click it, and then
+stays open while you go from task to task. Its head shows the number of relations.
+The relations are grouped by kind: **Parent**, **Children**, **Scheduled by**,
+**Schedules**, **Duplicates** and **Relates to**. Each row has the state and the
+assignee of the other task and opens it. Above the title is the path of parent tasks;
+on a phone only the direct parent.
+
+The **+** in the head of the panel offers two ways to add a relation:
+
+- **Create new task** creates a task and links it at once, as a child unless you
+  choose another relation. When the first scheduled subtask would turn a task with
+  its own estimate into a summary task, you choose whether the estimate moves to a
+  new subtask or is dropped.
+- **Add existing task** links a task found by its number or title.
+
+Schedule relations take a link type and a lag such as `2d 4h` or `-1d`, where a day
+is 24 hours.
+
+The cross removes a relation. A task has one parent; to change it, remove the
+relation and add the new parent.
+
+Adding and removing relations needs the right to edit the task, and creating a
+linked task the right to create one. Relations changed by others show up without a
+reload in the detail, the table and the Gantt.
 
 ## Tracker — time tracking
 
@@ -786,7 +820,7 @@ field.
 - **Messaging** — per-context chat
 - **WebSocket notifications** — creating, editing (state, severity, assignment,
   schedule — including Gantt drag/resize cascades), and deleting a task propagates
-  live to every connected client: every open view (table, Kanban, Calendar,
+  live to every connected client, and so do added and removed relations: every open view (table, Kanban, Calendar,
   Gantt) reloads and marks the changed task with a short **pulse**; a Kanban
   card that changed column glides there in real time. Comment
   notifications go only to task participants (see

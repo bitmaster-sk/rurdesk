@@ -16,6 +16,7 @@ import { SavedViewStore } from 'src/app/project/store/saved-view.store';
 import { UiToastService } from 'src/app/ui/service/ui-toast.service';
 import { UiViewportService } from 'src/app/ui/service/ui-viewport.service';
 import { IssueToolbarService } from '../../issue-toolbar.service';
+import { IssueCreateService } from '../../service/issue-create.service';
 import { SavedViewApplyService } from '../../service/saved-view-apply.service';
 
 @Component({
@@ -36,6 +37,7 @@ export class IssuePage implements OnInit {
     private readonly destroyRef = inject(DestroyRef);
     private readonly injector = inject(Injector);
     protected readonly aclStore = inject(AclStore);
+    protected readonly issueCreate = inject(IssueCreateService);
 
     public project$ = this.projectStore.project$;
     public toolbarTemplate = this.issueToolbarService.toolbarTemplate;

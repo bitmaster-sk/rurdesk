@@ -37,7 +37,11 @@ export class IssueCustomFieldsComponent implements OnInit {
     public readonly issue = input.required<Issue | null | undefined>();
     public readonly project = input.required<Project | null | undefined>();
     public readonly isNewIssue = input(false);
+    /** Goes before the id of every control, so two forms can be on one page. */
+    public readonly idPrefix = input('');
 
+    /** The user changed a value of a new task; defaults do not count. */
+    public readonly edited = output<void>();
     public readonly valuesChange = output<Record<string, CustomFieldValue>>();
     public readonly missingRequiredChange = output<boolean>();
 
@@ -163,7 +167,9 @@ export class IssueCustomFieldsComponent implements OnInit {
             return;
         }
         this.values.update(values => ({ ...values, [field.key]: next }));
-        if (!this.isNewIssue()) {
+        if (this.isNewIssue()) {
+            this.edited.emit();
+        } else {
             this.save(field, previous, next);
         }
     }

@@ -12,7 +12,6 @@ import {
     viewChild
 } from '@angular/core';
 import { FormBuilder, FormControl, FormGroup, Validators } from '@angular/forms';
-import { Router } from '@angular/router';
 import { Subject } from 'rxjs';
 import { IssueFormValues, IssueInfoForm } from './entity/issue-info-form.entity';
 
@@ -28,6 +27,7 @@ import { TrackerService } from 'src/app/shared/tracker/tracker.service';
 import { NoticeService } from 'src/app/shared/notice/notice.service';
 import { IssueApi } from '../../../../api/issue.api.service';
 import { Issue } from '../../../../model/issue.model';
+import { IssueCreateService } from '../../../../service/issue-create.service';
 import { Track } from 'src/app/shared/tracker/model/track.model';
 import { DurationConverter } from 'src/app/shared/duration/duration.converter';
 import { DurationFormatter } from 'src/app/shared/duration/duration.formatter';
@@ -79,6 +79,9 @@ export class IssueInfoComponent implements OnInit {
     public readonly agentRun = input<AgentRun | null>(null);
     /** The one part to show, on a phone; without it the whole form is shown. */
     public readonly section = input<IssueInfoSection | null>(null);
+    /** Goes before the id of every field, so two forms can be on one page. */
+    public readonly idPrefix = input('');
+    public readonly created = output<Issue>();
     public readonly splitRequested = output<Issue>();
     public readonly trackAdded = output<Track>();
     public readonly deleteRequested = output<Issue>();
@@ -86,7 +89,7 @@ export class IssueInfoComponent implements OnInit {
     public readonly continueAgentRun = output<void>();
     public readonly restartAgentRun = output<void>();
 
-    private readonly router = inject(Router);
+    private readonly issueCreate = inject(IssueCreateService);
     private readonly fb = inject(FormBuilder);
     private readonly issueApi = inject(IssueApi);
     private readonly aclStore = inject(AclStore);
@@ -118,7 +121,8 @@ export class IssueInfoComponent implements OnInit {
     // Auto-save status of the whole issue form, shown in the header.
     public readonly saveStatus = signal<UiSaveState>(UiSaveState.Idle);
 
-    protected readonly canEditWiki = computed(() => this.aclStore.canUpdateIssue());
+    protected readonly canUpdateIssue = computed(() => this.aclStore.canUpdateIssue());
+    protected readonly canCreateIssue = computed(() => this.aclStore.canCreateIssue());
 
     protected readonly isDescriptionUploading = computed(
         () => this.createDescription()?.isUploading() ?? false
@@ -153,7 +157,19 @@ export class IssueInfoComponent implements OnInit {
     private readonly customFieldValues = signal<Record<string, string | number | boolean | null>>(
         {}
     );
-    protected readonly isMissingRequiredCustomField = signal(false);
+    private readonly isMissingRequiredCustomField = signal(false);
+    private readonly isCustomFieldEdited = signal(false);
+
+    private readonly isFormValid = signal(false);
+    public readonly isCreating = signal(false);
+    /** A new task has all it needs to be created. */
+    public readonly canCreate = computed(
+        () =>
+            this.isFormValid() &&
+            !this.isMissingRequiredCustomField() &&
+            !this.isDescriptionUploading() &&
+            !this.isCreating()
+    );
 
     protected readonly isMrLinkPickerOpen = signal(false);
     // PR panel starts closed; the diff is fetched on the first expand.
@@ -253,7 +269,7 @@ export class IssueInfoComponent implements OnInit {
                     command: () => {
                         const idProject = this.currentIssue()?.idProject;
                         if (idProject != null) {
-                            void this.router.navigate(['/project', idProject, 'issue', 0]);
+                            this.issueCreate.open({ idProject });
                         }
                     }
                 },
@@ -443,36 +459,46 @@ export class IssueInfoComponent implements OnInit {
     }
 
     public onSave(): void {
-        const issue = this.formToIssue();
-        const isUpdate = !!issue.idIssue;
-        // Only an edit shows the save chip; a create navigates away instead.
-        if (isUpdate) {
-            this.saveStatus.set(UiSaveState.Saving);
+        if (this.isNewIssue()) {
+            this.create();
+            return;
         }
-        const saver = isUpdate
-            ? this.issueApi.update$(issue.idProject, issue.idIssuePublic, this.formToChanges())
-            : this.issueApi.insert$(issue);
-        saver.subscribe({
-            next: savedIssue => {
-                if (isUpdate) {
+        const issue = this.formToIssue();
+        this.saveStatus.set(UiSaveState.Saving);
+        this.issueApi
+            .update$(issue.idProject, issue.idIssuePublic, this.formToChanges())
+            .subscribe({
+                next: savedIssue => {
                     this.currentIssue.set(savedIssue);
                     this.refreshFormValues(savedIssue);
                     this.saveStatus.set(UiSaveState.Saved);
-                } else {
-                    void this.router.navigate([
-                        '/project',
-                        savedIssue.idProject,
-                        'issue',
-                        savedIssue.idIssuePublic
-                    ]);
-                }
+                },
+                error: () => this.saveStatus.set(UiSaveState.Error)
+            });
+    }
+
+    private create(): void {
+        if (this.isCreating()) {
+            return;
+        }
+        this.isCreating.set(true);
+        this.issueApi.insert$(this.formToIssue()).subscribe({
+            next: issue => {
+                this.isCreating.set(false);
+                this.created.emit(issue);
             },
-            error: () => {
-                if (isUpdate) {
-                    this.saveStatus.set(UiSaveState.Error);
-                }
-            }
+            error: () => this.isCreating.set(false)
         });
+    }
+
+    /** The task as it is filled in now. */
+    public draft(): Issue {
+        return this.formToIssue();
+    }
+
+    /** A new task holds something the user wrote or chose. */
+    public isDirty(): boolean {
+        return this.form.dirty || this.isCustomFieldEdited();
     }
 
     public onToggleInputTitle(): void {
@@ -556,6 +582,10 @@ export class IssueInfoComponent implements OnInit {
         this.customFieldValues.set(values);
     }
 
+    protected onCustomFieldEdited(): void {
+        this.isCustomFieldEdited.set(true);
+    }
+
     protected onCreateTag(request: CreateTagReq): void {
         this.tagStore.insert$(request).subscribe(created => {
             const control = this.form.controls.idsTag;
@@ -595,9 +625,7 @@ export class IssueInfoComponent implements OnInit {
     private cloneIssue(): void {
         const issue = this.currentIssue();
         if (!issue?.idProject) return;
-        void this.router.navigate(['/project', issue.idProject, 'issue', 0], {
-            state: { cloneSource: issue }
-        });
+        this.issueCreate.open({ idProject: issue.idProject, cloneSource: issue });
     }
 
     public openMrLinkPicker(): void {
@@ -677,6 +705,10 @@ export class IssueInfoComponent implements OnInit {
 
     private listenFormChange(): void {
         this.formReset$.next();
+        this.isFormValid.set(this.form.valid);
+        this.form.statusChanges
+            .pipe(takeUntil(this.formReset$))
+            .subscribe(() => this.isFormValid.set(this.form.valid));
         this.form.valueChanges
             .pipe(
                 filter(() => !this.isNewIssue() && this.form.valid),

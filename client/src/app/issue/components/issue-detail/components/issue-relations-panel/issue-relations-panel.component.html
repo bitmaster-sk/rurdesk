@@ -1,0 +1,126 @@
+<div class="relations" data-testid="issue-relations-panel">
+    <div class="relations__top">
+        <div
+            #header
+            uiActivatable
+            class="relations__header"
+            data-testid="relations-header"
+            [attr.aria-expanded]="isExpanded()"
+            [attr.aria-label]="'ISSUE.RELATIONS.TITLE' | translate"
+            (click)="onToggle()"
+        >
+            <span class="relations__chevron" [class.relations__chevron--collapsed]="!isExpanded()">
+                <tabler-icon icon="chevron-down" [size]="14" />
+            </span>
+            <span class="relations__icon">
+                <tabler-icon icon="link" [size]="14" />
+            </span>
+            <span class="relations__title">{{ 'ISSUE.RELATIONS.TITLE' | translate }}</span>
+            @if (count() > 0) {
+                <span class="relations__count">{{ count() }}</span>
+            }
+        </div>
+        @if (addItems().length > 0) {
+            <ui-button
+                class="relations__add"
+                variant="text"
+                severity="secondary"
+                size="small"
+                data-testid="relation-add"
+                [title]="'ISSUE.RELATIONS.ADD' | translate"
+                [ariaLabel]="'ISSUE.RELATIONS.ADD' | translate"
+                (click)="addMenu.toggle($event)"
+            >
+                <tabler-icon icon="plus" [size]="14" />
+            </ui-button>
+            <ui-menu #addMenu [model]="addItems()" />
+        }
+    </div>
+
+    @if (isExpanded()) {
+        <div class="relations__body">
+            @for (group of groups(); track group.kind) {
+                <section data-testid="relation-group">
+                    <div class="relations__head">
+                        <h3 class="relations__group-title">
+                            {{ TITLE_KEYS[group.kind] | translate }}
+                        </h3>
+                        <span class="relations__count">{{ group.rows.length }}</span>
+                    </div>
+                    <ul class="relations__list">
+                        @for (row of group.rows; track row.relation.idIssueRelation) {
+                            <li class="relations__row">
+                                <a
+                                    class="relations__link"
+                                    data-testid="relation-link"
+                                    [routerLink]="[
+                                        '/project',
+                                        issue().idProject,
+                                        'issue',
+                                        row.ref.idIssuePublic
+                                    ]"
+                                >
+                                    <span class="relations__id">#{{ row.ref.idIssuePublic }}</span>
+                                    <span class="relations__name">{{ row.ref.title }}</span>
+                                    @if (row.linkKey) {
+                                        <span class="relations__meta">
+                                            {{ row.linkKey | translate
+                                            }}{{ row.lag ? ', ' + row.lag : '' }}
+                                        </span>
+                                    }
+                                    <span class="relations__state">
+                                        @if (row.state) {
+                                            <app-state-badge [state]="row.state" size="xs" />
+                                        }
+                                    </span>
+                                    <span class="relations__who" [title]="row.assigned?.name ?? ''">
+                                        @if (row.assigned; as user) {
+                                            <app-avatar
+                                                [height]="1.4"
+                                                [width]="1.4"
+                                                [disabled]="user.isActive === false"
+                                                [name]="user.name"
+                                                [bgColor]="user.colorAvatarBg"
+                                                [manualInitials]="user.avatarInitials"
+                                            />
+                                        }
+                                    </span>
+                                </a>
+                                @if (canEdit()) {
+                                    <ui-button
+                                        variant="text"
+                                        severity="secondary"
+                                        size="small"
+                                        data-testid="relation-remove"
+                                        [ariaLabel]="
+                                            'ISSUE.RELATIONS.REMOVE'
+                                                | translate: { id: row.ref.idIssuePublic }
+                                        "
+                                        (click)="onRemove(row)"
+                                    >
+                                        <tabler-icon icon="x" [size]="14" />
+                                    </ui-button>
+                                }
+                            </li>
+                        }
+                    </ul>
+                </section>
+            }
+
+            @if (count() === 0) {
+                <span class="relations__none">{{ 'ISSUE.RELATIONS.NONE' | translate }}</span>
+            }
+        </div>
+    }
+</div>
+
+@if (dialog(); as kind) {
+    <app-relation-dialog
+        [issue]="issue()"
+        [states]="states()"
+        [initialKind]="kind"
+        [canCreate]="canCreate()"
+        (newRequested)="onCreateNew($event)"
+        (closed)="dialog.set(null)"
+    />
+}

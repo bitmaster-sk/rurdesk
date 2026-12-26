@@ -25,6 +25,15 @@ describe('IssueGanttComponent keydown gate (TestBed)', () => {
         expect(comp.selectedTaskIndex()).toBeNull();
     });
 
+    it('leaves the keys to an open dialog', () => {
+        const dialog = document.createElement('div');
+        dialog.setAttribute('aria-modal', 'true');
+        document.body.append(dialog);
+        keyDown('ArrowDown');
+        dialog.remove();
+        expect(comp.selectedTaskIndex()).toBeNull();
+    });
+
     it('handles ArrowDown normally when no overlay is open', () => {
         mocks.commandPaletteMock.isOverlayOpen.mockReturnValue(false);
         keyDown('ArrowDown');

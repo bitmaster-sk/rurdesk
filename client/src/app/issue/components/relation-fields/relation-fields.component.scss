@@ -1,0 +1,31 @@
+:host {
+    display: block;
+}
+
+.relation-fields {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0 var(--ui-space);
+
+    > :first-child {
+        grid-column: 1 / -1;
+    }
+}
+
+.relation-fields__error {
+    color: var(--ui-red-700);
+}
+
+@media (max-width: 768px) {
+    .relation-fields {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    :host ::ng-deep {
+        .ui-select-trigger,
+        .ui-button,
+        input {
+            min-height: 44px;
+        }
+    }
+}

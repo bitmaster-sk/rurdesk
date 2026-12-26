@@ -37,6 +37,7 @@ class ChildComponent implements OnInit, OnDestroy {
             [closable]="closable"
             [closeOnEscape]="closeOnEscape"
             [dismissable]="dismissable"
+            [canClose]="canClose"
             [panelClass]="panelClass"
             (hide)="hideCount = hideCount + 1"
         >
@@ -57,6 +58,7 @@ class HostComponent {
     public closable = true;
     public closeOnEscape = true;
     public dismissable = false;
+    public canClose: (() => boolean) | undefined;
     public withFooter = false;
     public withInitialFocus = false;
     public panelClass = '';
@@ -193,6 +195,40 @@ describe('UiDialogComponent (browser)', () => {
             h.dismissable = true;
         });
         backdrop()!.click();
+        fixture.detectChanges();
+        expect(panel()).toBeNull();
+    });
+
+    it.each<[string, () => void]>([
+        ['×', () => (panel()!.querySelector('.ui-dialog__close') as HTMLElement).click()],
+        ['Escape', () => pressEscape()],
+        ['a backdrop click', () => backdrop()!.click()]
+    ])('asks canClose before %s closes it', (_name, tryToClose) => {
+        let isAllowed = false;
+        const canClose = vi.fn(() => isAllowed);
+        const fixture = setup(h => {
+            h.open = true;
+            h.dismissable = true;
+            h.canClose = canClose;
+        });
+
+        tryToClose();
+        fixture.detectChanges();
+        expect(canClose).toHaveBeenCalledTimes(1);
+        expect(panel()).not.toBeNull();
+
+        isAllowed = true;
+        tryToClose();
+        fixture.detectChanges();
+        expect(panel()).toBeNull();
+    });
+
+    it('closes from the code without asking canClose', () => {
+        const fixture = setup(h => {
+            h.open = true;
+            h.canClose = () => false;
+        });
+        dialogOf(fixture).visible.set(false);
         fixture.detectChanges();
         expect(panel()).toBeNull();
     });

@@ -11,8 +11,8 @@
             @if (aclStore.canCreateIssue()) {
             <ui-button
                 type="button"
-                tabindex="-1"
-                [routerLink]="['/project', $safeNavigationMigration(project?.idProject), 'issue', 0]"
+                data-testid="issue-add"
+                (click)="issueCreate.open({ idProject: project.idProject })"
                 severity="secondary"
                 variant="outlined"
                 size="small"
@@ -34,4 +34,5 @@
         <router-outlet></router-outlet>
     </div>
 </div>
+<app-issue-create-dialog [project]="project" />
 }

@@ -28,6 +28,8 @@
     </button>
 </div>
 
+<app-issue-breadcrumb [idProject]="issue().idProject" [isParentOnly]="true" />
+
 <h1 class="head__title">{{ issue().title }}</h1>
 
 <div class="head__status">

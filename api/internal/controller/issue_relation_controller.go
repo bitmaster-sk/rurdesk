@@ -16,21 +16,24 @@ import (
 	"github.com/bitmaster-sk/rurdesk/api/internal/service"
 	"github.com/bitmaster-sk/rurdesk/api/internal/urlutil"
 	"github.com/gin-gonic/gin"
+	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
 type IssueRelationController struct {
-	relationRepo  *repository.IssueRelationRepository
-	issueRepo     *repository.IssueRepository
-	projectRepo   *repository.ProjectRepository
-	acl           *service.AclService
-	notifier      notify.INotifier
-	hierarchy     *service.HierarchyRollupService
-	hierarchyRepo *repository.IssueHierarchyRepository
-	valueRepo     *repository.CustomFieldValueRepository
-	pool          *pgxpool.Pool
+	relationRepo   *repository.IssueRelationRepository
+	issueRepo      *repository.IssueRepository
+	projectRepo    *repository.ProjectRepository
+	acl            *service.AclService
+	notifier       notify.INotifier
+	hierarchy      *service.HierarchyRollupService
+	hierarchyRepo  *repository.IssueHierarchyRepository
+	valueRepo      *repository.CustomFieldValueRepository
+	historySvc     *service.IssueHistoryService
+	relationNotice *service.IssueRelationNoticeService
+	pool           *pgxpool.Pool
 }
 
 func NewIssueRelationController(
@@ -42,18 +45,22 @@ func NewIssueRelationController(
 	hierarchy *service.HierarchyRollupService,
 	hierarchyRepo *repository.IssueHierarchyRepository,
 	valueRepo *repository.CustomFieldValueRepository,
+	historySvc *service.IssueHistoryService,
+	relationNotice *service.IssueRelationNoticeService,
 	pool *pgxpool.Pool,
 ) *IssueRelationController {
 	return &IssueRelationController{
-		relationRepo:  rr,
-		issueRepo:     ir,
-		projectRepo:   pr,
-		acl:           acl,
-		notifier:      notifier,
-		hierarchy:     hierarchy,
-		hierarchyRepo: hierarchyRepo,
-		valueRepo:     valueRepo,
-		pool:          pool,
+		relationRepo:   rr,
+		issueRepo:      ir,
+		projectRepo:    pr,
+		acl:            acl,
+		notifier:       notifier,
+		hierarchy:      hierarchy,
+		hierarchyRepo:  hierarchyRepo,
+		valueRepo:      valueRepo,
+		historySvc:     historySvc,
+		relationNotice: relationNotice,
+		pool:           pool,
 	}
 }
 
@@ -178,10 +185,10 @@ func (ic *IssueRelationController) CreateRelation(c *gin.Context) {
 	ctx := c.Request.Context()
 	user, _ := extctx.GetUser(ctx)
 
-	var result *model.IssueRelation
+	var views []*model.ReadIssueRelationRes
 	var recomputed []int64
 	err = extctx.RunInTx(ctx, ic.pool, func(ctx context.Context) error {
-		recomputed = nil
+		views, recomputed = nil, nil
 		if !ic.acl.CanUpdateIssue(ctx, user.IdUser, idProject) {
 			return errs.ErrForbidden
 		}
@@ -218,7 +225,7 @@ func (ic *IssueRelationController) CreateRelation(c *gin.Context) {
 			}
 		}
 
-		result, err = ic.relationRepo.InsertRelation(ctx, &model.IssueRelation{
+		result, err := ic.relationRepo.InsertRelation(ctx, &model.IssueRelation{
 			IdProject:       idProject,
 			IdIssueFrom:     from,
 			IdIssueTo:       to,
@@ -236,14 +243,22 @@ func (ic *IssueRelationController) CreateRelation(c *gin.Context) {
 				return err
 			}
 			recomputed, err = ic.hierarchy.RecomputeFrom(ctx, []int64{from})
-			return err
+			if err != nil {
+				return err
+			}
 		case model.RelationTypeSchedule:
 			if err := ic.hierarchy.RejectScheduleOnOwnBranch(ctx, from, to); err != nil {
 				return err
 			}
-			return ic.hierarchy.RejectScheduleCycle(ctx, idProject, []int64{from})
+			if err := ic.hierarchy.RejectScheduleCycle(ctx, idProject, []int64{from}); err != nil {
+				return err
+			}
 		}
-		return nil
+		views, err = ic.relationRepo.LoadRelationById(ctx, result.IdIssueRelation)
+		if err != nil {
+			return err
+		}
+		return ic.historySvc.RecordRelationAdded(ctx, user.IdUser, uuid.New(), result, views)
 	})
 
 	if err == errs.ErrForbidden {
@@ -272,36 +287,10 @@ func (ic *IssueRelationController) CreateRelation(c *gin.Context) {
 		return
 	}
 
-	views, err := ic.relationRepo.LoadRelationById(ctx, result.IdIssueRelation)
-	if err != nil {
-		_ = c.Error(err)
-		c.Status(http.StatusInternalServerError)
-		return
-	}
-
-	ic.broadcastRelationCreated(ctx, idProject, user.IdUser, views)
+	ic.relationNotice.Broadcast(ctx, notify.ActionCreate, views)
 	agent.BroadcastIssueNotices(ctx, ic.notifier, ic.issueRepo, ic.projectRepo, recomputed, notify.ActionUpdate)
 
 	c.JSON(http.StatusOK, views)
-}
-
-// Notify other project members over WebSocket for incremental client updates.
-func (ic *IssueRelationController) broadcastRelationCreated(ctx context.Context, idProject, idActor int64, views []*model.ReadIssueRelationRes) {
-	members, err := ic.projectRepo.LoadProjectsMembers(ctx, []int64{idProject})
-	if err != nil {
-		return
-	}
-	for _, member := range members {
-		if member.IdUser == idActor {
-			continue
-		}
-		ic.notifier.Send(&notify.Notice{
-			IdUser:  member.IdUser,
-			Subject: notify.SubjectRelation,
-			Action:  notify.ActionCreate,
-			Payload: views,
-		})
-	}
 }
 
 func (ic *IssueRelationController) DeleteRelation(c *gin.Context) {
@@ -321,9 +310,10 @@ func (ic *IssueRelationController) DeleteRelation(c *gin.Context) {
 	ctx := c.Request.Context()
 	user, _ := extctx.GetUser(ctx)
 
+	var removedViews []*model.ReadIssueRelationRes
 	var recomputed []int64
 	err = extctx.RunInTx(ctx, ic.pool, func(ctx context.Context) error {
-		recomputed = nil
+		removedViews, recomputed = nil, nil
 		if !ic.acl.CanUpdateIssue(ctx, user.IdUser, idProject) {
 			return errs.ErrForbidden
 		}
@@ -331,10 +321,22 @@ func (ic *IssueRelationController) DeleteRelation(c *gin.Context) {
 		if err != nil {
 			return err
 		}
-		if err := ic.relationRepo.DeleteRelation(ctx, idRelation, idProject); err != nil {
+		if relation == nil || relation.IdProject != idProject {
+			return nil
+		}
+		views, err := ic.relationRepo.LoadRelationById(ctx, idRelation)
+		if err != nil {
 			return err
 		}
-		if relation == nil || relation.IdProject != idProject || relation.RelationType != model.RelationTypeHierarchy {
+		deleted, err := ic.relationRepo.DeleteRelation(ctx, idRelation, idProject)
+		if err != nil || !deleted {
+			return err
+		}
+		removedViews = views
+		if err := ic.historySvc.RecordRelationRemoved(ctx, user.IdUser, uuid.New(), relation, views); err != nil {
+			return err
+		}
+		if relation.RelationType != model.RelationTypeHierarchy {
 			return nil
 		}
 		recomputed, err = ic.hierarchy.RecomputeFrom(ctx, []int64{relation.IdIssueFrom})
@@ -352,6 +354,7 @@ func (ic *IssueRelationController) DeleteRelation(c *gin.Context) {
 		return
 	}
 
+	ic.relationNotice.Broadcast(ctx, notify.ActionDelete, removedViews)
 	agent.BroadcastIssueNotices(ctx, ic.notifier, ic.issueRepo, ic.projectRepo, recomputed, notify.ActionUpdate)
 
 	c.Status(http.StatusOK)
@@ -457,12 +460,13 @@ func (ic *IssueRelationController) SetParent(c *gin.Context) {
 	ctx := c.Request.Context()
 	user, _ := extctx.GetUser(ctx)
 
-	var created, remainingRelation *model.IssueRelation
+	var createdViews [][]*model.ReadIssueRelationRes
 	var remaining *model.Issue
 	var removed *int64
+	var removedViews []*model.ReadIssueRelationRes
 	var recomputed []int64
 	err = extctx.RunInTx(ctx, ic.pool, func(ctx context.Context) error {
-		created, remainingRelation, remaining, removed, recomputed = nil, nil, nil, nil, nil
+		createdViews, remaining, removed, removedViews, recomputed = nil, nil, nil, nil, nil
 		if !ic.acl.CanUpdateIssue(ctx, user.IdUser, idProject) {
 			return errs.ErrForbidden
 		}
@@ -486,10 +490,24 @@ func (ic *IssueRelationController) SetParent(c *gin.Context) {
 		if idOldParent == idParent {
 			return nil
 		}
+		idChange := uuid.New()
+		var created []*model.IssueRelation
 		var touched []int64
 		if idOldRelation != 0 {
-			if err := ic.relationRepo.DeleteRelation(ctx, idOldRelation, idProject); err != nil {
+			views, err := ic.relationRepo.LoadRelationById(ctx, idOldRelation)
+			if err != nil {
 				return err
+			}
+			deleted, err := ic.relationRepo.DeleteRelation(ctx, idOldRelation, idProject)
+			if err != nil {
+				return err
+			}
+			if deleted {
+				removedViews = views
+				oldRelation := &model.IssueRelation{IdIssueFrom: idOldParent, IdIssueTo: child.IdIssue}
+				if err := ic.historySvc.RecordRelationRemoved(ctx, user.IdUser, idChange, oldRelation, views); err != nil {
+					return err
+				}
 			}
 			removed = &idOldRelation
 			touched = append(touched, idOldParent)
@@ -503,12 +521,14 @@ func (ic *IssueRelationController) SetParent(c *gin.Context) {
 				return errs.ErrCycle
 			}
 			if dto.RemainingWork != nil && !parent.IsSummary && parent.Estimated > 0 {
-				remaining, remainingRelation, err = ic.insertRemainingWork(ctx, parent, dto.RemainingWork, user.IdUser)
+				var relation *model.IssueRelation
+				remaining, relation, err = ic.insertRemainingWork(ctx, parent, dto.RemainingWork, user.IdUser)
 				if err != nil {
 					return err
 				}
+				created = append(created, relation)
 			}
-			created, err = ic.relationRepo.InsertRelation(ctx, &model.IssueRelation{
+			relation, err := ic.relationRepo.InsertRelation(ctx, &model.IssueRelation{
 				IdProject:    idProject,
 				IdIssueFrom:  idParent,
 				IdIssueTo:    child.IdIssue,
@@ -521,10 +541,24 @@ func (ic *IssueRelationController) SetParent(c *gin.Context) {
 			if err := ic.hierarchy.RejectScheduleCycle(ctx, idProject, []int64{child.IdIssue}); err != nil {
 				return err
 			}
+			created = append(created, relation)
 			touched = append(touched, idParent)
 		}
 		recomputed, err = ic.hierarchy.RecomputeFrom(ctx, touched)
-		return err
+		if err != nil {
+			return err
+		}
+		for _, relation := range created {
+			views, err := ic.relationRepo.LoadRelationById(ctx, relation.IdIssueRelation)
+			if err != nil {
+				return err
+			}
+			if err := ic.historySvc.RecordRelationAdded(ctx, user.IdUser, idChange, relation, views); err != nil {
+				return err
+			}
+			createdViews = append(createdViews, views)
+		}
+		return nil
 	})
 	if errors.Is(err, pgx.ErrNoRows) {
 		_ = c.Error(errs.ErrNotFound)
@@ -537,25 +571,22 @@ func (ic *IssueRelationController) SetParent(c *gin.Context) {
 		c.Status(appErr.HttpStatus())
 		return
 	}
+	if isConflict(err) {
+		_ = c.Error(err)
+		c.Status(http.StatusConflict)
+		return
+	}
 	if err != nil {
 		_ = c.Error(err)
 		c.Status(http.StatusInternalServerError)
 		return
 	}
 
+	ic.relationNotice.Broadcast(ctx, notify.ActionDelete, removedViews)
 	res := setParentRes{Relations: []*model.ReadIssueRelationRes{}, IdRelationRemoved: removed}
-	for _, relation := range []*model.IssueRelation{remainingRelation, created} {
-		if relation == nil {
-			continue
-		}
-		views, err := ic.relationRepo.LoadRelationById(ctx, relation.IdIssueRelation)
-		if err != nil {
-			_ = c.Error(err)
-			c.Status(http.StatusInternalServerError)
-			return
-		}
+	for _, views := range createdViews {
 		res.Relations = append(res.Relations, views...)
-		ic.broadcastRelationCreated(ctx, idProject, user.IdUser, views)
+		ic.relationNotice.Broadcast(ctx, notify.ActionCreate, views)
 	}
 	if remaining != nil {
 		agent.BroadcastIssueNotices(ctx, ic.notifier, ic.issueRepo, ic.projectRepo, []int64{remaining.IdIssue}, notify.ActionCreate)

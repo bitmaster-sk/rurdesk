@@ -1,0 +1,67 @@
+@if (canSwitch()) {
+    <ui-choice
+        class="mb-3 grid! grid-cols-2"
+        optionLabel="label"
+        optionValue="value"
+        [attr.aria-label]="'ISSUE.RELATIONS.DIALOG.TARGET' | translate"
+        [options]="targets"
+        [allowEmpty]="false"
+        [ngModel]="isNew()"
+        (ngModelChange)="onTargetChange($event)"
+    />
+}
+
+<div class="relation-fields">
+    <div class="ui-field">
+        <label [for]="idPrefix() + 'relation-kind'">
+            {{ 'ISSUE.RELATIONS.DIALOG.KIND' | translate }}
+        </label>
+        <ui-select
+            class="w-full"
+            optionLabel="label"
+            optionValue="value"
+            [inputId]="idPrefix() + 'relation-kind'"
+            [options]="kinds()"
+            [ngModel]="draft().kind"
+            (ngModelChange)="onChange({ kind: $event })"
+        />
+    </div>
+    @if (isSchedule()) {
+        <div class="ui-field">
+            <label [for]="idPrefix() + 'relation-link'">
+                {{ 'ISSUE.RELATIONS.DIALOG.LINK' | translate }}
+            </label>
+            <ui-select
+                class="w-full"
+                optionLabel="label"
+                optionValue="value"
+                [inputId]="idPrefix() + 'relation-link'"
+                [options]="links"
+                [ngModel]="draft().subType"
+                (ngModelChange)="onChange({ subType: $event })"
+            />
+        </div>
+        <div class="ui-field">
+            <label [for]="idPrefix() + 'relation-lag'">
+                {{ 'ISSUE.RELATIONS.DIALOG.LAG' | translate }}
+            </label>
+            <input
+                uiInput
+                type="text"
+                autocomplete="off"
+                class="w-full"
+                [id]="idPrefix() + 'relation-lag'"
+                [placeholder]="'ISSUE.RELATIONS.DIALOG.LAG_PLACEHOLDER' | translate"
+                [attr.aria-invalid]="isLagInvalid()"
+                [attr.aria-describedby]="isLagInvalid() ? idPrefix() + 'relation-lag-error' : null"
+                [ngModel]="draft().lagText"
+                (ngModelChange)="onChange({ lagText: $event })"
+            />
+            @if (isLagInvalid()) {
+                <small class="relation-fields__error" [id]="idPrefix() + 'relation-lag-error'">
+                    {{ 'ISSUE.RELATIONS.DIALOG.LAG_INVALID' | translate }}
+                </small>
+            }
+        </div>
+    }
+</div>

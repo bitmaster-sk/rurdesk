@@ -13,7 +13,7 @@ import {
     viewChild
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { combineLatest } from 'rxjs';
+import { combineLatest, merge } from 'rxjs';
 import { filter, first, startWith, switchMap } from 'rxjs/operators';
 import { User } from 'src/app/auth/model/user.model';
 import { MessageRecipientType } from 'src/app/message/constant/message-recipient-type.enum';
@@ -393,9 +393,21 @@ export class IssueActivityFeedComponent implements AfterViewInit {
     }
 
     private listenHistoryChanges(): void {
-        this.sNotice.issue$
+        merge(
+            this.sNotice.issue$.pipe(filter(notice => notice.payload.idIssue === this.idIssue())),
+            this.sNotice.relation$.pipe(
+                filter(notice =>
+                    notice.payload.some(
+                        relation =>
+                            relation.idProject === this.idProject() &&
+                            [relation.from, relation.to].some(
+                                ref => ref.idIssuePublic === this.idIssuePublic()
+                            )
+                    )
+                )
+            )
+        )
             .pipe(
-                filter(notice => notice.payload.idIssue === this.idIssue()),
                 switchMap(() => this.issueHistoryApi.load$(this.idProject(), this.idIssuePublic())),
                 takeUntilDestroyed(this.destroyRef)
             )

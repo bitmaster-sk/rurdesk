@@ -42,18 +42,35 @@ export abstract class Interaction {
     ): Promise<number> {
         await page.goto(`/project/${idProject}/issue/view/table`);
         await page.getByRole('button', { name: /add task/i }).click();
-        await page.waitForURL(`**/project/${idProject}/issue/0`);
+        await Interaction.fillNewIssue(page, issue);
+        return Interaction.submitNewIssue(page);
+    }
 
-        await page.locator('input[formcontrolname="title"]').fill(issue.title);
-        await page.locator('app-message-editor [contenteditable="true"]').fill(issue.description);
-        await page.locator('input[formcontrolname="title"]').blur();
-        await Interaction.pickOption(page, '#issue-state', issue.state);
-        await Interaction.pickOption(page, '#issue-severity', issue.severity);
+    public static newIssueDialog(page: Page): Locator {
+        return page.locator('.issue-create-dialog[role="dialog"]');
+    }
+
+    public static async fillNewIssue(page: Page, issue: IssueDraft): Promise<void> {
+        const dialog = Interaction.newIssueDialog(page);
+        await dialog.locator('input[formcontrolname="title"]').fill(issue.title);
+        await dialog.locator('app-message-editor [contenteditable="true"]').fill(issue.description);
+        await Interaction.pickOption(page, '#new-issue-state', issue.state);
+        await Interaction.pickOption(page, '#new-issue-severity', issue.severity);
         if (issue.issueType) {
-            await Interaction.pickOption(page, '#issue-type', issue.issueType);
+            await Interaction.pickOption(page, '#new-issue-type', issue.issueType);
         }
+    }
 
-        await page.getByRole('button', { name: 'Save', exact: true }).click();
+    /** Creates the task written in the dialog and opens it from the toast. */
+    public static async submitNewIssue(page: Page): Promise<number> {
+        const dialog = Interaction.newIssueDialog(page);
+        await dialog.getByRole('button', { name: 'Create', exact: true }).click();
+        await expect(dialog).toHaveCount(0);
+        await page
+            .locator('.ui-toast', { hasText: /was created/ })
+            .last()
+            .getByRole('button', { name: 'Open', exact: true })
+            .click();
         await page.waitForURL(/\/issue\/[1-9]\d*$/);
         return Number(page.url().match(/\/issue\/(\d+)$/)![1]);
     }

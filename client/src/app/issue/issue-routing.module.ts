@@ -5,6 +5,7 @@ import { IssueCalendarComponent } from './components/issue-calendar/issue-calend
 import { IssueDetailPage } from './components/issue-detail/issue-detail.page';
 import { IssueKanbanComponent } from './components/issue-kanban/issue-kanban.component';
 import { IssueTableComponent } from './components/issue-table/issue-table.component';
+import { IssueCreateGuard } from './issue-create.guard';
 import { IssuePage } from './pages/issue/issue.page';
 import { IssueGanttComponent } from './components/issue-gantt/issue-gantt.component';
 
@@ -20,6 +21,7 @@ const routes: Routes = [
             { path: '**', redirectTo: IssueViewMode.TABLE }
         ]
     },
+    { path: '0', canActivate: [IssueCreateGuard.canActivate], children: [] },
     { path: ':idIssuePublic', component: IssueDetailPage },
     { path: '', redirectTo: '/404', pathMatch: 'full' }
 ];

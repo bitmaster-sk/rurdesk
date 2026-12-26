@@ -38,6 +38,11 @@ export class NoticeService {
     public relation$: Observable<Notice<ReadIssueRelationDto[]>> =
         this.relationSubject.asObservable();
 
+    /** Publishes a relation this client has just changed, on the stream the WebSocket feeds. */
+    public emitRelation(relations: ReadIssueRelationDto[], action: NoticeAction): void {
+        this.relationSubject.next({ subject: NoticeSubject.Relation, action, payload: relations });
+    }
+
     private issueSubject = new Subject<Notice<Issue>>();
     public issue$: Observable<Notice<Issue>> = this.issueSubject.asObservable();
 
