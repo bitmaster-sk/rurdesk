@@ -45,6 +45,7 @@ import {
     IssueCardViewType
 } from '../../constants/issue-card-view-type.constant';
 import { CalendarIssueRenderer } from './components/calendar-issue-renderer/calendar-issue-renderer';
+import { HotkeyService } from 'src/app/core/command/hotkey.service';
 import { CommandPaletteService } from 'src/app/core/command/command-palette.service';
 import { NoticeService } from 'src/app/shared/notice/notice.service';
 import { UiMotion, UI_SETTLE_DURATION_MS, UI_SETTLE_EASING } from 'src/app/ui/util/ui-motion';
@@ -296,7 +297,7 @@ export class IssueCalendarComponent implements AfterViewInit, OnDestroy {
     // period, +/- → finer/coarser granularity (month → week → day).
     @HostListener('window:keydown', ['$event'])
     public onKeyDown(event: KeyboardEvent): void {
-        if (this.commandPalette.isOverlayOpen()) return;
+        if (this.commandPalette.isOverlayOpen() || HotkeyService.isOverlayOpen()) return;
         const target = event.target as HTMLElement | null;
         if (target?.closest('input, textarea, select, [contenteditable]')) return;
         const api = this.calendarRef().getApi();

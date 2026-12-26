@@ -3,6 +3,7 @@ import { IssueRelationSubType } from '../constants/issue-relation-subtype.enum';
 import { IssueRelationType } from '../constants/issue-relation-type.enum';
 
 export interface ReadIssueRelationDto {
+    idProject: number;
     idIssueRelation: number;
     relationType: IssueRelationType;
     relationSubType: IssueRelationSubType | null;

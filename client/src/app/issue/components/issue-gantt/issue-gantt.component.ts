@@ -58,6 +58,7 @@ import { NoticeAction } from 'src/app/shared/notice/constant/notice-action.enum'
 import { GanttOrderApi } from '../../api/gantt-order.api.service';
 import { ToastNotificationService } from 'src/app/core/toast-notification.service';
 import { GanttOrderUtil } from './service/gantt-order.util';
+import { HotkeyService } from 'src/app/core/command/hotkey.service';
 import { CommandPaletteService } from 'src/app/core/command/command-palette.service';
 import {
     IssueCardViewType,
@@ -71,6 +72,7 @@ import {
     STORAGE_KEY_WBS_COLLAPSED
 } from './constants/gantt-storage-keys';
 import { GanttTreeConverter } from './converter/gantt-tree.converter';
+import { RemainingWorkConverter } from '../../converter/remaining-work.converter';
 import { GanttSummaryChoice } from './constants/gantt-summary-choice.enum';
 import { GanttPendingParent } from './entity/gantt-pending-parent.entity';
 import { RemainingWorkDto } from '../../model/issue-relation.model';
@@ -224,10 +226,20 @@ export class IssueGanttComponent implements AfterViewInit, OnDestroy {
     // so the confirmed re-render doesn't replay the animation)
     public readonly drawInRelation = signal<{ from: number; to: number } | null>(null);
 
-    public readonly relations = computed(() => [
-        ...(this.ganttData()?.relations ?? []),
-        ...this._pendingRelations()
-    ]);
+    public readonly relations = computed(() => {
+        const confirmed = this.ganttData()?.relations ?? [];
+        // The notice may bring the relation before the request that created it is answered.
+        const pending = this._pendingRelations().filter(
+            draft =>
+                !confirmed.some(
+                    relation =>
+                        relation.relationType === draft.relationType &&
+                        relation.from.idIssuePublic === draft.from.idIssuePublic &&
+                        relation.to.idIssuePublic === draft.to.idIssuePublic
+                )
+        );
+        return [...confirmed, ...pending];
+    });
     public readonly columns = computed(() => this.timelineService.getColumns());
     public readonly headerRows = computed(() => this.timelineService.getHeaderRows());
     public readonly totalWidth = computed(() => this.timelineService.getTotalWidth());
@@ -667,10 +679,25 @@ export class IssueGanttComponent implements AfterViewInit, OnDestroy {
         this.onSavedViewResetSignal();
         this.updateRowHeight();
         this._wsSub.add(
-            this.noticeService.relation$
-                .pipe(filter(notice => notice.action === NoticeAction.Create))
-                .subscribe(notice => {
-                    this.ganttService.addRelations(notice.payload);
+            this.projectStore.project$
+                .pipe(
+                    first(),
+                    switchMap(({ idProject }) =>
+                        this.noticeService.relation$.pipe(
+                            filter(notice =>
+                                notice.payload.some(relation => relation.idProject === idProject)
+                            )
+                        )
+                    )
+                )
+                .subscribe(({ action, payload }) => {
+                    if (action === NoticeAction.Create) {
+                        this.ganttService.addRelations(payload);
+                    } else if (action === NoticeAction.Delete) {
+                        payload.forEach(({ idIssueRelation }) =>
+                            this.ganttService.removeRelation(idIssueRelation)
+                        );
+                    }
                 })
         );
         // Live updates: reload the timeline on any issue change and pulse the
@@ -1012,7 +1039,7 @@ export class IssueGanttComponent implements AfterViewInit, OnDestroy {
     public onKeyDown(event: KeyboardEvent): void {
         // Defer to the command palette OR the shortcuts help sheet while either is open,
         // so their keys aren't stolen by the Gantt's global window:keydown (design §hard gate).
-        if (this.commandPalette.isOverlayOpen()) return;
+        if (this.commandPalette.isOverlayOpen() || HotkeyService.isOverlayOpen()) return;
         // Never steal keys from text inputs (filter fields etc.)
         const target = event.target as HTMLElement | null;
         if (target?.closest('input, textarea, select, [contenteditable]')) return;
@@ -1234,7 +1261,10 @@ export class IssueGanttComponent implements AfterViewInit, OnDestroy {
         if (!pending) return;
         const remainingWork =
             choice === GanttSummaryChoice.MoveToSubtask
-                ? this.remainingWorkFor(pending.parent)
+                ? RemainingWorkConverter.toDto(
+                      pending.parent.title,
+                      this.i18n.instant('ISSUE.GANTT.REMAINING_WORK')
+                  )
                 : undefined;
         this.applyParent(pending.id, pending.idParent, pending.placement, remainingWork);
     }
@@ -1301,11 +1331,6 @@ export class IssueGanttComponent implements AfterViewInit, OnDestroy {
         full.splice(Math.max(0, anchor), 0, ...ordered);
         const loaded = new Set(flat);
         return GanttTreeConverter.preorder(full, parents).filter(id => loaded.has(id));
-    }
-
-    private remainingWorkFor(parent: Issue): RemainingWorkDto {
-        const suffix = this.i18n.instant('ISSUE.GANTT.REMAINING_WORK');
-        return { title: `${parent.title} – ${suffix}`.slice(0, 100), description: suffix };
     }
 
     private setCollapsed(ids: ReadonlySet<number>): void {

@@ -31,6 +31,41 @@ func (s *IssueHistoryService) RecordTagEdits(ctx context.Context, idUser int64, 
 	return nil
 }
 
+// RecordRelationAdded writes the new relation to the history of both its issues.
+func (s *IssueHistoryService) RecordRelationAdded(ctx context.Context, idUser int64, idChange uuid.UUID, relation *model.IssueRelation, views []*model.ReadIssueRelationRes) error {
+	return s.recordRelation(ctx, idUser, idChange, relation, views, func(other model.IssueHistoryRelation) model.IssueHistoryChange {
+		return model.IssueHistoryChange{Field: model.IssueHistoryFieldRelation, NewValue: other}
+	})
+}
+
+// RecordRelationRemoved writes the removed relation to the history of both its issues.
+func (s *IssueHistoryService) RecordRelationRemoved(ctx context.Context, idUser int64, idChange uuid.UUID, relation *model.IssueRelation, views []*model.ReadIssueRelationRes) error {
+	return s.recordRelation(ctx, idUser, idChange, relation, views, func(other model.IssueHistoryRelation) model.IssueHistoryChange {
+		return model.IssueHistoryChange{Field: model.IssueHistoryFieldRelation, OldValue: other}
+	})
+}
+
+func (s *IssueHistoryService) recordRelation(
+	ctx context.Context,
+	idUser int64,
+	idChange uuid.UUID,
+	relation *model.IssueRelation,
+	views []*model.ReadIssueRelationRes,
+	toChange func(other model.IssueHistoryRelation) model.IssueHistoryChange,
+) error {
+	for _, view := range views {
+		idIssue, other := relation.IdIssueFrom, view.To
+		if view.Direction == model.RelationDirectionInbound {
+			idIssue, other = relation.IdIssueTo, view.From
+		}
+		change := toChange(model.IssueHistoryRelation{Label: view.Label, IdIssuePublic: other.IdIssuePublic, Title: other.Title})
+		if err := s.repo.InsertUserChanges(ctx, idIssue, idUser, idChange, []model.IssueHistoryChange{change}); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 func (s *IssueHistoryService) RecordSystem(ctx context.Context, idIssue int64, changes []model.IssueHistoryChange) error {
 	if len(changes) == 0 {
 		return nil

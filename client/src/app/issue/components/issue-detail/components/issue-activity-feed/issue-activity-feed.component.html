@@ -111,6 +111,7 @@
                 ></app-wiki-proposal-card>
             } @else if (group.item.type === 'history') {
                 <app-activity-history-item
+                    [idProject]="idProject()"
                     [group]="group.item.data"
                     [user]="getUserForHistory(group.item.data.idUser)"
                     [lookups]="historyLookups()"

@@ -14,6 +14,7 @@ import { I18nService } from 'src/app/shared/i18n/i18n.service';
 import { CommandPaletteService } from 'src/app/core/command/command-palette.service';
 import { DEFAULT_TITLE } from 'src/app/core/browser-title.service';
 import { AgentRunStore } from 'src/app/agent/store/agent-run.store';
+import { IssueRelationStore } from 'src/app/issue/store/issue-relation.store';
 import { LinkScope } from 'src/app/link/service/link-scope.service';
 import { Issue } from '../../model/issue.model';
 import { Fixtures } from 'src/testing/fixtures';
@@ -56,7 +57,8 @@ describe('IssueDetailPage title', () => {
                 template: '',
                 providers: [
                     { provide: AgentRunStore, useValue: { loadForIssue: vi.fn() } },
-                    LinkScope
+                    LinkScope,
+                    { provide: IssueRelationStore, useValue: { open: vi.fn() } }
                 ]
             }
         });
@@ -96,93 +98,6 @@ describe('IssueDetailPage title', () => {
         TestBed.createComponent(IssueDetailPage).detectChanges();
         expect(document.title.startsWith('#5 ')).toBe(true);
         expect(document.title).toContain('… · RuRdesk');
-    });
-});
-
-describe('IssueDetailPage clone pre-fill', () => {
-    const sourceIssue: Issue = Fixtures.issue({
-        idIssue: 10,
-        idIssuePublic: 5,
-        title: 'Original',
-        description: 'desc',
-        idState: 2,
-        idSeverity: 3,
-        idIssueType: 4,
-        assignedTo: 7,
-        estimated: 3600,
-        points: 5,
-        idProject: 1
-    });
-
-    function setupCloneRoute(): void {
-        TestBed.configureTestingModule({
-            declarations: [IssueDetailPage],
-            providers: [
-                {
-                    provide: ActivatedRoute,
-                    useValue: {
-                        paramMap: of(convertToParamMap({ idProject: '1', idIssuePublic: '0' }))
-                    }
-                },
-                {
-                    provide: IssueApi,
-                    useValue: { loadOne$: () => of(sourceIssue) }
-                },
-                { provide: ProjectStore, useValue: { project$: of({ idProject: 1 }) } },
-                { provide: NoticeService, useValue: { issue$: new Subject() } },
-                {
-                    provide: I18nService,
-                    useValue: {
-                        instant: (k: string, p?: Record<string, unknown>) =>
-                            k === 'ISSUE.COPY_SUFFIX' ? `${p!.title as string} (copy)` : k
-                    }
-                },
-                { provide: CommandPaletteService, useValue: { setContext: vi.fn() } }
-            ]
-        }).overrideComponent(IssueDetailPage, {
-            set: {
-                template: '',
-                providers: [
-                    { provide: AgentRunStore, useValue: { loadForIssue: vi.fn() } },
-                    LinkScope
-                ]
-            }
-        });
-    }
-
-    afterEach(() => {
-        history.replaceState(null, '');
-    });
-
-    it('pre-fills the draft from history.state.cloneSource with a "(copy)" title suffix', () => {
-        history.replaceState({ cloneSource: sourceIssue }, '');
-        setupCloneRoute();
-
-        const f = TestBed.createComponent(IssueDetailPage);
-        f.detectChanges();
-
-        const issue = (f.componentInstance as unknown as { issue: () => Issue | null }).issue();
-        expect(issue?.title).toBe('Original (copy)');
-        expect(issue?.description).toBe('desc');
-        expect(issue?.idState).toBe(2);
-        expect(issue?.idSeverity).toBe(3);
-        expect(issue?.idIssueType).toBe(4);
-        expect(issue?.assignedTo).toBe(7);
-        expect(issue?.estimated).toBe(3600);
-        expect(issue?.points).toBe(5);
-    });
-
-    it('returns a blank draft when there is no cloneSource in history state', () => {
-        history.replaceState({}, '');
-        setupCloneRoute();
-
-        const f = TestBed.createComponent(IssueDetailPage);
-        f.detectChanges();
-
-        const issue = (f.componentInstance as unknown as { issue: () => Issue | null }).issue();
-        expect(issue?.title).toBe('');
-        expect(issue?.description).toBe('');
-        expect(issue?.idState).toBeNull();
     });
 });
 
@@ -238,7 +153,8 @@ describe('IssueDetailPage delete and redirect', () => {
                 template: '',
                 providers: [
                     { provide: AgentRunStore, useValue: { loadForIssue: vi.fn() } },
-                    LinkScope
+                    LinkScope,
+                    { provide: IssueRelationStore, useValue: { open: vi.fn() } }
                 ]
             }
         });
@@ -330,7 +246,8 @@ describe('IssueDetailPage delete and redirect', () => {
                     template: DIALOG_TEMPLATE,
                     providers: [
                         { provide: AgentRunStore, useValue: { loadForIssue: vi.fn() } },
-                        LinkScope
+                        LinkScope,
+                        { provide: IssueRelationStore, useValue: { open: vi.fn() } }
                     ]
                 }
             });

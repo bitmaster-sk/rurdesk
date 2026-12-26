@@ -30,6 +30,7 @@ describe('GanttCriticalPathService', () => {
         lag?: number
     ): ReadIssueRelationDto {
         return {
+            idProject: 1,
             idIssueRelation: id,
             relationType: IssueRelationType.Schedule,
             relationSubType: IssueRelationSubType.FinishToStart,

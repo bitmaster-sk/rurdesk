@@ -2,7 +2,7 @@
     <app-split-dialog
         [idProject]="issue.idProject"
         [issue]="issue"
-        (accepted)="close()"
+        (accepted)="onAccepted(issue)"
         (cancelled)="close()"
     ></app-split-dialog>
 }

@@ -23,6 +23,7 @@ const ref = (idIssuePublic: number): IssueRelationRef => ({
 });
 
 const hierarchy = (idParent: number, idChild: number): ReadIssueRelationDto => ({
+    idProject: 1,
     idIssueRelation: idParent * 100 + idChild,
     relationType: IssueRelationType.Hierarchy,
     relationSubType: null,

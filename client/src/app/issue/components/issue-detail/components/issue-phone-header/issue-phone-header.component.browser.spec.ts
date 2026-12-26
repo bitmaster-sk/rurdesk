@@ -9,6 +9,7 @@ import en from 'src/assets/i18n/en.json';
 import { Fixtures } from 'src/testing/fixtures';
 import {
     AvatarStub,
+    IssueBreadcrumbStub,
     IssueTagsStub,
     IssueTypeBadgeStub,
     SeverityCircleStub,
@@ -39,6 +40,7 @@ describe('IssuePhoneHeaderComponent (browser)', () => {
             imports: [
                 TranslateModule.forRoot(),
                 AvatarStub,
+                IssueBreadcrumbStub,
                 IssueTagsStub,
                 IssueTypeBadgeStub,
                 SeverityCircleStub,
@@ -69,6 +71,18 @@ describe('IssuePhoneHeaderComponent (browser)', () => {
     function byTestId(host: HTMLElement, id: string): HTMLElement | null {
         return host.querySelector<HTMLElement>(`[data-testid="${id}"]`);
     }
+
+    it('shows the direct parent above the title', () => {
+        const host = render();
+        const crumb = fixture.debugElement.query(By.directive(IssueBreadcrumbStub));
+        const { idProject, isParentOnly } = crumb.componentInstance as IssueBreadcrumbStub;
+
+        expect(idProject()).toBe(ISSUE.idProject);
+        expect(isParentOnly()).toBe(true);
+        expect(
+            (crumb.nativeElement as HTMLElement).compareDocumentPosition(host.querySelector('h1')!)
+        ).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    });
 
     it('shows type, state, severity in the order of the phone list', () => {
         const meta = byTestId(render(), 'issue-head-meta') as HTMLElement;

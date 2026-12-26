@@ -41,6 +41,8 @@ import en from 'src/assets/i18n/en.json';
 import { Fixtures } from 'src/testing/fixtures';
 import { sheetBackdrop, sheetPane } from 'src/testing/sheet';
 import {
+    IssueBreadcrumbStub,
+    IssueRelationsPanelStub,
     MessageBodyStub,
     MessageEditorStub,
     TablerIconStub,
@@ -127,6 +129,8 @@ class IssueCustomFieldsStub {
     public readonly issue = input<unknown>(null);
     public readonly project = input<unknown>(null);
     public readonly isNewIssue = input(false);
+    public readonly idPrefix = input('');
+    public readonly edited = output<void>();
     public readonly valuesChange = output<unknown>();
     public readonly missingRequiredChange = output<boolean>();
 }
@@ -261,7 +265,11 @@ const BLOCKS: Record<IssueInfoSection, string[]> = {
     ],
     [IssueInfoSection.Description]: ['.issue-description'],
     [IssueInfoSection.Development]: ['.pr-panel', 'app-agent-run-card'],
-    [IssueInfoSection.Related]: ['app-issue-wiki-panel', 'app-issue-participants']
+    [IssueInfoSection.Related]: [
+        'app-issue-relations-panel',
+        'app-issue-wiki-panel',
+        'app-issue-participants'
+    ]
 };
 
 describe('IssueInfoComponent sections (browser)', () => {
@@ -292,6 +300,8 @@ describe('IssueInfoComponent sections (browser)', () => {
                 TrackerStub,
                 IssueCustomFieldsStub,
                 QualityPanelStub,
+                IssueRelationsPanelStub,
+                IssueBreadcrumbStub,
                 IssueParticipantsStub,
                 IssueWikiPanelStub,
                 AgentRunCardStub,
@@ -411,6 +421,40 @@ describe('IssueInfoComponent sections (browser)', () => {
 
         expect(el(fixture).querySelector('.order-first')).toBeNull();
         expect(el(fixture).querySelector('.order-last')).toBeNull();
+    });
+
+    it('puts the relations before the other panels', async () => {
+        const isBefore = (fixture: ComponentFixture<HostComponent>, selector: string): boolean => {
+            const top = (tag: string) =>
+                el(fixture).querySelector(tag)!.getBoundingClientRect().top;
+            return (
+                top('app-issue-relations-panel') <= top(selector) &&
+                el(fixture)
+                    .querySelector('app-issue-relations-panel')!
+                    .compareDocumentPosition(el(fixture).querySelector(selector)!) ===
+                    Node.DOCUMENT_POSITION_FOLLOWING
+            );
+        };
+        const wide = await render();
+        expect(isBefore(wide, 'app-quality-panel')).toBe(true);
+        expect(isBefore(wide, 'app-issue-wiki-panel')).toBe(true);
+        wide.destroy();
+
+        const phone = await render(host => host.section.set(IssueInfoSection.Related));
+        expect(isBefore(phone, 'app-issue-wiki-panel')).toBe(true);
+        expect(isBefore(phone, 'app-issue-participants')).toBe(true);
+    });
+
+    it('shows the path of parents above the title on a computer only', async () => {
+        const wide = await render();
+        const path = el(wide).querySelector('app-issue-breadcrumb')!;
+        expect(path.compareDocumentPosition(el(wide).querySelector('#issue-title')!)).toBe(
+            Node.DOCUMENT_POSITION_FOLLOWING
+        );
+        wide.destroy();
+
+        const phone = await render(host => host.section.set(IssueInfoSection.Properties));
+        expect(el(phone).querySelector('app-issue-breadcrumb')).toBeNull();
     });
 
     it('puts the wiki before the participants in Related', async () => {

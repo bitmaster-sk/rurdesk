@@ -6,6 +6,9 @@ import { IssueActivityFeedComponent } from './issue-activity-feed.component';
 import { User } from 'src/app/auth/model/user.model';
 import { MessageApi } from 'src/app/message/api/message.api.service';
 import { TrackerService } from 'src/app/shared/tracker/tracker.service';
+import { Notice } from 'src/app/shared/notice/model/notice.model';
+import { ReadIssueRelationDto } from 'src/app/issue/model/issue-relation.model';
+import { Fixtures } from 'src/testing/fixtures';
 import { NoticeService } from 'src/app/shared/notice/notice.service';
 import { ProjectMemberStore } from 'src/app/project/project-member.store';
 import { AuthStore } from 'src/app/auth/store/auth.store';
@@ -89,6 +92,7 @@ class WikiProposalCardStub {
 
 @Component({ selector: 'app-activity-history-item', template: '', standalone: true })
 class ActivityHistoryItemStub {
+    public readonly idProject = input<unknown>(undefined);
     public readonly group = input<unknown>(undefined);
     public readonly user = input<unknown>(undefined);
     public readonly lookups = input<unknown>(undefined);
@@ -129,7 +133,8 @@ describe('IssueActivityFeedComponent mentionCandidates (browser)', () => {
         Message: NEVER,
         agentThinking$: NEVER,
         wikiProposal$: NEVER,
-        issue$: NEVER
+        issue$: NEVER,
+        relation$: NEVER
     };
 
     const stubProjectMemberStore = {
@@ -647,7 +652,8 @@ describe('IssueActivityFeedComponent track refresh (browser)', () => {
                         Message: NEVER,
                         agentThinking$: NEVER,
                         wikiProposal$: NEVER,
-                        issue$: NEVER
+                        issue$: NEVER,
+                        relation$: NEVER
                     }
                 },
                 {
@@ -747,7 +753,8 @@ describe('IssueActivityFeedComponent track author (browser)', () => {
                         Message: NEVER,
                         agentThinking$: NEVER,
                         wikiProposal$: NEVER,
-                        issue$: NEVER
+                        issue$: NEVER,
+                        relation$: NEVER
                     }
                 },
                 {
@@ -862,7 +869,8 @@ describe('IssueActivityFeedComponent wiki proposals (browser)', () => {
                         Message: NEVER,
                         agentThinking$: NEVER,
                         wikiProposal$: proposalNotices.asObservable(),
-                        issue$: NEVER
+                        issue$: NEVER,
+                        relation$: NEVER
                     }
                 },
                 {
@@ -914,12 +922,14 @@ describe('IssueActivityFeedComponent history (browser)', () => {
     });
 
     let issueNotices: Subject<{ payload: { idIssue: number } }>;
+    let relationNotices: Subject<Pick<Notice<ReadIssueRelationDto[]>, 'payload'>>;
     let history: IssueHistory[];
     let historyUsers: IssueHistoryUser[];
     let loadHistory: ReturnType<typeof vi.fn>;
 
     beforeEach(async () => {
         issueNotices = new Subject();
+        relationNotices = new Subject();
         history = [historyRow('a', 'First')];
         historyUsers = [];
         loadHistory = vi.fn(() => of({ history, users: historyUsers }));
@@ -967,7 +977,8 @@ describe('IssueActivityFeedComponent history (browser)', () => {
                         Message: NEVER,
                         agentThinking$: NEVER,
                         wikiProposal$: NEVER,
-                        issue$: issueNotices.asObservable()
+                        issue$: issueNotices.asObservable(),
+                        relation$: relationNotices.asObservable()
                     }
                 },
                 {
@@ -1031,6 +1042,27 @@ describe('IssueActivityFeedComponent history (browser)', () => {
 
         const item = page.fixture.debugElement.query(By.directive(ActivityHistoryItemStub));
         expect((item.componentInstance as ActivityHistoryItemStub).user()).toEqual(author);
+    });
+
+    it('reloads the history when a relation of this task changes, not of another one', () => {
+        const page = render();
+        const { idIssuePublic, idProject } = page.fixture.componentInstance;
+        const relation = (idFrom: number, project: number): ReadIssueRelationDto =>
+            Fixtures.relation({
+                idProject: project,
+                from: Fixtures.relationRef({ idIssuePublic: idFrom }),
+                to: Fixtures.relationRef({ idIssuePublic: 998 })
+            });
+        history = [historyRow('a', 'First'), historyRow('b', 'Second')];
+
+        relationNotices.next({ payload: [relation(999, idProject())] });
+        relationNotices.next({ payload: [relation(idIssuePublic(), idProject() + 1)] });
+        page.fixture.detectChanges();
+        expect(page.historyCards()).toBe(1);
+
+        relationNotices.next({ payload: [relation(idIssuePublic(), idProject())] });
+        page.fixture.detectChanges();
+        expect(page.historyCards()).toBe(2);
     });
 
     it('reloads the history when this task changes, not when another one does', () => {

@@ -15,9 +15,10 @@ import { CommandPaletteService } from 'src/app/core/command/command-palette.serv
 import { AgentRunStore } from 'src/app/agent/store/agent-run.store';
 import { LinkScope } from 'src/app/link/service/link-scope.service';
 import { UiModule } from 'src/app/ui/ui.module';
-import { SplitDialogStub } from 'src/testing/stubs';
+import { IssueCreateDialogStub, SplitDialogStub } from 'src/testing/stubs';
 import { SplitDialogHostComponent } from '../split-dialog/split-dialog-host.component';
 import { Issue } from '../../model/issue.model';
+import { IssueRelationStore } from '../../store/issue-relation.store';
 import { Track } from 'src/app/shared/tracker/model/track.model';
 import { Fixtures } from 'src/testing/fixtures';
 
@@ -51,6 +52,9 @@ class ActivityFeedStub {
 describe('IssueDetailPage split dialog (browser)', () => {
     const issue = Fixtures.issue({ idIssue: 10, idIssuePublic: 5, idProject: 1, title: 'X' });
     let fixture: ComponentFixture<IssueDetailPage>;
+    const openRelations = vi.fn();
+    const loadOne$ = vi.fn();
+    const emitIssue = vi.fn();
     let setContext: ReturnType<typeof vi.fn>;
 
     function issueInfo(): IssueInfoStub {
@@ -65,13 +69,16 @@ describe('IssueDetailPage split dialog (browser)', () => {
 
     beforeEach(async () => {
         setContext = vi.fn();
+        [openRelations, emitIssue].forEach(spy => spy.mockReset());
+        loadOne$.mockReset().mockReturnValue(of(issue));
         await TestBed.configureTestingModule({
             imports: [
                 TranslateModule.forRoot(),
                 UiModule,
                 IssueInfoStub,
                 ActivityFeedStub,
-                SplitDialogStub
+                SplitDialogStub,
+                IssueCreateDialogStub
             ],
             declarations: [IssueDetailPage, SplitDialogHostComponent],
             providers: [
@@ -82,9 +89,9 @@ describe('IssueDetailPage split dialog (browser)', () => {
                         paramMap: of(convertToParamMap({ idProject: '1', idIssuePublic: '5' }))
                     }
                 },
-                { provide: IssueApi, useValue: { loadOne$: () => of(issue) } },
+                { provide: IssueApi, useValue: { loadOne$ } },
                 { provide: ProjectStore, useValue: { project$: of({ idProject: 1 }) } },
-                { provide: NoticeService, useValue: { issue$: new Subject<any>() } },
+                { provide: NoticeService, useValue: { issue$: new Subject<any>(), emitIssue } },
                 {
                     provide: I18nService,
                     useValue: { instant: (k: string, _p?: Record<string, unknown>) => k }
@@ -105,7 +112,8 @@ describe('IssueDetailPage split dialog (browser)', () => {
                                 loadForIssue: vi.fn()
                             }
                         },
-                        LinkScope
+                        LinkScope,
+                        { provide: IssueRelationStore, useValue: { open: openRelations } }
                     ]
                 }
             })
@@ -147,5 +155,25 @@ describe('IssueDetailPage split dialog (browser)', () => {
         fixture.detectChanges();
 
         expect(dialog()).toBeNull();
+    });
+
+    it('shows what the split has changed without waiting for a notice', () => {
+        const split = { ...issue, isSummary: true };
+        issueInfo().splitRequested.emit(issue);
+        fixture.detectChanges();
+        loadOne$.mockClear().mockReturnValue(of(split));
+        dialog()!.accepted.emit([issue] as Issue[]);
+
+        expect(loadOne$).toHaveBeenCalledExactlyOnceWith(1, 5);
+        expect(emitIssue).toHaveBeenCalledExactlyOnceWith(split);
+    });
+
+    it('opens the relations of the task', () => {
+        expect(openRelations).toHaveBeenCalledWith(1, 5);
+    });
+
+    it('can open the new-task dialog', () => {
+        const el = fixture.debugElement.query(By.directive(IssueCreateDialogStub));
+        expect((el.componentInstance as IssueCreateDialogStub).project()).toEqual({ idProject: 1 });
     });
 });

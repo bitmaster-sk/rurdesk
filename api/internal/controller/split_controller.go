@@ -7,9 +7,11 @@ import (
 	"strconv"
 	"time"
 
+	"github.com/bitmaster-sk/rurdesk/api/internal/agent"
 	"github.com/bitmaster-sk/rurdesk/api/internal/errs"
 	"github.com/bitmaster-sk/rurdesk/api/internal/extctx"
 	"github.com/bitmaster-sk/rurdesk/api/internal/model"
+	"github.com/bitmaster-sk/rurdesk/api/internal/notify"
 	"github.com/bitmaster-sk/rurdesk/api/internal/repository"
 	"github.com/bitmaster-sk/rurdesk/api/internal/service"
 	"github.com/gin-gonic/gin"
@@ -21,10 +23,13 @@ const splitRateLimitTTL = 10 * time.Second
 
 // SplitController handles AI-driven issue split preview and acceptance.
 type SplitController struct {
-	splitSvc  *service.SplitService
-	aclSvc    *service.AclService
-	cache     *redis.Client
-	issueRepo *repository.IssueRepository
+	splitSvc       *service.SplitService
+	aclSvc         *service.AclService
+	cache          *redis.Client
+	issueRepo      *repository.IssueRepository
+	projectRepo    *repository.ProjectRepository
+	notifier       notify.INotifier
+	relationNotice *service.IssueRelationNoticeService
 }
 
 // NewSplitController creates a new SplitController.
@@ -33,12 +38,18 @@ func NewSplitController(
 	aclSvc *service.AclService,
 	cache *redis.Client,
 	issueRepo *repository.IssueRepository,
+	projectRepo *repository.ProjectRepository,
+	notifier notify.INotifier,
+	relationNotice *service.IssueRelationNoticeService,
 ) *SplitController {
 	return &SplitController{
-		splitSvc:  splitSvc,
-		aclSvc:    aclSvc,
-		cache:     cache,
-		issueRepo: issueRepo,
+		splitSvc:       splitSvc,
+		aclSvc:         aclSvc,
+		cache:          cache,
+		issueRepo:      issueRepo,
+		projectRepo:    projectRepo,
+		notifier:       notifier,
+		relationNotice: relationNotice,
 	}
 }
 
@@ -174,7 +185,7 @@ func (c *SplitController) Accept(ctx *gin.Context) {
 		return
 	}
 
-	created, err := c.splitSvc.Accept(reqCtx, idProject, issue.IdIssue, req.Children, user.IdUser)
+	result, err := c.splitSvc.Accept(reqCtx, idProject, issue.IdIssue, req.Children, user.IdUser)
 	if err != nil {
 		_ = ctx.Error(err)
 		var appErr *errs.Error
@@ -187,5 +198,15 @@ func (c *SplitController) Accept(ctx *gin.Context) {
 		return
 	}
 
-	ctx.JSON(http.StatusOK, model.SplitAcceptRes{Children: created})
+	idsChild := make([]int64, len(result.Children))
+	for i, child := range result.Children {
+		idsChild[i] = child.IdIssue
+	}
+	agent.BroadcastIssueNotices(reqCtx, c.notifier, c.issueRepo, c.projectRepo, idsChild, notify.ActionCreate)
+	for _, views := range result.Relations {
+		c.relationNotice.Broadcast(reqCtx, notify.ActionCreate, views)
+	}
+	agent.BroadcastIssueNotices(reqCtx, c.notifier, c.issueRepo, c.projectRepo, result.Recomputed, notify.ActionUpdate)
+
+	ctx.JSON(http.StatusOK, model.SplitAcceptRes{Children: result.Children})
 }

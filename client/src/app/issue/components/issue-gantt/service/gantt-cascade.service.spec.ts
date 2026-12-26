@@ -31,6 +31,7 @@ describe('GanttCascadeService', () => {
         lagMinutes?: number
     ): ReadIssueRelationDto {
         return {
+            idProject: 1,
             idIssueRelation: 1,
             relationType: IssueRelationType.Schedule,
             relationSubType: subType,
@@ -221,6 +222,7 @@ describe('GanttCascadeService tree cascade', () => {
             scheduledAt: new Date(at(d))
         });
     const schedule = (fromId: number, toId: number): ReadIssueRelationDto => ({
+        idProject: 1,
         idIssueRelation: fromId * 100 + toId,
         relationType: IssueRelationType.Schedule,
         relationSubType: IssueRelationSubType.FinishToStart,

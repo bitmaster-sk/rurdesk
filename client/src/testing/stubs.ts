@@ -232,6 +232,7 @@ export class UiDaySelectStub implements ControlValueAccessor {
     ]
 })
 export class TagInputStub implements ControlValueAccessor {
+    public readonly idProject = input<number | undefined>(undefined);
     public readonly tags = input<unknown>(null);
     public readonly canCreate = input(false);
     public readonly colors = input<unknown>(null);
@@ -350,4 +351,24 @@ export class UiSelectStub extends FormPickerStub {
     public readonly size = input<string | undefined>(undefined);
     public readonly emptyMessage = input<string>('');
     public readonly inputId = input<string>('');
+}
+
+@Component({ selector: 'app-issue-create-dialog', template: '', standalone: true })
+export class IssueCreateDialogStub {
+    public readonly project = input<unknown>(null);
+}
+
+@Component({ selector: 'app-issue-relations-panel', template: '', standalone: true })
+export class IssueRelationsPanelStub {
+    public readonly issue = input<unknown>(null);
+    public readonly states = input<unknown>(null);
+    public readonly usersMap = input<unknown>(null);
+    public readonly canEdit = input(false);
+    public readonly canCreate = input(false);
+}
+
+@Component({ selector: 'app-issue-breadcrumb', template: '', standalone: true })
+export class IssueBreadcrumbStub {
+    public readonly idProject = input<unknown>(null);
+    public readonly isParentOnly = input(false);
 }

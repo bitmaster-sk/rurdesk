@@ -225,6 +225,48 @@ describe('IssueCustomFieldsComponent (browser)', () => {
         expect(emitted.at(-1)).toEqual({ note: 'fresh' });
     });
 
+    it('tells an edit of a new task from the values it starts with', () => {
+        const fixture = setup(
+            [{ ...field(1, 'impact', CustomFieldType.Number), defaultValue: 3 }],
+            {},
+            {},
+            true
+        );
+        const component = fixture.componentInstance as any;
+        const edited = vi.fn();
+        component.edited.subscribe(edited);
+        fixture.detectChanges();
+        expect(edited).not.toHaveBeenCalled();
+
+        component.onValueChange(field(1, 'impact', CustomFieldType.Number), 4);
+        expect(edited).toHaveBeenCalledTimes(1);
+    });
+
+    it('puts the prefix in front of the id of every control and into its label', () => {
+        const fixture = setup([
+            field(1, 'note', CustomFieldType.Text),
+            field(2, 'impact', CustomFieldType.Number),
+            field(3, 'due', CustomFieldType.Date),
+            field(4, 'customer', CustomFieldType.Select),
+            field(5, 'reviewed', CustomFieldType.Boolean)
+        ]);
+        fixture.componentRef.setInput('idPrefix', 'new-');
+        fixture.detectChanges();
+
+        const root = fixture.nativeElement as HTMLElement;
+        const labels = [...root.querySelectorAll('label')].map(label => label.htmlFor);
+        expect(labels).toEqual([
+            'new-cf-note',
+            'new-cf-impact',
+            'new-cf-due',
+            'new-cf-customer',
+            'new-cf-reviewed'
+        ]);
+        for (const id of labels) {
+            expect(root.querySelector(`#${id}`), id).not.toBeNull();
+        }
+    });
+
     it('gives the datepicker a Date, not the stored string', () => {
         const fixture = setup([field(1, 'due', CustomFieldType.Date)], {
             due: '2026-03-04T00:00:00.000Z'

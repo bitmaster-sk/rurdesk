@@ -108,6 +108,16 @@
             color: var(--ui-color-text-muted);
         }
 
+        .relation-link {
+            color: var(--ui-color-text);
+            text-decoration: underline;
+            text-underline-offset: 2px;
+        }
+
+        .relation-link--removed {
+            color: var(--ui-color-text-muted);
+        }
+
         .tag-change--removed {
             opacity: 0.55;
             text-decoration: line-through;

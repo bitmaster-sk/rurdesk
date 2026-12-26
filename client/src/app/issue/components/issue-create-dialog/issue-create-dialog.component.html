@@ -1,0 +1,99 @@
+<ui-dialog
+    [visible]="draft() !== null"
+    [header]="
+        (relation() ? 'ISSUE.RELATIONS.DIALOG.TITLE' : 'ISSUE.CREATE.TITLE')
+            | translate: { id: relation()?.issue?.idIssuePublic }
+    "
+    [canClose]="canClose"
+    panelClass="issue-create-dialog"
+    (hide)="close()"
+>
+    @if (failedLink(); as failed) {
+        <p class="m-0" role="alert" data-testid="issue-create-link-failed">
+            {{
+                'ISSUE.CREATE.LINK_FAILED'
+                    | translate
+                        : {
+                              id: failed.issue.idIssuePublic,
+                              reason: failed.message.key | translate: failed.message.params
+                          }
+            }}
+        </p>
+    } @else if (draft(); as issue) {
+        @if (relation()) {
+            <app-relation-fields
+                idPrefix="new-"
+                [isNew]="true"
+                [canSwitch]="true"
+                [hasParent]="relation()?.hasParent ?? false"
+                [(draft)]="relationDraft"
+                (switched)="onSwitchToExisting()"
+            />
+        }
+        <app-issue-info
+            idPrefix="new-"
+            [issue]="issue"
+            [project]="project()"
+            (created)="onCreated($event)"
+        />
+    }
+
+    <ng-template #footer>
+        <div class="create-footer" data-testid="issue-create-footer">
+            @if (isDiscardAsked()) {
+                <span class="create-footer__discard" role="alert">
+                    {{ 'ISSUE.CREATE.DISCARD_QUESTION' | translate }}
+                    <ui-button
+                        #keep
+                        size="small"
+                        variant="text"
+                        data-testid="issue-create-keep"
+                        [label]="'ISSUE.CREATE.KEEP' | translate"
+                        (click)="onKeep()"
+                    />
+                    <ui-button
+                        size="small"
+                        variant="outlined"
+                        severity="danger"
+                        data-testid="issue-create-discard"
+                        [label]="'ISSUE.CREATE.DISCARD' | translate"
+                        (click)="onDiscard()"
+                    />
+                </span>
+            }
+            <ui-button
+                variant="text"
+                severity="secondary"
+                data-testid="issue-create-cancel"
+                [label]="'CANCEL' | translate"
+                (click)="onCancel()"
+            />
+            @if (failedLink(); as failed) {
+                <ui-button
+                    #retry
+                    data-testid="issue-create-retry"
+                    [loading]="isLinking()"
+                    [label]="'ISSUE.CREATE.RETRY_LINK' | translate"
+                    (click)="linkTo(failed.issue)"
+                />
+            } @else {
+                <ui-button
+                    data-testid="issue-create-save"
+                    [disabled]="!info()?.canCreate() || !isRelationValid() || isLinking()"
+                    [loading]="info()?.isCreating() || isLinking()"
+                    [label]="'ISSUE.CREATE.SUBMIT' | translate"
+                    (click)="onSave()"
+                />
+            }
+        </div>
+    </ng-template>
+</ui-dialog>
+
+@if (estimateQuestion(); as question) {
+    <app-gantt-summary-dialog
+        [title]="question.title"
+        [estimated]="question.estimated"
+        (chosen)="onEstimateChosen($event, question)"
+        (cancelled)="estimateQuestion.set(null)"
+    />
+}

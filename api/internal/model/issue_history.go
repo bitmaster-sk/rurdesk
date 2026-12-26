@@ -22,6 +22,7 @@ const (
 	IssueHistoryFieldScheduledAt     = "scheduled_at"
 	IssueHistoryFieldPoints          = "points"
 	IssueHistoryFieldTags            = "tags"
+	IssueHistoryFieldRelation        = "relation"
 	IssueHistoryFieldIsSummary       = "is_summary"
 	IssueHistoryFieldRollupEstimated = "rollup_estimated"
 	IssueHistoryFieldRollupTracked   = "rollup_tracked"
@@ -36,6 +37,13 @@ type IssueHistoryChange struct {
 	Field    string
 	OldValue any
 	NewValue any
+}
+
+// IssueHistoryRelation is the other issue of an added or removed relation, as it was at that time.
+type IssueHistoryRelation struct {
+	Label         string `json:"label"`
+	IdIssuePublic int64  `json:"idIssuePublic"`
+	Title         string `json:"title"`
 }
 
 type IssueHistory struct {

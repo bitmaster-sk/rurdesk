@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"time"
 
 	"github.com/bitmaster-sk/rurdesk/api/internal/extctx"
 	"github.com/bitmaster-sk/rurdesk/api/internal/model"
@@ -59,28 +58,15 @@ func labelFor(relationType string, relationSubType *string, direction string) (l
 	return relationType, relationType
 }
 
-func (r *IssueRelationRepository) LoadRelations(ctx context.Context, f *model.LoadRelationsFilter) ([]*model.ReadIssueRelationRes, error) {
-	db := extctx.GetDb(ctx, r.pool)
-
-	args := []any{f.IdsProject}
-
-	var outboundIssueFilter, inboundIssueFilter string
-	if len(f.IdsIssue) > 0 {
-		outboundIssueFilter = fmt.Sprintf("AND r.id_issue_from = ANY($%d)", len(args)+1)
-		inboundIssueFilter = fmt.Sprintf("AND r.id_issue_to = ANY($%d)", len(args)+1)
-		args = append(args, f.IdsIssue)
-	}
-	// UNION ALL is intentional: each half targets a different indexed column
-	// (idx_relation_project_from / _to) for an index scan. An OR on
-	// (id_issue_from OR id_issue_to) can't use those and forces a seq/bitmap scan.
-	q := fmt.Sprintf(`
+func relationViewSelect(direction, where string) string {
+	return fmt.Sprintf(`
 		SELECT
+			r.id_project,
 			r.id_issue_relation,
 			r.relation_type,
 			r.relation_sub_type,
 			r.lag_minutes,
 			'%s'               AS direction,
-			r.id_issue_from,
 			fi.id_issue_public AS from_public,
 			fi.title           AS from_title,
 			fi.id_severity     AS from_id_severity,
@@ -88,7 +74,6 @@ func (r *IssueRelationRepository) LoadRelations(ctx context.Context, f *model.Lo
 			fi.assigned_to     AS from_assigned_to,
 			fi.update_at       AS from_update_at,
 			fiq.score          AS from_quality_score,
-			r.id_issue_to,
 			ti.id_issue_public AS to_public,
 			ti.title           AS to_title,
 			ti.id_severity     AS to_id_severity,
@@ -105,243 +90,65 @@ func (r *IssueRelationRepository) LoadRelations(ctx context.Context, f *model.Lo
 			LEFT JOIN issues.issue_quality fiq ON fiq.id_issue = r.id_issue_from
 			LEFT JOIN issues.issue_quality tiq ON tiq.id_issue = r.id_issue_to
 		WHERE
-			r.id_project = ANY($1) %s
+			%s
+	`, direction, where)
+}
 
-		UNION ALL
+// relationViewQuery returns the outbound and inbound views of the matching relations.
+func relationViewQuery(outboundWhere, inboundWhere string) string {
+	return relationViewSelect(model.RelationDirectionOutbound, outboundWhere) +
+		" UNION ALL " +
+		relationViewSelect(model.RelationDirectionInbound, inboundWhere)
+}
 
-		SELECT
-			r.id_issue_relation,
-			r.relation_type,
-			r.relation_sub_type,
-			r.lag_minutes,
-			'%s'               AS direction,
-			r.id_issue_from,
-			fi.id_issue_public AS from_public,
-			fi.title           AS from_title,
-			fi.id_severity     AS from_id_severity,
-			fi.id_state        AS from_id_state,
-			fi.assigned_to     AS from_assigned_to,
-			fi.update_at       AS from_update_at,
-			fiq.score          AS from_quality_score,
-			r.id_issue_to,
-			ti.id_issue_public AS to_public,
-			ti.title           AS to_title,
-			ti.id_severity     AS to_id_severity,
-			ti.id_state        AS to_id_state,
-			ti.assigned_to     AS to_assigned_to,
-			ti.update_at       AS to_update_at,
-			tiq.score          AS to_quality_score,
-			r.created_at,
-			r.created_by
-		FROM
-			issues.issue_relation r
-			JOIN  issues.issue         fi  ON fi.id_issue  = r.id_issue_from
-			JOIN  issues.issue         ti  ON ti.id_issue  = r.id_issue_to
-			LEFT JOIN issues.issue_quality fiq ON fiq.id_issue = r.id_issue_from
-			LEFT JOIN issues.issue_quality tiq ON tiq.id_issue = r.id_issue_to
-		WHERE
-			r.id_project = ANY($1) %s
-	`, model.RelationDirectionOutbound, outboundIssueFilter,
-		model.RelationDirectionInbound, inboundIssueFilter)
-
-	rows, err := db.Query(ctx, q, args...)
+func (r *IssueRelationRepository) queryRelationViews(ctx context.Context, q string, args ...any) ([]*model.ReadIssueRelationRes, error) {
+	rows, err := extctx.GetDb(ctx, r.pool).Query(ctx, q, args...)
 	if err != nil {
 		return nil, fmt.Errorf("querying relations: %w", err)
 	}
 	defer rows.Close()
 
-	var views []*model.ReadIssueRelationRes
+	views := []*model.ReadIssueRelationRes{}
 	for rows.Next() {
-		var (
-			idIssueRelation  int64
-			relationType     string
-			relationSubType  *string
-			lagMinutes       *int64
-			direction        string
-			idIssueFrom      int64
-			fromPublic       int64
-			fromTitle        string
-			fromIdSeverity   *int64
-			fromIdState      *int64
-			fromAssignedTo   *int64
-			fromUpdateAt     time.Time
-			fromQualityScore *int64
-			idIssueTo        int64
-			toPublic         int64
-			toTitle          string
-			toIdSeverity     *int64
-			toIdState        *int64
-			toAssignedTo     *int64
-			toUpdateAt       time.Time
-			toQualityScore   *int64
-			createdAt        time.Time
-			createdBy        int64
-		)
+		view := &model.ReadIssueRelationRes{}
 		if err := rows.Scan(
-			&idIssueRelation, &relationType, &relationSubType, &lagMinutes,
-			&direction,
-			&idIssueFrom, &fromPublic, &fromTitle, &fromIdSeverity, &fromIdState, &fromAssignedTo, &fromUpdateAt, &fromQualityScore,
-			&idIssueTo, &toPublic, &toTitle, &toIdSeverity, &toIdState, &toAssignedTo, &toUpdateAt, &toQualityScore,
-			&createdAt, &createdBy,
+			&view.IdProject, &view.IdIssueRelation, &view.RelationType, &view.RelationSubType, &view.LagMinutes,
+			&view.Direction,
+			&view.From.IdIssuePublic, &view.From.Title, &view.From.IdSeverity, &view.From.IdState,
+			&view.From.AssignedTo, &view.From.UpdateAt, &view.From.QualityScore,
+			&view.To.IdIssuePublic, &view.To.Title, &view.To.IdSeverity, &view.To.IdState,
+			&view.To.AssignedTo, &view.To.UpdateAt, &view.To.QualityScore,
+			&view.CreatedAt, &view.CreatedBy,
 		); err != nil {
 			return nil, fmt.Errorf("scanning relation: %w", err)
 		}
-		label, inverseLabel := labelFor(relationType, relationSubType, direction)
-		views = append(views, &model.ReadIssueRelationRes{
-			IdIssueRelation: idIssueRelation,
-			RelationType:    relationType,
-			RelationSubType: relationSubType,
-			LagMinutes:      lagMinutes,
-			Direction:       direction,
-			Label:           label,
-			InverseLabel:    inverseLabel,
-			From:            model.IssueRelationRef{IdIssuePublic: fromPublic, Title: fromTitle, IdSeverity: fromIdSeverity, IdState: fromIdState, AssignedTo: fromAssignedTo, UpdateAt: fromUpdateAt, QualityScore: fromQualityScore},
-			To:              model.IssueRelationRef{IdIssuePublic: toPublic, Title: toTitle, IdSeverity: toIdSeverity, IdState: toIdState, AssignedTo: toAssignedTo, UpdateAt: toUpdateAt, QualityScore: toQualityScore},
-			CreatedAt:       createdAt,
-			CreatedBy:       createdBy,
-		})
+		view.Label, view.InverseLabel = labelFor(view.RelationType, view.RelationSubType, view.Direction)
+		views = append(views, view)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, fmt.Errorf("iterating relations: %w", err)
 	}
-	if views == nil {
-		views = []*model.ReadIssueRelationRes{}
-	}
 	return views, nil
+}
+
+func (r *IssueRelationRepository) LoadRelations(ctx context.Context, f *model.LoadRelationsFilter) ([]*model.ReadIssueRelationRes, error) {
+	args := []any{f.IdsProject}
+	outboundWhere, inboundWhere := "r.id_project = ANY($1)", "r.id_project = ANY($1)"
+	if len(f.IdsIssue) > 0 {
+		outboundWhere += " AND r.id_issue_from = ANY($2)"
+		inboundWhere += " AND r.id_issue_to = ANY($2)"
+		args = append(args, f.IdsIssue)
+	}
+	// UNION ALL is intentional: each half targets a different indexed column
+	// (idx_relation_project_from / _to) for an index scan. An OR on
+	// (id_issue_from OR id_issue_to) can't use those and forces a seq/bitmap scan.
+	return r.queryRelationViews(ctx, relationViewQuery(outboundWhere, inboundWhere), args...)
 }
 
 // LoadRelationById returns both the outbound and inbound views for a single relation row.
 func (r *IssueRelationRepository) LoadRelationById(ctx context.Context, idIssueRelation int64) ([]*model.ReadIssueRelationRes, error) {
-	db := extctx.GetDb(ctx, r.pool)
-	q := fmt.Sprintf(`
-		SELECT
-			r.id_issue_relation,
-			r.relation_type,
-			r.relation_sub_type,
-			r.lag_minutes,
-			'%s'               AS direction,
-			r.id_issue_from,
-			fi.id_issue_public AS from_public,
-			fi.title           AS from_title,
-			fi.id_severity     AS from_id_severity,
-			fi.id_state        AS from_id_state,
-			fi.assigned_to     AS from_assigned_to,
-			fi.update_at       AS from_update_at,
-			fiq.score          AS from_quality_score,
-			r.id_issue_to,
-			ti.id_issue_public AS to_public,
-			ti.title           AS to_title,
-			ti.id_severity     AS to_id_severity,
-			ti.id_state        AS to_id_state,
-			ti.assigned_to     AS to_assigned_to,
-			ti.update_at       AS to_update_at,
-			tiq.score          AS to_quality_score,
-			r.created_at,
-			r.created_by
-		FROM
-			issues.issue_relation r
-			JOIN  issues.issue         fi  ON fi.id_issue = r.id_issue_from
-			JOIN  issues.issue         ti  ON ti.id_issue = r.id_issue_to
-			LEFT JOIN issues.issue_quality fiq ON fiq.id_issue = r.id_issue_from
-			LEFT JOIN issues.issue_quality tiq ON tiq.id_issue = r.id_issue_to
-		WHERE r.id_issue_relation = $1
-
-		UNION ALL
-
-		SELECT
-			r.id_issue_relation,
-			r.relation_type,
-			r.relation_sub_type,
-			r.lag_minutes,
-			'%s'               AS direction,
-			r.id_issue_from,
-			fi.id_issue_public AS from_public,
-			fi.title           AS from_title,
-			fi.id_severity     AS from_id_severity,
-			fi.id_state        AS from_id_state,
-			fi.assigned_to     AS from_assigned_to,
-			fi.update_at       AS from_update_at,
-			fiq.score          AS from_quality_score,
-			r.id_issue_to,
-			ti.id_issue_public AS to_public,
-			ti.title           AS to_title,
-			ti.id_severity     AS to_id_severity,
-			ti.id_state        AS to_id_state,
-			ti.assigned_to     AS to_assigned_to,
-			ti.update_at       AS to_update_at,
-			tiq.score          AS to_quality_score,
-			r.created_at,
-			r.created_by
-		FROM
-			issues.issue_relation r
-			JOIN  issues.issue         fi  ON fi.id_issue = r.id_issue_from
-			JOIN  issues.issue         ti  ON ti.id_issue = r.id_issue_to
-			LEFT JOIN issues.issue_quality fiq ON fiq.id_issue = r.id_issue_from
-			LEFT JOIN issues.issue_quality tiq ON tiq.id_issue = r.id_issue_to
-		WHERE r.id_issue_relation = $1
-	`, model.RelationDirectionOutbound, model.RelationDirectionInbound)
-
-	rows, err := db.Query(ctx, q, idIssueRelation)
-	if err != nil {
-		return nil, fmt.Errorf("querying relation by id: %w", err)
-	}
-	defer rows.Close()
-
-	var views []*model.ReadIssueRelationRes
-	for rows.Next() {
-		var (
-			idRelation       int64
-			relationType     string
-			relationSubType  *string
-			lagMinutes       *int64
-			direction        string
-			idIssueFrom      int64
-			fromPublic       int64
-			fromTitle        string
-			fromIdSeverity   *int64
-			fromIdState      *int64
-			fromAssignedTo   *int64
-			fromUpdateAt     time.Time
-			fromQualityScore *int64
-			idIssueTo        int64
-			toPublic         int64
-			toTitle          string
-			toIdSeverity     *int64
-			toIdState        *int64
-			toAssignedTo     *int64
-			toUpdateAt       time.Time
-			toQualityScore   *int64
-			createdAt        time.Time
-			createdBy        int64
-		)
-		if err := rows.Scan(
-			&idRelation, &relationType, &relationSubType, &lagMinutes,
-			&direction,
-			&idIssueFrom, &fromPublic, &fromTitle, &fromIdSeverity, &fromIdState, &fromAssignedTo, &fromUpdateAt, &fromQualityScore,
-			&idIssueTo, &toPublic, &toTitle, &toIdSeverity, &toIdState, &toAssignedTo, &toUpdateAt, &toQualityScore,
-			&createdAt, &createdBy,
-		); err != nil {
-			return nil, fmt.Errorf("scanning relation by id: %w", err)
-		}
-		label, inverseLabel := labelFor(relationType, relationSubType, direction)
-		views = append(views, &model.ReadIssueRelationRes{
-			IdIssueRelation: idRelation,
-			RelationType:    relationType,
-			RelationSubType: relationSubType,
-			LagMinutes:      lagMinutes,
-			Direction:       direction,
-			Label:           label,
-			InverseLabel:    inverseLabel,
-			From:            model.IssueRelationRef{IdIssuePublic: fromPublic, Title: fromTitle, IdSeverity: fromIdSeverity, IdState: fromIdState, AssignedTo: fromAssignedTo, UpdateAt: fromUpdateAt, QualityScore: fromQualityScore},
-			To:              model.IssueRelationRef{IdIssuePublic: toPublic, Title: toTitle, IdSeverity: toIdSeverity, IdState: toIdState, AssignedTo: toAssignedTo, UpdateAt: toUpdateAt, QualityScore: toQualityScore},
-			CreatedAt:       createdAt,
-			CreatedBy:       createdBy,
-		})
-	}
-	if err := rows.Err(); err != nil {
-		return nil, fmt.Errorf("iterating relation by id: %w", err)
-	}
-	return views, nil
+	const where = "r.id_issue_relation = $1"
+	return r.queryRelationViews(ctx, relationViewQuery(where, where), idIssueRelation)
 }
 
 func (r *IssueRelationRepository) InsertRelation(ctx context.Context, rel *model.IssueRelation) (*model.IssueRelation, error) {
@@ -403,16 +210,17 @@ func (r *IssueRelationRepository) UpdateRelation(ctx context.Context, idRelation
 	return rel, nil
 }
 
-func (r *IssueRelationRepository) DeleteRelation(ctx context.Context, idRelation, idProject int64) error {
+// DeleteRelation reports whether the relation still existed.
+func (r *IssueRelationRepository) DeleteRelation(ctx context.Context, idRelation, idProject int64) (bool, error) {
 	db := extctx.GetDb(ctx, r.pool)
-	_, err := db.Exec(ctx,
+	tag, err := db.Exec(ctx,
 		`DELETE FROM issues.issue_relation WHERE id_issue_relation = $1 AND id_project = $2`,
 		idRelation, idProject,
 	)
 	if err != nil {
-		return fmt.Errorf("deleting relation: %w", err)
+		return false, fmt.Errorf("deleting relation: %w", err)
 	}
-	return nil
+	return tag.RowsAffected() > 0, nil
 }
 
 // BulkInsertRelations inserts all relations in a loop. Must be called inside a transaction.

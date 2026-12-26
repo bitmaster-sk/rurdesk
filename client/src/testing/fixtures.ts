@@ -8,6 +8,9 @@ import { User } from 'src/app/auth/model/user.model';
 import { AgentStageOptionsByStage } from 'src/app/agent/model/agent-stage-options.model';
 import { SwimlaneCell } from 'src/app/issue/components/issue-kanban/entity/swimlane-cell.entity';
 import { ExtendedIssue } from 'src/app/issue/model/extended-issue.model';
+import { IssueRelationDirection } from 'src/app/issue/constants/issue-relation-direction.enum';
+import { IssueRelationType } from 'src/app/issue/constants/issue-relation-type.enum';
+import { IssueRelationRef, ReadIssueRelationDto } from 'src/app/issue/model/issue-relation.model';
 import { Issue } from 'src/app/issue/model/issue.model';
 import { Project } from 'src/app/project/model/project.model';
 import { Skill } from 'src/app/shared/model/skill.model';
@@ -68,6 +71,37 @@ export abstract class Fixtures {
             title: 'Issue',
             description: '',
             tracked: 0,
+            ...overrides
+        };
+    }
+
+    public static relationRef(overrides: Partial<IssueRelationRef> = {}): IssueRelationRef {
+        return {
+            idIssuePublic: 1,
+            title: `Task ${overrides.idIssuePublic ?? 1}`,
+            idSeverity: null,
+            idState: null,
+            assignedTo: null,
+            updateAt: '2026-01-01T00:00:00Z',
+            qualityScore: null,
+            ...overrides
+        };
+    }
+
+    public static relation(overrides: Partial<ReadIssueRelationDto> = {}): ReadIssueRelationDto {
+        return {
+            idProject: 1,
+            idIssueRelation: 1,
+            relationType: IssueRelationType.RelatesTo,
+            relationSubType: null,
+            lagMinutes: null,
+            direction: IssueRelationDirection.Outbound,
+            label: 'relates_to',
+            inverseLabel: 'relates_to',
+            from: Fixtures.relationRef({ idIssuePublic: 1 }),
+            to: Fixtures.relationRef({ idIssuePublic: 2 }),
+            createdAt: '2026-01-01T00:00:00Z',
+            createdBy: 1,
             ...overrides
         };
     }

@@ -844,6 +844,17 @@
             "FILTER_TIME": "Time",
             "FILTER_ATTACHMENTS": "Attachments"
         },
+        "CREATE": {
+            "TITLE": "New task",
+            "SUBMIT": "Create",
+            "SUCCESS": "Task #{{id}} was created",
+            "OPEN": "Open",
+            "DISCARD_QUESTION": "Discard this task?",
+            "KEEP": "Keep editing",
+            "DISCARD": "Discard",
+            "LINK_FAILED": "Task #{{id}} was created, but it was not linked: {{reason}}",
+            "RETRY_LINK": "Link again"
+        },
         "POINTS": "Points",
         "HISTORY": {
             "FILTER": "History",
@@ -1240,6 +1251,54 @@
             "TRACKER": "Time tracker",
             "TRACKED": "Tracked time",
             "ESTIMATED": "Estimated time"
+        },
+        "RELATIONS": {
+            "TITLE": "Relations",
+            "NONE": "No relations",
+            "PATH": "Parent tasks",
+            "ADD": "Add relation",
+            "CREATE_NEW": "Create new task",
+            "ADD_EXISTING": "Add existing task",
+            "PARENT": "Parent",
+            "CHILDREN": "Children",
+            "SCHEDULED_BY": "Scheduled by",
+            "SCHEDULES": "Schedules",
+            "DUPLICATES": "Duplicates",
+            "RELATES_TO": "Relates to",
+            "REMOVE": "Remove relation to #{{id}}",
+            "REMOVED": "Relation removed",
+            "ADDED": "Relation added",
+            "DIALOG": {
+                "TITLE": "Add relation",
+                "TARGET": "Task to link",
+                "EXISTING": "Existing task",
+                "NEW": "New task",
+                "KIND": "This task",
+                "LINK": "Link",
+                "LAG": "Lag (optional)",
+                "LAG_PLACEHOLDER": "2d 4h",
+                "LAG_INVALID": "Write the lag as 2d 4h, 30m or -1d.",
+                "TASK": "Task",
+                "SEARCH": "Number or part of the title",
+                "EMPTY": "No task found.",
+                "LINKED": "linked"
+            },
+            "KIND": {
+                "PARENT": "is a child of",
+                "CHILD": "is the parent of",
+                "SCHEDULED_BY": "is scheduled by",
+                "SCHEDULES": "schedules",
+                "DUPLICATES": "duplicates",
+                "RELATES_TO": "relates to"
+            },
+            "ERROR": {
+                "HAS_PARENT": "#{{id}} already has a parent, #{{parent}}. Remove that relation first, in the detail of #{{id}}.",
+                "PARENT_CONFLICT": "The parent was changed in the meantime. Try again.",
+                "LINKED": "#{{id}} is already linked this way.",
+                "TREE_LOOP": "#{{id}} cannot be linked this way, because parents and children would form a loop.",
+                "SCHEDULE_LOOP": "#{{id}} cannot be linked this way. Scheduling must not form a loop or join a task with its own parent or child.",
+                "FAILED": "The relation could not be saved. Try again."
+            }
         }
     },
     "CONFIRM": "Confirm",

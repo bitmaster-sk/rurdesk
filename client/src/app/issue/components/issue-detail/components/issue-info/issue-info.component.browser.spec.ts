@@ -17,6 +17,7 @@ import { MrDiffApi } from 'src/app/issue/api/mr-diff.api.service';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { IssueApi } from '../../../../api/issue.api.service';
 import { Issue } from '../../../../model/issue.model';
+import { IssueCreateService } from '../../../../service/issue-create.service';
 import { IssueInfoComponent } from './issue-info.component';
 import { CiStatus, MrState, MrStatus } from 'src/app/project/model/git-integration.model';
 import { MrStatusNotice } from 'src/app/shared/notice/model/mr-status-notice.model';
@@ -333,12 +334,12 @@ describe('IssueInfoComponent — summary task', () => {
 });
 
 describe('IssueInfoComponent — "New task" menu action', () => {
-    let navigate: ReturnType<typeof vi.fn>;
+    let openCreate: ReturnType<typeof vi.fn>;
     let canCreateIssue: ReturnType<typeof signal<boolean>>;
     let canDeleteIssue: ReturnType<typeof signal<boolean>>;
 
     beforeEach(async () => {
-        navigate = vi.fn();
+        openCreate = vi.fn();
         canCreateIssue = signal(true);
         canDeleteIssue = signal(true);
         await TestBed.configureTestingModule({
@@ -371,7 +372,7 @@ describe('IssueInfoComponent — "New task" menu action', () => {
                     useValue: { loadStatus$: vi.fn(() => NEVER), load$: () => NEVER }
                 },
                 { provide: GitIntegrationApi, useValue: { loadOne$: vi.fn(() => NEVER) } },
-                { provide: Router, useValue: { navigate } },
+                { provide: IssueCreateService, useValue: { open: openCreate } },
                 { provide: NoticeService, useValue: { mrStatus$: NEVER } },
                 {
                     provide: TrackerService,
@@ -383,7 +384,7 @@ describe('IssueInfoComponent — "New task" menu action', () => {
             .compileComponents();
     });
 
-    it('includes a "New task" item that navigates to /project/{id}/issue/0', () => {
+    it('includes a "New task" item that opens the new-task dialog', () => {
         const fixture = TestBed.createComponent(IssueInfoComponent);
         fixture.componentRef.setInput('issue', ISSUE);
         fixture.detectChanges();
@@ -392,10 +393,10 @@ describe('IssueInfoComponent — "New task" menu action', () => {
         const newTask = actions.find(a => a.labelKey === 'COMMAND.ACTION.CREATE_ISSUE');
         expect(newTask).toBeDefined();
         newTask!.command!();
-        expect(navigate).toHaveBeenCalledWith(['/project', 7, 'issue', 0]);
+        expect(openCreate).toHaveBeenCalledWith({ idProject: 7 });
     });
 
-    it('includes a "Clone task" item that navigates to /project/{id}/issue/0 with cloneSource state', () => {
+    it('includes a "Clone task" item that opens the new-task dialog with the source', () => {
         const fixture = TestBed.createComponent(IssueInfoComponent);
         fixture.componentRef.setInput('issue', ISSUE);
         fixture.detectChanges();
@@ -405,9 +406,7 @@ describe('IssueInfoComponent — "New task" menu action', () => {
         expect(clone).toBeDefined();
         expect(clone!.icon).toBe('copy');
         clone!.command!();
-        expect(navigate).toHaveBeenCalledWith(['/project', 7, 'issue', 0], {
-            state: { cloneSource: ISSUE }
-        });
+        expect(openCreate).toHaveBeenCalledWith({ idProject: 7, cloneSource: ISSUE });
     });
 
     it('omits the "Clone task" item when canCreateIssue() is false', () => {

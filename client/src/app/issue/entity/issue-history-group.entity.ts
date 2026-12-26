@@ -38,4 +38,11 @@ export interface HistoryTag {
 export type HistoryRow =
     | { kind: 'description' }
     | { kind: 'tags'; labelKey: string; added: HistoryTag[]; removed: HistoryTag[] }
+    | {
+          kind: 'relation';
+          labelKey: string;
+          isAdded: boolean;
+          idIssuePublic: number;
+          title: string;
+      }
     | { kind: 'value'; labelKey: string; oldValue: HistoryValue; newValue: HistoryValue };

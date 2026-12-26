@@ -1,4 +1,6 @@
+import { NoticeAction } from 'src/app/shared/notice/constant/notice-action.enum';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { Fixtures } from 'src/testing/fixtures';
 import { createTableFixture } from './table-testbed.helper';
 
 describe('IssueTableComponent.onRelationModeChange (TestBed)', () => {
@@ -181,5 +183,71 @@ describe('IssueTableComponent stored relation preferences (TestBed)', () => {
         localStorage.setItem('issue-relation-ask-lag', 'nonsense');
         const { comp } = await createTableFixture();
         expect(comp.isAskLag()).toBe(true);
+    });
+});
+
+describe('IssueTableComponent relation notices (TestBed)', () => {
+    let comp: any;
+    let mocks: any;
+
+    const notice = (idProject: number) => ({ payload: [Fixtures.relation({ idProject })] });
+
+    beforeEach(async () => {
+        localStorage.clear();
+        const result = await createTableFixture();
+        comp = result.comp;
+        mocks = result.mocks;
+        comp.onToggleRelations(5);
+        comp.onToggleRelations(6);
+        comp.onToggleRelations(6);
+        mocks.issueTableServiceMock.loadRelationsFor.mockClear();
+        mocks.issueFilterStoreMock.refresh.mockClear();
+        vi.useFakeTimers();
+    });
+
+    afterEach(() => vi.useRealTimers());
+
+    it('refreshes the list once and then the expanded rows', () => {
+        mocks.relationNotice$.next(notice(10));
+        mocks.relationNotice$.next(notice(10));
+        vi.advanceTimersByTime(1000);
+
+        expect(mocks.issueFilterStoreMock.refresh).toHaveBeenCalledOnce();
+        expect(mocks.issueTableServiceMock.loadRelationsFor).toHaveBeenCalledExactlyOnceWith(10, 5);
+    });
+
+    it('loads the relations of a collapsed row again when it is expanded', () => {
+        mocks.relationNotice$.next(notice(10));
+        vi.advanceTimersByTime(1000);
+        mocks.issueTableServiceMock.loadRelationsFor.mockClear();
+        comp.onToggleRelations(6);
+
+        expect(mocks.issueTableServiceMock.loadRelationsFor).toHaveBeenCalledExactlyOnceWith(10, 6);
+    });
+
+    it('ignores the relations of another project', () => {
+        mocks.relationNotice$.next(notice(11));
+        vi.advanceTimersByTime(1000);
+
+        expect(mocks.issueFilterStoreMock.refresh).not.toHaveBeenCalled();
+        expect(mocks.issueTableServiceMock.loadRelationsFor).not.toHaveBeenCalled();
+    });
+
+    it('shows the current state of related tasks after a task changes', () => {
+        mocks.issueNotice$.next({ payload: { idIssuePublic: 9, idProject: 10 } });
+        vi.advanceTimersByTime(1000);
+
+        expect(mocks.issueFilterStoreMock.refresh).toHaveBeenCalledOnce();
+        expect(mocks.issueTableServiceMock.loadRelationsFor).toHaveBeenCalledExactlyOnceWith(10, 5);
+    });
+
+    it('does not ask for the relations of a deleted task', () => {
+        mocks.issueNotice$.next({
+            action: NoticeAction.Delete,
+            payload: { idIssuePublic: 5, idProject: 10 }
+        });
+        vi.advanceTimersByTime(1000);
+
+        expect(mocks.issueTableServiceMock.loadRelationsFor).not.toHaveBeenCalled();
     });
 });

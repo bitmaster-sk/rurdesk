@@ -1,5 +1,5 @@
 import { TestBed } from '@angular/core/testing';
-import { of, EMPTY } from 'rxjs';
+import { BehaviorSubject, of, EMPTY, Subject } from 'rxjs';
 import { Component, input, output } from '@angular/core';
 import { TranslateModule } from '@ngx-translate/core';
 import { provideRouter } from '@angular/router';
@@ -171,7 +171,7 @@ export function configureGanttTestBed(
     const relations = overrides.relations ?? [];
 
     const ganttServiceMock = {
-        data$: of({
+        data$: new BehaviorSubject({
             scheduledTasks: tasks,
             backlogTasks: [] as ExtendedIssue[],
             contextTasks: overrides.contextTasks ?? [],
@@ -270,7 +270,7 @@ export function configureGanttTestBed(
     };
     const ganttOrderApiMock = { reorder$: vi.fn(() => mockSub()) };
     const toastMock = { showError: vi.fn() };
-    const noticeServiceMock = { show: vi.fn(), relation$: EMPTY, issue$: EMPTY };
+    const noticeServiceMock = { show: vi.fn(), relation$: new Subject<any>(), issue$: EMPTY };
 
     const listStateMock = {
         restoreFilter: vi.fn((): unknown => null),

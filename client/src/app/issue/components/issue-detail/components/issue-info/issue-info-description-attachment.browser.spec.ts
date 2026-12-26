@@ -21,7 +21,13 @@ import { SeverityStore } from 'src/app/severity/store/severity.store';
 import { SecDurationPipe } from 'src/app/shared/duration/sec-duration.pipe';
 import { StateStore } from 'src/app/state/store/state.store';
 import { UiModule } from 'src/app/ui/ui.module';
-import { MessageBodyStub, TablerIconStub, TagInputStub } from 'src/testing/stubs';
+import {
+    IssueBreadcrumbStub,
+    IssueRelationsPanelStub,
+    MessageBodyStub,
+    TablerIconStub,
+    TagInputStub
+} from 'src/testing/stubs';
 import { IssueInfoComponent } from './issue-info.component';
 
 abstract class ValueAccessorStub implements ControlValueAccessor {
@@ -73,6 +79,7 @@ class DescriptionEditorStub extends ValueAccessorStub {
     ]
 })
 class IssueTypeDropdownStub extends ValueAccessorStub {
+    public readonly inputId = input('');
     public readonly issueTypes = input<unknown>(null);
 }
 
@@ -89,6 +96,7 @@ class IssueTypeDropdownStub extends ValueAccessorStub {
     ]
 })
 class StateDropdownStub extends ValueAccessorStub {
+    public readonly inputId = input('');
     public readonly states = input<unknown>(null);
 }
 
@@ -105,6 +113,7 @@ class StateDropdownStub extends ValueAccessorStub {
     ]
 })
 class SeverityDropdownStub extends ValueAccessorStub {
+    public readonly inputId = input('');
     public readonly severities = input<unknown>(null);
 }
 
@@ -126,6 +135,7 @@ class UserDropdownStub extends ValueAccessorStub {
 
 @Component({ selector: 'app-tracker', template: '', standalone: true })
 class TrackerStub {
+    public readonly inputId = input('');
     public readonly issue = input<unknown>(null);
     public readonly project = input<unknown>(null);
     public readonly trackAdded = output<unknown>();
@@ -136,6 +146,8 @@ class IssueCustomFieldsStub {
     public readonly issue = input<unknown>(null);
     public readonly project = input<unknown>(null);
     public readonly isNewIssue = input(false);
+    public readonly idPrefix = input('');
+    public readonly edited = output<void>();
     public readonly valuesChange = output<unknown>();
     public readonly missingRequiredChange = output<boolean>();
 }
@@ -197,6 +209,8 @@ async function render(issue: Issue): Promise<ComponentFixture<IssueInfoComponent
             TrackerStub,
             IssueCustomFieldsStub,
             QualityPanelStub,
+            IssueRelationsPanelStub,
+            IssueBreadcrumbStub,
             IssueParticipantsStub,
             IssueWikiPanelStub,
             TagInputStub
@@ -258,15 +272,11 @@ describe('IssueInfoComponent description attachments', () => {
 
     it('does not save a new task while a description file is uploading', async () => {
         const fixture = await render(NEW);
-        const save = (fixture.nativeElement as HTMLElement).querySelector(
-            '[data-testid="issue-create-save"] button'
-        ) as HTMLButtonElement;
-        expect(save.disabled).toBe(false);
+        expect(fixture.componentInstance.canCreate()).toBe(true);
 
         descriptionEditor(fixture).isUploading.set(true);
-        fixture.detectChanges();
 
-        expect(save.disabled).toBe(true);
+        expect(fixture.componentInstance.canCreate()).toBe(false);
     });
 
     it('keeps the description editor open until its upload has finished', async () => {

@@ -65,7 +65,7 @@ let nextDialogId = 0;
                                 type="button"
                                 class="ui-dialog__close"
                                 [attr.aria-label]="'SHARED.CLOSE' | translate"
-                                (click)="close()"
+                                (click)="requestClose()"
                             >
                                 <tabler-icon icon="x" [size]="18" />
                             </button>
@@ -97,6 +97,8 @@ export class UiDialogComponent implements OnDestroy {
     public readonly closeOnEscape = input(true, { transform: booleanAttribute });
     /** Backdrop click closes. Default false, so a stray click can't discard a form. */
     public readonly dismissable = input(false, { transform: booleanAttribute });
+    /** Asked before `×`, Escape and the backdrop close the dialog; `false` keeps it open. */
+    public readonly canClose = input<() => boolean>();
     public readonly width = input<string>();
     public readonly height = input<string>();
     public readonly panelClass = input<string>('');
@@ -148,6 +150,12 @@ export class UiDialogComponent implements OnDestroy {
         }
     }
 
+    protected requestClose(): void {
+        if (this.canClose()?.() ?? true) {
+            this.close();
+        }
+    }
+
     private attach(): void {
         if (this.overlayRef) {
             return;
@@ -175,7 +183,7 @@ export class UiDialogComponent implements OnDestroy {
 
         this.overlayRef.backdropClick().subscribe(() => {
             if (this.dismissable()) {
-                this.close();
+                this.requestClose();
             }
         });
         this.overlayRef.keydownEvents().subscribe(event => {
@@ -187,7 +195,7 @@ export class UiDialogComponent implements OnDestroy {
                 this.closable() &&
                 this.closeOnEscape()
             ) {
-                this.close();
+                this.requestClose();
             }
         });
     }

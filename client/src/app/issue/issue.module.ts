@@ -7,6 +7,7 @@ import { IssueSearchCommandProvider } from './command/issue-search.command-provi
 import { TrackerCommandProvider } from './command/tracker.command-provider';
 import { IssueRoutingModule } from './issue-routing.module';
 import { IssueDetailPage } from './components/issue-detail/issue-detail.page';
+import { IssueCreateDialogComponent } from './components/issue-create-dialog/issue-create-dialog.component';
 import { IssueInfoComponent } from './components/issue-detail/components/issue-info/issue-info.component';
 import { FormsModule, ReactiveFormsModule } from '@angular/forms';
 import { MessageModule } from '../message/message.module';
@@ -67,6 +68,10 @@ import { MrLinkPickerComponent } from './components/issue-detail/components/mr-l
 import { AnchorReplyCardComponent } from './components/issue-detail/components/anchor-reply-card/anchor-reply-card.component';
 import { AnchorThreadComponent } from './components/issue-detail/components/anchor-thread/anchor-thread.component';
 import { IssueParticipantsComponent } from './components/issue-detail/components/issue-participants/issue-participants.component';
+import { IssueBreadcrumbComponent } from './components/issue-detail/components/issue-breadcrumb/issue-breadcrumb.component';
+import { IssueRelationsPanelComponent } from './components/issue-detail/components/issue-relations-panel/issue-relations-panel.component';
+import { RelationDialogComponent } from './components/issue-detail/components/relation-dialog/relation-dialog.component';
+import { RelationFieldsComponent } from './components/relation-fields/relation-fields.component';
 import { IssueWikiPanelComponent } from './components/issue-detail/components/issue-wiki-panel/issue-wiki-panel.component';
 import { BaseChartDirective } from 'ng2-charts';
 import { SprintChartsBandComponent } from './components/sprint-charts-band/sprint-charts-band.component';
@@ -80,6 +85,7 @@ import { AgentModule } from '../agent/agent.module';
         IssuePage,
         IssueDetailPage,
         IssueInfoComponent,
+        IssueCreateDialogComponent,
         IssueTableComponent,
         IssueKanbanComponent,
         IssueCalendarComponent,
@@ -125,6 +131,10 @@ import { AgentModule } from '../agent/agent.module';
         AnchorThreadComponent,
         IssueParticipantsComponent,
         IssueWikiPanelComponent,
+        IssueRelationsPanelComponent,
+        IssueBreadcrumbComponent,
+        RelationDialogComponent,
+        RelationFieldsComponent,
         SavedViewMenuComponent,
         BulkEditButtonComponent,
         BulkEditDialogComponent,

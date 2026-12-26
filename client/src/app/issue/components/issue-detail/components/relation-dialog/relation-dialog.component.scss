@@ -1,0 +1,91 @@
+.relation-dialog__body {
+    display: flex;
+    flex-direction: column;
+    gap: var(--ui-space);
+}
+
+.relation-dialog__hits {
+    height: 13rem;
+    overflow-y: auto;
+    border: 1px solid var(--ui-color-border);
+    border-radius: var(--ui-radius-md);
+}
+
+.relation-dialog__hit {
+    display: flex;
+    align-items: center;
+    gap: var(--ui-space);
+    width: 100%;
+    min-height: 38px;
+    padding: 0 var(--ui-space);
+    border: 0;
+    background: none;
+    color: inherit;
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+    --ui-focus-ring-offset: calc(-1 * var(--ui-focus-ring-width));
+
+    &:hover:enabled {
+        background: var(--ui-color-content-hover);
+    }
+
+    &[aria-selected='true'],
+    &[aria-selected='true']:hover:enabled {
+        background: var(--ui-color-highlight);
+    }
+
+    &:disabled {
+        color: var(--ui-color-text-muted);
+        cursor: default;
+    }
+
+    > * {
+        flex: none;
+    }
+}
+
+.relation-dialog__id {
+    color: var(--ui-color-text-muted);
+    font-variant-numeric: tabular-nums;
+}
+
+.relation-dialog__hit > .relation-dialog__name {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.relation-dialog__empty {
+    margin: 0;
+    padding: var(--ui-space);
+    color: var(--ui-color-text-muted);
+}
+
+.relation-dialog__error {
+    display: flex;
+    gap: var(--ui-space-s);
+    margin: 0;
+    color: var(--ui-red-700);
+    font-size: var(--font-size-s);
+
+    tabler-icon {
+        flex: none;
+    }
+}
+
+@media (max-width: 768px) {
+    .relation-dialog__hit {
+        min-height: 48px;
+    }
+
+    .relation-dialog__body input {
+        min-height: 44px;
+    }
+
+    ::ng-deep .ui-dialog.relation-dialog .ui-dialog__footer .ui-button {
+        min-height: 44px;
+    }
+}

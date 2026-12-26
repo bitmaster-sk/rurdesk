@@ -83,6 +83,7 @@ function buildService(issues: Issue[], relations: ReadIssueRelationDto[] = []): 
 
 function relation(fromId: number, toId: number, label: string): ReadIssueRelationDto {
     return {
+        idProject: 1,
         idIssueRelation: 99,
         relationType: IssueRelationType.Schedule,
         relationSubType: null,
@@ -189,11 +190,27 @@ describe('IssueTableService — refresh keeps loaded pages', () => {
                     }
                 },
                 { provide: IssueFilterStore, useValue: store },
-                { provide: IssueRelationApi, useValue: { loadForIssue$: () => of([]) } }
+                {
+                    provide: IssueRelationApi,
+                    useValue: { loadForIssue$: () => of([relation(2, 3, 'child')]) }
+                }
             ]
         });
         return runInInjectionContext(injector, () => new IssueTableService());
     }
+
+    it('keeps the relations of the expanded rows on refresh', () => {
+        const store = new IssueFilterStore();
+        const page = { items: issues(3), nextCursor: null, total: 3 };
+        const svc = buildWithStore(store, () => page, []);
+        store.setInitialFilter(initialFilter());
+        svc.loadRelationsFor(1, 2);
+        expect(svc.rows()[1].relations).toHaveLength(1);
+
+        store.refresh();
+
+        expect(svc.rows()[1].relations).toHaveLength(1);
+    });
 
     it('refetches the loaded window on refresh instead of resetting to page 1', () => {
         const store = new IssueFilterStore();

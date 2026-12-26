@@ -145,8 +145,8 @@ test('a definition change reaches open clients over the websocket', async ({
 
 // Scenario:
 // - log in and create a project with a required number field "impact"
-// - open the new task form and fill everything except the custom field
-// - assert the field is marked required and Save stays disabled
+// - open the new task dialog and fill everything except the custom field
+// - assert the field is marked required and Create stays disabled
 // - fill the field, save, and assert the value is on the created task after a reload
 test('a required field blocks creating a task until it is filled', async ({
     page,
@@ -166,24 +166,26 @@ test('a required field blocks creating a task until it is filled', async ({
 
     await page.goto(`/project/${idProject}/issue/view/table`);
     await page.getByRole('button', { name: /add task/i }).click();
-    await page.waitForURL(`**/project/${idProject}/issue/0`);
 
-    await page.locator('input[formcontrolname="title"]').fill(ISSUE_TITLE);
-    await page.locator('app-message-editor [contenteditable="true"]').fill(DESCRIPTION);
-    await page.locator('input[formcontrolname="title"]').blur();
-    await Interaction.pickOption(page, '#issue-state', 'New');
-    await Interaction.pickOption(page, '#issue-severity', 'Medium');
+    await Interaction.fillNewIssue(page, {
+        title: ISSUE_TITLE,
+        description: DESCRIPTION,
+        state: 'New',
+        severity: 'Medium'
+    });
 
-    const save = page.getByRole('button', { name: 'Save', exact: true });
-    await expect(page.locator('label[for="cf-impact"]')).toHaveClass(/required/);
-    await expect(save).toBeDisabled();
+    const create = Interaction.newIssueDialog(page).getByRole('button', {
+        name: 'Create',
+        exact: true
+    });
+    await expect(page.locator('label[for="new-cf-impact"]')).toHaveClass(/required/);
+    await expect(create).toBeDisabled();
 
-    await page.locator('#cf-impact').fill('7');
-    await page.locator('#cf-impact').blur();
-    await expect(save).toBeEnabled();
+    await page.locator('#new-cf-impact').fill('7');
+    await page.locator('#new-cf-impact').blur();
+    await expect(create).toBeEnabled();
 
-    await save.click();
-    await page.waitForURL(/\/issue\/[1-9]\d*$/);
+    await Interaction.submitNewIssue(page);
 
     await page.reload();
     await expect(page.locator('#cf-impact')).toHaveValue('7');
@@ -234,7 +236,7 @@ test('a task older than the rule stays editable and says why the field is empty'
 
 // Scenario:
 // - log in and create a project with a required number field carrying a default
-// - open the new task form and assert the field is already filled with the default
+// - open the new task dialog and assert the field is already filled with the default
 // - fill in title, description, state and severity and save
 // - assert the created task kept the default after a reload
 test('a default value prefills a new task and satisfies the required rule', async ({
@@ -256,19 +258,21 @@ test('a default value prefills a new task and satisfies the required rule', asyn
 
     await page.goto(`/project/${idProject}/issue/view/table`);
     await page.getByRole('button', { name: /add task/i }).click();
-    await page.waitForURL(`**/project/${idProject}/issue/0`);
-    await expect(page.locator('#cf-impact')).toHaveValue('7');
+    await expect(page.locator('#new-cf-impact')).toHaveValue('7');
 
-    await page.locator('input[formcontrolname="title"]').fill(ISSUE_TITLE);
-    await page.locator('app-message-editor [contenteditable="true"]').fill(DESCRIPTION);
-    await page.locator('input[formcontrolname="title"]').blur();
-    await Interaction.pickOption(page, '#issue-state', 'New');
-    await Interaction.pickOption(page, '#issue-severity', 'Medium');
+    await Interaction.fillNewIssue(page, {
+        title: ISSUE_TITLE,
+        description: DESCRIPTION,
+        state: 'New',
+        severity: 'Medium'
+    });
 
-    const save = page.getByRole('button', { name: 'Save', exact: true });
-    await expect(save).toBeEnabled();
-    await save.click();
-    await page.waitForURL(/\/issue\/[1-9]\d*$/);
+    const create = Interaction.newIssueDialog(page).getByRole('button', {
+        name: 'Create',
+        exact: true
+    });
+    await expect(create).toBeEnabled();
+    await Interaction.submitNewIssue(page);
 
     await page.reload();
     await expect(page.locator('#cf-impact')).toHaveValue('7');

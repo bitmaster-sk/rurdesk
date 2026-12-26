@@ -22,7 +22,8 @@ import { CommandPaletteService } from 'src/app/core/command/command-palette.serv
 import { NoticeAction } from 'src/app/shared/notice/constant/notice-action.enum';
 import { NoticeService } from 'src/app/shared/notice/notice.service';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
-import { first, map, switchMap } from 'rxjs/operators';
+import { Subject } from 'rxjs';
+import { debounceTime, filter, first, map, switchMap } from 'rxjs/operators';
 import { UiViewportService } from 'src/app/ui/service/ui-viewport.service';
 import { AclStore } from 'src/app/project/store/acl.store';
 import { IssueTableFilter } from '../../util/issue-table-filter';
@@ -56,10 +57,13 @@ import { IssueLastViewStorage } from '../../util/issue-last-view.storage';
 import { IssueSelectionStore, SelectionResult } from '../../store/issue-selection.store';
 import { SelectionLimitToastService } from '../../service/selection-limit-toast.service';
 import { SelectionClick } from '../../util/selection-click';
+import { IssueCreateService } from '../../service/issue-create.service';
 import {
     STORAGE_KEY_RELATION_MODE,
     STORAGE_KEY_RELATION_ASK_LAG
 } from './constants/table-storage-keys';
+
+const RELATIONS_DELAY_MS = 300;
 
 @Component({
     selector: 'app-issue-table',
@@ -94,6 +98,7 @@ export class IssueTableComponent implements OnInit, AfterViewInit, OnDestroy {
     private readonly savedViewApply = inject(SavedViewApplyService);
     protected readonly selection = inject(IssueSelectionStore);
     protected readonly aclStore = inject(AclStore);
+    protected readonly issueCreate = inject(IssueCreateService);
     protected readonly isPhone = inject(UiViewportService).isPhone;
     protected readonly project$ = this.projectStore.project$;
 
@@ -228,6 +233,8 @@ export class IssueTableComponent implements OnInit, AfterViewInit, OnDestroy {
     // Rows whose relations have already been lazily fetched (avoids refetching on re-expand).
     private readonly relationsLoaded = new Set<number>();
 
+    private readonly relationsChanged$ = new Subject<void>();
+
     // Lag dialog
     public showLagDialog = signal(false);
 
@@ -306,7 +313,21 @@ export class IssueTableComponent implements OnInit, AfterViewInit, OnDestroy {
             }
             this.markPulsed(notice.payload?.idIssuePublic);
             this.issueFilterStore.refresh();
+            this.relationsChanged$.next();
         });
+        this.noticeService.relation$
+            .pipe(
+                filter(notice => notice.payload.some(rel => rel.idProject === this.idProject)),
+                debounceTime(RELATIONS_DELAY_MS),
+                takeUntilDestroyed(this.destroyRef)
+            )
+            .subscribe(() => {
+                this.issueFilterStore.refresh();
+                this.reloadRelations();
+            });
+        this.relationsChanged$
+            .pipe(debounceTime(RELATIONS_DELAY_MS), takeUntilDestroyed(this.destroyRef))
+            .subscribe(() => this.reloadRelations());
     }
 
     // Rows that just changed (own edit or live update from a teammate) — they get
@@ -419,6 +440,10 @@ export class IssueTableComponent implements OnInit, AfterViewInit, OnDestroy {
 
     private forgetDeleted(idIssuePublic: number): void {
         this.selection.remove(idIssuePublic);
+        this.relationsLoaded.delete(idIssuePublic);
+        this.idsExtendedIssue.update(
+            ids => new Set([...ids].filter(idExtended => idExtended !== idIssuePublic))
+        );
         this.bulkEditIssues.update(issues => {
             const left = issues?.filter(issue => issue.idIssuePublic !== idIssuePublic) ?? [];
             return left.length > 0 ? left : null;
@@ -548,6 +573,16 @@ export class IssueTableComponent implements OnInit, AfterViewInit, OnDestroy {
         if (willExpand && this.idProject !== null && !this.relationsLoaded.has(idIssuePublic)) {
             this.relationsLoaded.add(idIssuePublic);
             this.issueTableService.loadRelationsFor(this.idProject, idIssuePublic);
+        }
+    }
+
+    private reloadRelations(): void {
+        const { idProject } = this;
+        if (idProject === null) return;
+        this.relationsLoaded.clear();
+        for (const idIssuePublic of this.idsExtendedIssue()) {
+            this.relationsLoaded.add(idIssuePublic);
+            this.issueTableService.loadRelationsFor(idProject, idIssuePublic);
         }
     }
 

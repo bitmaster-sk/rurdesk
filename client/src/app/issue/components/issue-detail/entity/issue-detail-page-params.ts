@@ -1,4 +1,4 @@
 export interface IssueDetailPageParams {
     idProject: number;
-    idIssuePublic: number | null;
+    idIssuePublic: number;
 }

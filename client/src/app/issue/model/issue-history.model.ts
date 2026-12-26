@@ -13,6 +13,13 @@ export interface IssueHistory {
     createAt: string;
 }
 
+/** The value of a relation change. */
+export interface HistoryRelation {
+    label: string;
+    idIssuePublic: number;
+    title: string;
+}
+
 export interface IssueHistoryUser {
     idUser: number;
     name: string;

@@ -69,6 +69,7 @@ function makeIssue(id: number, scheduledAt: string): Issue {
 
 function makeRelation(fromId: number, toId: number): ReadIssueRelationDto {
     return {
+        idProject: 1,
         idIssueRelation: fromId * 100 + toId,
         relationType: IssueRelationType.Schedule,
         relationSubType: null,

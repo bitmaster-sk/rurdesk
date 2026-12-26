@@ -1,5 +1,5 @@
 import { TestBed } from '@angular/core/testing';
-import { of, EMPTY, Subject } from 'rxjs';
+import { of, Subject } from 'rxjs';
 import { Component, input, output } from '@angular/core';
 import { TranslateModule } from '@ngx-translate/core';
 import { FormsModule } from '@angular/forms';
@@ -122,6 +122,7 @@ export interface TableMocks {
     hotkeysMock: any;
     listStateMock: any;
     issueNotice$: Subject<any>;
+    relationNotice$: Subject<any>;
 }
 
 export function configureTableTestBed(): TableMocks {
@@ -149,6 +150,7 @@ export function configureTableTestBed(): TableMocks {
     };
 
     const issueNotice$ = new Subject<any>();
+    const relationNotice$ = new Subject<any>();
 
     const projectStoreMock = {
         project$: of({ idProject: 10 })
@@ -214,7 +216,7 @@ export function configureTableTestBed(): TableMocks {
             { provide: CommandPaletteService, useValue: commandPaletteMock },
             {
                 provide: NoticeService,
-                useValue: { show: vi.fn(), relation$: EMPTY, issue$: issueNotice$ }
+                useValue: { show: vi.fn(), relation$: relationNotice$, issue$: issueNotice$ }
             },
             { provide: ToastNotificationService, useValue: { showError: vi.fn() } },
             { provide: SavedViewApplyService, useValue: { markUrl: vi.fn() } },
@@ -242,7 +244,8 @@ export function configureTableTestBed(): TableMocks {
         commandPaletteMock,
         hotkeysMock,
         listStateMock,
-        issueNotice$
+        issueNotice$,
+        relationNotice$
     };
 }
 

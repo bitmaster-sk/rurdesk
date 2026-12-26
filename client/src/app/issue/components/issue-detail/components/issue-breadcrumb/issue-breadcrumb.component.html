@@ -1,0 +1,21 @@
+@if (path().length > 0) {
+    <nav
+        class="crumbs"
+        data-testid="issue-breadcrumb"
+        [attr.aria-label]="'ISSUE.RELATIONS.PATH' | translate"
+    >
+        <tabler-icon icon="corner-left-up" [size]="14" />
+        @for (ref of path(); track ref.idIssuePublic; let isFirst = $first) {
+            @if (!isFirst) {
+                <tabler-icon icon="chevron-right" [size]="12" />
+            }
+            <a
+                class="crumbs__link"
+                [routerLink]="['/project', idProject(), 'issue', ref.idIssuePublic]"
+            >
+                <b>#{{ ref.idIssuePublic }}</b>
+                <span class="crumbs__title">{{ ref.title }}</span>
+            </a>
+        }
+    </nav>
+}

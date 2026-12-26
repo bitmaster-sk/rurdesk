@@ -1,0 +1,212 @@
+:host {
+    display: block;
+}
+
+.relations {
+    overflow: hidden;
+    border: 1px solid var(--ui-color-border);
+    border-radius: var(--ui-radius-md);
+
+    &__top {
+        display: flex;
+        align-items: center;
+        background: var(--ui-color-canvas);
+    }
+
+    &__header {
+        display: flex;
+        flex: 1;
+        align-items: center;
+        gap: var(--ui-space);
+        min-width: 0;
+        padding: var(--ui-space) var(--ui-space-m);
+        cursor: pointer;
+        user-select: none;
+        --ui-focus-ring-offset: calc(-1 * var(--ui-focus-ring-width));
+    }
+
+    &__add {
+        margin-right: var(--ui-space-m);
+    }
+
+    &__chevron {
+        display: inline-flex;
+        color: var(--ui-color-text-muted);
+        transition: transform 0.15s ease;
+
+        &--collapsed {
+            transform: rotate(-90deg);
+        }
+    }
+
+    &__icon {
+        display: inline-flex;
+        flex-shrink: 0;
+        align-items: center;
+        justify-content: center;
+        width: 24px;
+        height: 24px;
+        border-radius: 999px;
+        background: var(--ui-color-primary-weak-border);
+        color: var(--ui-color-primary-strong);
+    }
+
+    &__title {
+        font-weight: 500;
+    }
+
+    &__count,
+    &__none {
+        color: var(--ui-color-text-muted);
+        font-size: var(--font-size-s);
+        font-variant-numeric: tabular-nums;
+    }
+
+    &__body {
+        display: flex;
+        flex-direction: column;
+        gap: var(--ui-space-l);
+        padding: var(--ui-space-m);
+    }
+
+    &__head {
+        display: flex;
+        align-items: center;
+        gap: var(--ui-space);
+        margin-bottom: var(--ui-space-xs);
+    }
+
+    &__group-title {
+        margin: 0;
+        font-size: var(--font-size-s);
+        font-weight: bold;
+    }
+
+    &__list {
+        margin: 0;
+        padding: 0;
+        list-style: none;
+    }
+
+    &__row {
+        display: flex;
+        align-items: center;
+        min-height: 34px;
+        border-bottom: 1px solid var(--ui-surface-200);
+
+        &:last-child {
+            border-bottom: 0;
+        }
+
+        ui-button {
+            flex: none;
+        }
+    }
+
+    &__link {
+        display: flex;
+        flex: 1 1 auto;
+        align-items: center;
+        gap: var(--ui-space);
+        min-width: 0;
+        min-height: 34px;
+        color: var(--ui-color-text);
+        text-decoration: none;
+
+        &:hover .relations__name {
+            color: var(--ui-color-primary);
+        }
+    }
+
+    &__id {
+        flex: none;
+        min-width: 2.6rem;
+        color: var(--ui-color-text-muted);
+        font-variant-numeric: tabular-nums;
+    }
+
+    &__name {
+        flex: 1 1 auto;
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    &__meta {
+        display: inline-flex;
+        flex: none;
+        align-items: center;
+        gap: var(--ui-space-xs);
+        color: var(--ui-color-text-muted);
+        font-size: var(--font-size-s);
+        white-space: nowrap;
+    }
+
+    &__state {
+        flex: none;
+        width: 6.4rem;
+    }
+
+    &__who {
+        display: inline-flex;
+        flex: none;
+        width: 1.4rem;
+    }
+}
+
+@media (max-width: 768px) {
+    .relations {
+        &__header {
+            min-height: 44px;
+        }
+
+        &__add {
+            margin-right: 0;
+        }
+
+        &__row,
+        &__link {
+            min-height: 48px;
+        }
+
+        &__row ui-button {
+            margin-right: calc(-1 * var(--ui-space-m));
+        }
+
+        &__id {
+            align-self: start;
+        }
+
+        &__link {
+            display: grid;
+            grid-template-columns: minmax(2.6rem, max-content) auto minmax(0, 1fr) 1.4rem;
+            align-content: center;
+            row-gap: var(--ui-space-xs);
+            padding-block: var(--ui-space-s);
+        }
+
+        &__name {
+            grid-column: 2 / 4;
+            white-space: normal;
+        }
+
+        &__state {
+            grid-area: 2 / 2;
+            width: auto;
+        }
+
+        &__meta {
+            grid-area: 2 / 3;
+        }
+
+        &__who {
+            grid-area: 1 / 4 / 3;
+        }
+
+        ui-button ::ng-deep .ui-button {
+            min-width: 44px;
+            min-height: 44px;
+        }
+    }
+}

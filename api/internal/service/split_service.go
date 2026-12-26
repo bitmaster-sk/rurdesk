@@ -9,6 +9,7 @@ import (
 	"github.com/bitmaster-sk/rurdesk/api/internal/extctx"
 	"github.com/bitmaster-sk/rurdesk/api/internal/model"
 	"github.com/bitmaster-sk/rurdesk/api/internal/repository"
+	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/spf13/viper"
@@ -23,6 +24,15 @@ type SplitService struct {
 	stateRepo            *repository.StateRepository
 	customFieldValueRepo *repository.CustomFieldValueRepository
 	hierarchy            *HierarchyRollupService
+	historySvc           *IssueHistoryService
+}
+
+// SplitResult holds everything an accepted split changed.
+type SplitResult struct {
+	Children []*model.Issue
+	// Relations holds the views of each new relation, in the order of Children.
+	Relations  [][]*model.ReadIssueRelationRes
+	Recomputed []int64
 }
 
 func NewSplitService(
@@ -33,6 +43,7 @@ func NewSplitService(
 	stateRepo *repository.StateRepository,
 	valueRepo *repository.CustomFieldValueRepository,
 	hierarchy *HierarchyRollupService,
+	historySvc *IssueHistoryService,
 ) *SplitService {
 	return &SplitService{
 		pool:                 pool,
@@ -42,6 +53,7 @@ func NewSplitService(
 		stateRepo:            stateRepo,
 		customFieldValueRepo: valueRepo,
 		hierarchy:            hierarchy,
+		historySvc:           historySvc,
 	}
 }
 
@@ -81,7 +93,7 @@ func (s *SplitService) Preview(ctx context.Context, idIssue int64, hint string) 
 }
 
 // Accept creates all child issues and hierarchy relations in a single transaction.
-func (s *SplitService) Accept(ctx context.Context, idProject, idIssue int64, children []model.ProposedIssue, createdBy int64) ([]*model.Issue, error) {
+func (s *SplitService) Accept(ctx context.Context, idProject, idIssue int64, children []model.ProposedIssue, createdBy int64) (*SplitResult, error) {
 	if len(children) == 0 {
 		return nil, errs.ErrBadRequest
 	}
@@ -108,9 +120,11 @@ func (s *SplitService) Accept(ctx context.Context, idProject, idIssue int64, chi
 		idDefaultState = &states[0].IdState
 	}
 
-	var created []*model.Issue
+	var result *SplitResult
 
 	txErr := extctx.RunInTx(ctx, s.pool, func(ctx context.Context) error {
+		result = &SplitResult{}
+		var relations []*model.IssueRelation
 		for _, child := range children {
 			estimated := int64(0)
 			if child.EstimatedMinutes != nil {
@@ -136,7 +150,7 @@ func (s *SplitService) Accept(ctx context.Context, idProject, idIssue int64, chi
 				return err
 			}
 
-			_, err = s.relRepo.InsertRelation(ctx, &model.IssueRelation{
+			relation, err := s.relRepo.InsertRelation(ctx, &model.IssueRelation{
 				IdProject:    idProject,
 				IdIssueFrom:  parent.IdIssue,
 				IdIssueTo:    inserted.IdIssue,
@@ -147,15 +161,31 @@ func (s *SplitService) Accept(ctx context.Context, idProject, idIssue int64, chi
 				return err
 			}
 
-			created = append(created, inserted)
+			result.Children = append(result.Children, inserted)
+			relations = append(relations, relation)
 		}
-		_, err := s.hierarchy.RecomputeFrom(ctx, []int64{parent.IdIssue})
-		return err
+		var err error
+		result.Recomputed, err = s.hierarchy.RecomputeFrom(ctx, []int64{parent.IdIssue})
+		if err != nil {
+			return err
+		}
+		idChange := uuid.New()
+		for _, relation := range relations {
+			views, err := s.relRepo.LoadRelationById(ctx, relation.IdIssueRelation)
+			if err != nil {
+				return err
+			}
+			if err := s.historySvc.RecordRelationAdded(ctx, createdBy, idChange, relation, views); err != nil {
+				return err
+			}
+			result.Relations = append(result.Relations, views)
+		}
+		return nil
 	})
 
 	if txErr != nil {
 		return nil, txErr
 	}
 
-	return created, nil
+	return result, nil
 }

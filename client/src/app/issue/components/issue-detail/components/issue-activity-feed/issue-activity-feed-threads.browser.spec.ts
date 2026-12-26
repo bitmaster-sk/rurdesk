@@ -178,7 +178,8 @@ describe('IssueActivityFeedComponent anchored threads (browser)', () => {
                         Message: messageNotices.asObservable(),
                         agentThinking$: NEVER,
                         wikiProposal$: NEVER,
-                        issue$: NEVER
+                        issue$: NEVER,
+                        relation$: NEVER
                     }
                 },
                 {
