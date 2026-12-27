@@ -17,6 +17,7 @@ const routes: Routes = [
         : [
               {
                   path: 'ui',
+                  resolve: { i18n: TranslateResolver },
                   loadChildren: () =>
                       import('./ui/gallery/ui-gallery.module').then(m => m.UiGalleryModule)
               }

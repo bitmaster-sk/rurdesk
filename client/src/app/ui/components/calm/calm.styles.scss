@@ -1,0 +1,23 @@
+// Global styles for ui-calm. Compiled globally (see ui.styles.scss).
+
+ui-calm {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.5rem;
+    padding: 0.75rem 0;
+    color: var(--ui-color-text-muted);
+}
+
+.ui-calm__icon {
+    flex-shrink: 0;
+    margin-top: 0.1rem;
+    color: var(--ui-surface-400);
+}
+
+ui-calm.ui-calm--good .ui-calm__icon {
+    color: var(--ui-green-700);
+}
+
+.ui-calm__text {
+    min-width: 0;
+}

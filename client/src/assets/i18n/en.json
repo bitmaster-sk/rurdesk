@@ -155,6 +155,17 @@
             "RELEASE_NOTES": "Release notes",
             "CHAT": "Chat"
         },
+        "STATE": {
+            "WORKING": "Working",
+            "WAITING": "Needs you",
+            "QUEUED": "Queued",
+            "PAUSED": "Paused",
+            "BLOCKED": "Blocked",
+            "FAILED": "Failed",
+            "IDLE": "Idle",
+            "OFFLINE": "Offline",
+            "DONE": "Done"
+        },
         "RUN_KIND": {
             "ISSUE": "Development",
             "RELEASE_NOTES": "Release notes"

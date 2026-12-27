@@ -1,0 +1,24 @@
+// Global styles for ui-empty. Compiled globally (see ui.styles.scss).
+
+ui-empty {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.75rem;
+    padding: 2.5rem 1rem;
+    color: var(--ui-color-text-muted);
+    text-align: center;
+}
+
+.ui-empty__icon {
+    color: var(--ui-surface-400);
+}
+
+.ui-empty__title {
+    color: var(--ui-color-text);
+    font-weight: 700;
+}
+
+.ui-empty__text:empty {
+    display: none;
+}

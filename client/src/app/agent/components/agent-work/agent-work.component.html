@@ -1,0 +1,30 @@
+<ng-template #heading let-item>
+    @if (item.number !== null) {
+        <b>#{{ item.number }}</b>
+    }
+    {{ item.title }}
+</ng-template>
+
+@if (work(); as item) {
+    <div class="agent-work__title">
+        @if (item.link) {
+            <a [routerLink]="item.link">
+                <ng-container *ngTemplateOutlet="heading; context: { $implicit: item }" />
+            </a>
+        } @else {
+            <ng-container *ngTemplateOutlet="heading; context: { $implicit: item }" />
+        }
+    </div>
+    <div class="agent-work__meta">
+        <app-agent-stages-bar [stages]="item.stages" />
+        <span class="agent-work__part agent-work__stage">{{ stageLabel() | translate }}</span>
+        @if (elapsed(); as time) {
+            <span class="agent-work__part agent-work__time">{{ time }}</span>
+        }
+        @if (item.reason) {
+            <span class="agent-work__part agent-work__reason">{{ item.reason }}</span>
+        }
+    </div>
+} @else {
+    <span class="agent-work__none">—</span>
+}

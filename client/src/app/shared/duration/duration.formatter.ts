@@ -26,6 +26,19 @@ export class DurationFormatter {
         return `${Math.floor(seconds / 60)}m ${seconds % 60}s`;
     }
 
+    /** At most two units; the seconds keep their width so a ticking time does not jump. */
+    public static elapsedToString(seconds: number): string {
+        const safe = Math.max(0, Math.floor(seconds));
+        if (safe < 60) {
+            return `${safe}s`;
+        }
+        const minutes = Math.floor(safe / 60);
+        if (minutes < 60) {
+            return `${minutes}m ${`${safe % 60}`.padStart(2, '0')}s`;
+        }
+        return `${Math.floor(minutes / 60)}h ${minutes % 60}m`;
+    }
+
     public static secondsToClock(seconds: number): string {
         const safe = Math.max(0, Math.floor(seconds));
         const parts = [Math.floor(safe / 3600), Math.floor((safe % 3600) / 60), safe % 60];
