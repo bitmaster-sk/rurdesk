@@ -20,8 +20,12 @@ export function applyTouchStyles(): () => void {
 }
 
 /** The visible controls inside `root` smaller than `min` px, named so a failing spec says which. */
-export function smallTargets(root: ParentNode, min = 36): string[] {
-    return [...root.querySelectorAll<HTMLElement>('button, a, [role="button"]')]
+export function smallTargets(
+    root: ParentNode,
+    min = 36,
+    selector = 'button, a, [role="button"]'
+): string[] {
+    return [...root.querySelectorAll<HTMLElement>(selector)]
         .filter(target => {
             const { width, height } = target.getBoundingClientRect();
             return width > 0 && height > 0 && (width < min || height < min);

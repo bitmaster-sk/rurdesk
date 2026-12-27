@@ -1,12 +1,26 @@
 import { TestBed } from '@angular/core/testing';
 import { ReactiveFormsModule } from '@angular/forms';
-import { TranslateModule } from '@ngx-translate/core';
+import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { of, throwError } from 'rxjs';
 import { ProjectSeverityComponent } from './project-severity.component';
 import { SeverityApi } from '../../api/severity.api.service';
 import { SeverityStore } from '../../store/severity.store';
 import { Project } from '../../../project/model/project.model';
 import { WindowService } from '../../../shared/window/window.service';
+import { SeverityModule } from '../../severity.module';
+import { page } from 'vitest/browser';
+import {
+    dragRow,
+    isShown,
+    overflowing,
+    tableRows,
+    textLines,
+    widthsAfterCancel
+} from 'src/testing/layout';
+import { smallTargets } from 'src/testing/touch';
+import en from 'src/assets/i18n/en.json';
+import 'src/styles.scss';
+import 'src/tailwind.css';
 
 /**
  * Delete flow (R-safe-state-severity-delete, task 6): click trash → fetch
@@ -143,5 +157,96 @@ describe('ProjectSeverityComponent delete flow (browser)', () => {
         expect(saved).toEqual([{ idProject: 10, name: 'P', color: '#000', idSeverityDefault: 3 }]);
         expect(saved[0]).not.toBe(input);
         expect(input.idSeverityDefault).toBe(2);
+    });
+});
+
+describe('ProjectSeverityComponent layout (browser)', () => {
+    const LONG =
+        'Waiting for the customer and for an_unbreakable_identifier_of_the_external_system';
+
+    async function render(width: number): Promise<HTMLElement> {
+        await page.viewport(width, 844);
+        TestBed.configureTestingModule({
+            imports: [SeverityModule, TranslateModule.forRoot()],
+            providers: [
+                {
+                    provide: SeverityApi,
+                    useValue: {
+                        load$: () =>
+                            of([
+                                { idSeverity: 1, idProject: 10, title: 'Blocker', color: '#f00' },
+                                { idSeverity: 2, idProject: 10, title: LONG, color: '#0f0' }
+                            ])
+                    }
+                },
+                { provide: SeverityStore, useValue: { load: vi.fn() } }
+            ]
+        });
+        TestBed.inject(TranslateService).setTranslation('en', en);
+        TestBed.inject(TranslateService).use('en');
+        const fixture = TestBed.createComponent(ProjectSeverityComponent);
+        fixture.componentRef.setInput('project', {
+            idProject: 10,
+            name: 'P',
+            idSeverityDefault: 1
+        });
+        fixture.detectChanges();
+        await fixture.whenStable();
+        fixture.detectChanges();
+        return fixture.nativeElement;
+    }
+
+    afterEach(() => page.viewport(1280, 800));
+
+    it.each([320, 390, 768])('shows list rows at %ipx', async width => {
+        const root = await render(width);
+
+        expect(overflowing(root)).toEqual([]);
+        expect(isShown(root.querySelector('thead'))).toBe(false);
+        expect(smallTargets(root, 44)).toEqual([]);
+        expect(smallTargets(root, 44, '.drag-handle, .ui-select-trigger')).toEqual([]);
+        expect(tableRows(root).map(textLines)).toEqual([['Blocker'], [LONG]]);
+    });
+
+    it('keeps the table on a desktop', async () => {
+        const root = await render(1280);
+
+        expect(isShown(root.querySelector('thead'))).toBe(true);
+        expect(root.querySelectorAll('thead th')).toHaveLength(4);
+        expect(Array.from(tableRows(root)[0].children).filter(isShown)).toHaveLength(4);
+    });
+
+    it('drags the list row as it looks in the list', async () => {
+        const root = await render(390);
+        const { preview, drop } = dragRow(tableRows(root)[0]);
+
+        expect(getComputedStyle(preview).display).toBe('flex');
+        expect(Array.from(preview.children).map(isShown)).toEqual(
+            Array.from(tableRows(root)[1].children).map(isShown)
+        );
+        drop();
+    });
+
+    it('releases the cell widths when a scroll takes the touch over', async () => {
+        const root = await render(390);
+
+        expect(widthsAfterCancel(tableRows(root)[0])).toEqual([]);
+    });
+
+    it('names the row in its buttons', async () => {
+        const root = await render(1280);
+        const buttons = Array.from(tableRows(root)[0].querySelectorAll('button'));
+
+        expect(buttons.map(button => button.getAttribute('aria-label'))).toEqual([
+            'Edit Blocker',
+            'Delete Blocker'
+        ]);
+    });
+
+    it('shows the color once in a list row', async () => {
+        const root = await render(390);
+        const circles = Array.from(tableRows(root)[0].querySelectorAll('app-severity-circle'));
+
+        expect(circles.filter(circle => isShown(circle.firstElementChild))).toHaveLength(1);
     });
 });

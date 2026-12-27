@@ -11,6 +11,7 @@ import { CdkDragDrop, CdkDragEnd, moveItemInArray } from '@angular/cdk/drag-drop
 import { Project } from 'src/app/project/model/project.model';
 import { I18nService } from 'src/app/shared/i18n/i18n.service';
 import { WindowService } from 'src/app/shared/window/window.service';
+import { UiViewportService } from 'src/app/ui/service/ui-viewport.service';
 import {
     DeleteMigrationOption,
     DeleteMigrationUsageItem
@@ -37,6 +38,7 @@ export class ProjectCustomFieldComponent implements OnInit {
     private readonly customFieldApi = inject(CustomFieldApi);
     private readonly sWindow = inject(WindowService);
     private readonly customFieldStore = inject(CustomFieldStore);
+    protected readonly isPhone = inject(UiViewportService).isPhone;
 
     public readonly project = input.required<Project>();
 
@@ -51,6 +53,15 @@ export class ProjectCustomFieldComponent implements OnInit {
 
     protected readonly archivedCount = computed(
         () => this.customFields().filter(field => !!field.archivedAt).length
+    );
+
+    private readonly isLoaded = signal(false);
+
+    /** What the overview says about this section; `null` until it is known. */
+    public readonly summary = computed(() =>
+        this.isLoaded()
+            ? String(this.customFields().filter(field => !field.archivedAt).length)
+            : null
     );
 
     protected readonly visibleCustomFields = computed(() => {
@@ -104,9 +115,10 @@ export class ProjectCustomFieldComponent implements OnInit {
     );
 
     public ngOnInit(): void {
-        this.customFieldStore
-            .customFieldsByProject$(this.project().idProject)
-            .subscribe(fields => this.customFields.set(fields));
+        this.customFieldStore.customFieldsByProject$(this.project().idProject).subscribe(fields => {
+            this.customFields.set(fields);
+            this.isLoaded.set(true);
+        });
         this.customFieldStore.load();
     }
 

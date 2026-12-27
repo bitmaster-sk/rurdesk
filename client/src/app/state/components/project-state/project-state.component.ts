@@ -25,6 +25,7 @@ import { filter, map } from 'rxjs/operators';
 import { StateStore } from '../../store/state.store';
 import { CdkDragDrop, CdkDragEnd, moveItemInArray } from '@angular/cdk/drag-drop';
 import { StateFormWindowComponent } from '../state-form-window/state-form-window.component';
+import { UiViewportService } from 'src/app/ui/service/ui-viewport.service';
 import { UiSaveState } from 'src/app/ui/components/save-status/save-status-chip.component';
 import {
     DeleteMigrationOption,
@@ -44,6 +45,7 @@ export class ProjectStateComponent implements OnInit, OnDestroy {
     private readonly stateApi = inject(StateApi);
     private readonly sWindow = inject(WindowService);
     private readonly stateStore = inject(StateStore);
+    protected readonly isPhone = inject(UiViewportService).isPhone;
 
     public readonly project = input.required<Project>();
     public readonly saveStatus = input<UiSaveState>(UiSaveState.Idle);
@@ -51,6 +53,13 @@ export class ProjectStateComponent implements OnInit, OnDestroy {
     public readonly defaultMigrated = output<Project>();
 
     protected readonly states = signal<IssueState[]>([]);
+    private readonly isLoaded = signal(false);
+
+    /** What the overview says about this section; `null` until it is known. */
+    public readonly summary = computed(() =>
+        this.isLoaded() ? String(this.states().length) : null
+    );
+
     protected form!: FormGroup<ProjectStateForm>;
 
     private readonly subscription = new Subscription();
@@ -59,7 +68,10 @@ export class ProjectStateComponent implements OnInit, OnDestroy {
         this.stateApi
             .load$()
             .pipe(map(states => states.filter(s => s.idProject === this.project().idProject)))
-            .subscribe(states => this.states.set(states));
+            .subscribe(states => {
+                this.states.set(states);
+                this.isLoaded.set(true);
+            });
 
         this.form = this.fb.group({
             idStateDefault: this.fb.control<number | null>(this.project().idStateDefault ?? null)

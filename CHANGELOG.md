@@ -13,6 +13,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   other relations, and adds and removes them. A related task can be created right there.
   The path of parent tasks is above the title.
 - **Relations in the history** — an added or removed relation is an entry on both tasks.
+- **Project settings on a phone** — an overview of sections with a summary each, and every
+  section on its own screen and address (`/project/:id/settings/tags`). Tables become lists,
+  so editing, deleting and reordering are no longer cut off.
 
 ### Changed
 
@@ -29,6 +32,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Automatic state changes that failed to load** — the panel of the project settings broke
+  the page. It now stays empty next to the error message.
 - **Going from task to task** — the activity feed and the quality panel kept the content of
   the previous task when a link led from one task to another in the same project.
 

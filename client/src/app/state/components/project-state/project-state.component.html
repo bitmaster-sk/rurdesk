@@ -1,24 +1,32 @@
 <div class="flex flex-col">
-    <div class="col-span-12 p-0">
-        <table class="ui-table" cdkDropList (cdkDropListDropped)="onReorder($event)">
-            <thead>
-                <tr>
-                    <th scope="col" style="width: 2rem"></th>
-                    <th scope="col">{{ 'TITLE' | translate }}</th>
-                    <th scope="col">{{ 'STATE.START' | translate }}</th>
-                    <th scope="col">{{ 'STATE.END' | translate }}</th>
-                    <th scope="col" class="action-column"></th>
+    <div class="ui-table-scroll min-w-0">
+        <table
+            class="ui-table ui-table--stack"
+            role="table"
+            cdkDropList
+            (cdkDropListDropped)="onReorder($event)"
+        >
+            <thead role="rowgroup">
+                <tr role="row">
+                    <th scope="col" role="columnheader" style="width: 2rem"></th>
+                    <th scope="col" role="columnheader">{{ 'TITLE' | translate }}</th>
+                    <th scope="col" role="columnheader">{{ 'STATE.START' | translate }}</th>
+                    <th scope="col" role="columnheader">{{ 'STATE.END' | translate }}</th>
+                    <th scope="col" role="columnheader" class="action-column"></th>
                 </tr>
             </thead>
-            <tbody>
+            <tbody role="rowgroup">
                 @for (state of states(); track state.idState) {
                     <tr
+                        role="row"
                         cdkDrag
+                        [cdkDragPreviewContainer]="isPhone() ? 'parent' : 'global'"
                         (pointerdown)="onRowPointerDown($event)"
                         (pointerup)="onRowPointerUp($event)"
+                        (pointercancel)="onRowPointerUp($event)"
                         (cdkDragEnded)="onDragEnded($event)"
                     >
-                        <td>
+                        <td role="cell">
                             <tabler-icon
                                 icon="grip-vertical"
                                 [size]="16"
@@ -26,22 +34,31 @@
                                 class="drag-handle"
                             />
                         </td>
-                        <td>{{ state.name }}</td>
-                        <td>
+                        <td role="cell" class="ui-cell-main">
+                            {{ state.name }}
+                            @if (state.start) {
+                                <span class="ui-cell-sub">{{ 'STATE.START' | translate }}</span>
+                            }
+                            @if (state.final) {
+                                <span class="ui-cell-sub">{{ 'STATE.END' | translate }}</span>
+                            }
+                        </td>
+                        <td role="cell" class="ui-cell-hide">
                             @if (checkboxIcon(state.start); as icon) {
                                 <tabler-icon [icon]="icon" [size]="16" />
                             }
                         </td>
-                        <td>
+                        <td role="cell" class="ui-cell-hide">
                             @if (checkboxIcon(state.final); as icon) {
                                 <tabler-icon [icon]="icon" [size]="16" />
                             }
                         </td>
-                        <td class="action-column">
+                        <td role="cell" class="action-column">
                             <ui-button
                                 variant="text"
                                 severity="info"
                                 size="small"
+                                [ariaLabel]="'UI.EDIT_ITEM' | translate: { name: state.name }"
                                 (click)="onEditState(state)"
                             >
                                 <tabler-icon icon="pencil" [size]="16" />
@@ -50,6 +67,7 @@
                                 variant="text"
                                 severity="danger"
                                 size="small"
+                                [ariaLabel]="'UI.DELETE_ITEM' | translate: { name: state.name }"
                                 (click)="onDeleteState(state)"
                             >
                                 <tabler-icon icon="trash" [size]="16" />
@@ -61,7 +79,7 @@
         </table>
     </div>
     <div class="col-span-12 w-full p-2 border-top" [formGroup]="form">
-        <div class="ui-field w-1/4 p-0">
+        <div class="ui-field default-picker p-0">
             <label for="project-state">{{ 'STATE.DEFAULT.FOR.NEW.ISSUE' | translate }}:</label>
             <app-state-dropdown
                 [states]="states()"

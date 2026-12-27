@@ -1370,34 +1370,69 @@
             </div>
         </div>
 
-        <h3>Row reorder (CDK DragDrop)</h3>
-        <table class="ui-table" cdkDropList (cdkDropListDropped)="onGalleryReorder($event)">
-            <thead>
-                <tr>
-                    <th scope="col" style="width: 2rem"></th>
-                    <th scope="col">Stage</th>
-                </tr>
-            </thead>
-            <tbody>
-                @for (row of reorderRows; track row.id) {
-                <tr
-                    cdkDrag
-                    (pointerdown)="onGalleryRowPointerDown($event)"
-                    (pointerup)="onGalleryRowPointerUp($event)"
-                    (cdkDragEnded)="onGalleryDragEnded($event)"
-                >
-                    <td>
-                        <tabler-icon
-                            icon="grip-vertical"
-                            [size]="16"
-                            cdkDragHandle
-                            class="cursor-move"
-                        />
-                    </td>
-                    <td>{{ row.label }}</td>
-                </tr>
-                }
-            </tbody>
-        </table>
+        <h3>Row reorder (CDK DragDrop), list rows on a phone</h3>
+        <div class="ui-table-scroll min-w-0">
+            <table
+                class="ui-table ui-table--stack"
+                role="table"
+                data-testid="reorder-demo"
+                cdkDropList
+                (cdkDropListDropped)="onGalleryReorder($event)"
+            >
+                <thead role="rowgroup">
+                    <tr role="row">
+                        <th scope="col" role="columnheader" style="width: 2rem"></th>
+                        <th scope="col" role="columnheader">Stage</th>
+                        <th scope="col" role="columnheader">Owner</th>
+                        <th scope="col" role="columnheader" class="action-column"></th>
+                    </tr>
+                </thead>
+                <tbody role="rowgroup">
+                    @for (row of reorderRows; track row.id) {
+                    <tr
+                        role="row"
+                        cdkDrag
+                        [cdkDragPreviewContainer]="isPhone() ? 'parent' : 'global'"
+                        (pointerdown)="onGalleryRowPointerDown($event)"
+                        (pointerup)="onGalleryRowPointerUp($event)"
+                        (pointercancel)="onGalleryRowPointerUp($event)"
+                        (cdkDragEnded)="onGalleryDragEnded($event)"
+                    >
+                        <td role="cell">
+                            <tabler-icon
+                                icon="grip-vertical"
+                                [size]="16"
+                                cdkDragHandle
+                                class="drag-handle"
+                            />
+                        </td>
+                        <td role="cell" class="ui-cell-main">
+                            {{ row.label }}
+                            <span class="ui-cell-sub">{{ row.owner }}</span>
+                        </td>
+                        <td role="cell" class="ui-cell-hide">{{ row.owner }}</td>
+                        <td role="cell" class="action-column">
+                            <ui-button
+                                variant="text"
+                                severity="info"
+                                size="small"
+                                [ariaLabel]="'Edit ' + row.label"
+                            >
+                                <tabler-icon icon="pencil" [size]="16" />
+                            </ui-button>
+                            <ui-button
+                                variant="text"
+                                severity="danger"
+                                size="small"
+                                [ariaLabel]="'Delete ' + row.label"
+                            >
+                                <tabler-icon icon="trash" [size]="16" />
+                            </ui-button>
+                        </td>
+                    </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
     </section>
 </div>

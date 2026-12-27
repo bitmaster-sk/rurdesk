@@ -10,6 +10,12 @@ import { GitIntegrationListComponent } from './git-integration-list.component';
 import { GitIntegrationApi } from '../../api/git-integration.api.service';
 import { AclStore } from '../../store/acl.store';
 import { GitIntegrationRes, HostType } from '../../model/git-integration.model';
+import { page } from 'vitest/browser';
+import { isShown, overflowing, tableRows, textLines } from 'src/testing/layout';
+import { ProjectSettingsBed } from 'src/testing/project-settings';
+import { smallTargets } from 'src/testing/touch';
+import 'src/styles.scss';
+import 'src/tailwind.css';
 
 const makeIntegration = (idGitIntegration: number, hostType: HostType): GitIntegrationRes => ({
     idGitIntegration,
@@ -57,7 +63,8 @@ describe('GitIntegrationListComponent', () => {
         ]);
 
         const srcs = fixture.debugElement
-            .queryAll(By.css('img.git-provider-icon'))
+            .queryAll(By.css('tbody tr'))
+            .map(row => row.query(By.css('img.git-provider-icon')))
             .map(el => (el.nativeElement as HTMLImageElement).getAttribute('src'));
 
         expect(srcs).toEqual([
@@ -135,5 +142,48 @@ describe('GitIntegrationListComponent — delete confirmation (browser)', () => 
 
         expect(panel()).toBeNull();
         expect(deleteFn).toHaveBeenCalledTimes(1);
+    });
+});
+
+describe('GitIntegrationListComponent layout (browser)', () => {
+    const { LONG } = ProjectSettingsBed;
+
+    async function render(width: number): Promise<HTMLElement> {
+        return (await ProjectSettingsBed.render(GitIntegrationListComponent, width)).nativeElement;
+    }
+
+    afterEach(() => page.viewport(1280, 800));
+
+    it.each([320, 390, 768])('fits the screen at %ipx', async width => {
+        const root = await render(width);
+
+        expect(overflowing(root)).toEqual([]);
+        expect(isShown(root.querySelector('thead'))).toBe(false);
+        expect(smallTargets(root, 44)).toEqual([]);
+        expect(smallTargets(root, 44, 'a')).toEqual([]);
+    });
+
+    it('puts the host and the path under the name', async () => {
+        expect(textLines(tableRows(await render(390))[0])).toEqual([
+            LONG,
+            'GitHub',
+            `owner/${LONG}`
+        ]);
+    });
+
+    it('names the integration in its buttons', async () => {
+        const buttons = tableRows(await render(1280))[0].querySelectorAll('button');
+
+        expect(Array.from(buttons).map(button => button.getAttribute('aria-label'))).toEqual([
+            `Edit ${LONG}`,
+            `Delete ${LONG}`
+        ]);
+    });
+
+    it('keeps the table on a desktop', async () => {
+        const root = await render(1280);
+
+        expect(isShown(root.querySelector('thead'))).toBe(true);
+        expect(Array.from(tableRows(root)[0].children).filter(isShown)).toHaveLength(4);
     });
 });

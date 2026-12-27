@@ -1263,6 +1263,42 @@ body {
         padding: 0;
     }
 
+    // The default value picked under a settings table.
+    .default-picker {
+        width: 25%;
+        min-width: 16rem;
+    }
+
+    @media (max-width: 768px) {
+        .default-picker {
+            width: 100%;
+            min-width: 0;
+        }
+    }
+
+    @media (max-width: 768px) {
+        .project-settings {
+            .panel-head .ui-button {
+                min-width: 44px;
+                min-height: 44px;
+            }
+
+            .panel-head-r--many .ui-button {
+                width: 100%;
+            }
+
+            .panel-toolbar label {
+                min-height: 44px;
+            }
+
+            // Below 16px iOS zooms the page in when the field gets the focus.
+            .panel-body .ui-input {
+                min-height: 44px;
+                font-size: 16px;
+            }
+        }
+    }
+
     .panel-toolbar {
         display: flex;
         align-items: center;

@@ -14,6 +14,12 @@ import { UiSaveState } from '../../../ui/components/save-status/save-status-chip
 import { ProjectSkillApi } from '../../api/project-skill.api.service';
 import { Project } from '../../model/project.model';
 import { AgentSkillMatrixComponent } from './agent-skill-matrix.component';
+import { page } from 'vitest/browser';
+import { isShown, overflowing, tableRows, textLines } from 'src/testing/layout';
+import { ProjectSettingsBed } from 'src/testing/project-settings';
+import { smallTargets } from 'src/testing/touch';
+import 'src/styles.scss';
+import 'src/tailwind.css';
 
 const SKILLS: Skill[] = [
     Fixtures.skill({ idSkill: 1, name: 'Verification rules' }),
@@ -178,5 +184,55 @@ describe('AgentSkillMatrixComponent (browser)', () => {
             UiSaveState.Error
         );
         expect(toast.showError).toHaveBeenCalledWith('AGENT.SKILLS.SAVE_ERROR');
+    });
+});
+
+describe('AgentSkillMatrixComponent layout (browser)', () => {
+    const { LONG } = ProjectSettingsBed;
+
+    async function render(width: number): Promise<HTMLElement> {
+        return (await ProjectSettingsBed.render(AgentSkillMatrixComponent, width)).nativeElement;
+    }
+
+    afterEach(() => page.viewport(1280, 800));
+
+    it.each([320, 390, 768])('fits the screen at %ipx', async width => {
+        const root = await render(width);
+
+        expect(overflowing(root)).toEqual([]);
+        expect(isShown(root.querySelector('thead'))).toBe(false);
+        expect(smallTargets(root, 44)).toEqual([]);
+        expect(smallTargets(root, 44, 'label')).toEqual([]);
+    });
+
+    it('names the stage next to its checkbox', async () => {
+        expect(textLines(tableRows(await render(390))[0])).toEqual([
+            'House style',
+            LONG,
+            'Brainstorming',
+            'Design',
+            'Implementation plan',
+            'Implementation',
+            'Release notes'
+        ]);
+    });
+
+    it('switches the skill with a tap on the stage', async () => {
+        const fixture = await ProjectSettingsBed.render(AgentSkillMatrixComponent, 390);
+        const label: HTMLElement = fixture.nativeElement.querySelector('label');
+
+        label.click();
+        fixture.detectChanges();
+
+        expect(TestBed.inject(ProjectSkillApi).replace$).toHaveBeenCalledTimes(1);
+        expect(label.querySelector('input')!.checked).toBe(true);
+    });
+
+    it('keeps the matrix on a desktop', async () => {
+        const root = await render(1280);
+
+        expect(isShown(root.querySelector('thead'))).toBe(true);
+        expect(textLines(tableRows(root)[0]).join(' ')).toBe(`House style ${LONG}`);
+        expect(Array.from(tableRows(root)[0].children).filter(isShown)).toHaveLength(6);
     });
 });

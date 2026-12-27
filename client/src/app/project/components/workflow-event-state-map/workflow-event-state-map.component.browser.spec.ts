@@ -11,6 +11,12 @@ import { WorkflowEventMapApi } from '../../api/workflow-event-map.api.service';
 import { StateStore } from '../../../state/store/state.store';
 import { UiSaveState } from '../../../ui/components/save-status/save-status-chip.component';
 import { UiLoaderStub } from 'src/testing/stubs';
+import { page } from 'vitest/browser';
+import { isShown, overflowing, tableRows } from 'src/testing/layout';
+import { ProjectSettingsBed } from 'src/testing/project-settings';
+import { smallTargets } from 'src/testing/touch';
+import 'src/styles.scss';
+import 'src/tailwind.css';
 
 // Minimal CVA stub for the state dropdown so the reactive form control binds
 // without pulling in ui-select's overlay dependency tree.
@@ -285,5 +291,61 @@ describe('WorkflowEventStateMapComponent', () => {
         component.getMappingControl(doneIndex).setValue(3);
         expect(toast.showError).toHaveBeenCalledWith('WORKFLOW.STATE_MAP.SAVE_ERROR');
         expect(component.rowSaveStatus(doneIndex)).toBe(UiSaveState.Error);
+    });
+});
+
+describe('WorkflowEventStateMapComponent layout (browser)', () => {
+    async function render(width: number): Promise<HTMLElement> {
+        return (await ProjectSettingsBed.render(WorkflowEventStateMapComponent, width))
+            .nativeElement;
+    }
+
+    afterEach(() => page.viewport(1280, 800));
+
+    it.each([320, 390, 768])('fits the screen at %ipx', async width => {
+        const root = await render(width);
+
+        expect(overflowing(root)).toEqual([]);
+        expect(isShown(root.querySelector('thead'))).toBe(false);
+        expect(smallTargets(root, 44)).toEqual([]);
+        expect(smallTargets(root, 44, '.ui-select-trigger')).toEqual([]);
+    });
+
+    it('puts the state under its event and keeps the group headings', async () => {
+        const root = await render(390);
+        const row = tableRows(root)[1];
+        const [event, state] = Array.from(row.children).map(cell => cell.getBoundingClientRect());
+
+        expect(Array.from(root.querySelectorAll('.group-heading')).every(isShown)).toBe(true);
+        expect(state.top).toBeGreaterThanOrEqual(event.bottom);
+        expect(row.querySelector('.ui-select-trigger')!.clientWidth).toBeGreaterThan(330);
+    });
+
+    it('clears a mapping with the cross', async () => {
+        const root = await render(390);
+        const cross = root.querySelector<HTMLElement>('.ui-select-trigger__clear')!;
+
+        cross.click();
+
+        expect(TestBed.inject(WorkflowEventMapApi).replace$).toHaveBeenCalledWith(10, []);
+    });
+
+    it('keeps the table on a desktop', async () => {
+        const root = await render(1280);
+        const [event, state] = Array.from(tableRows(root)[1].children).map(cell =>
+            cell.getBoundingClientRect()
+        );
+
+        expect(isShown(root.querySelector('thead'))).toBe(true);
+        expect(state.top).toBe(event.top);
+    });
+
+    it('scrolls a table wider than its panel instead of cutting it off', async () => {
+        const root = await render(1280);
+        root.style.width = '300px';
+        const scroller = root.querySelector('.ui-table-scroll')!;
+
+        expect(scroller.scrollWidth).toBeGreaterThanOrEqual(420);
+        expect(scroller.clientWidth).toBe(300);
     });
 });

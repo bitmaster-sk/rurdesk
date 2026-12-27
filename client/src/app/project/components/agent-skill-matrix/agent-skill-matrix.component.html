@@ -6,57 +6,79 @@
     @if (isLoading()) {
         <div class="p-4"><ui-loader [size]="40" [ariaLabel]="'UI.LOADING' | translate" /></div>
     } @else {
-        <table class="ui-table min-w-[34rem]" data-testid="skill-matrix">
-            <thead>
-                <tr>
-                    <th scope="col" rowspan="2">{{ 'AGENT.SKILLS.SKILL' | translate }}</th>
-                    @for (kind of kindColumns(); track kind.label) {
-                        <th
-                            scope="colgroup"
-                            data-testid="skill-matrix-kind"
-                            [attr.colspan]="kind.stages.length"
-                        >
-                            {{ kind.label | translate }}
+        <div class="ui-table-scroll min-w-0">
+            <table
+                class="ui-table ui-table--stack skill-matrix"
+                role="table"
+                data-testid="skill-matrix"
+            >
+                <thead role="rowgroup">
+                    <tr role="row">
+                        <th scope="col" role="columnheader" rowspan="2">
+                            {{ 'AGENT.SKILLS.SKILL' | translate }}
                         </th>
-                    }
-                </tr>
-                <tr>
-                    @for (stage of stages(); track stage) {
-                        <th scope="col">{{ stageLabel(stage) | translate }}</th>
-                    }
-                </tr>
-            </thead>
-            <tbody>
-                @for (skill of skills(); track skill.idSkill) {
-                    <tr data-testid="skill-matrix-row">
-                        <td>
-                            <span class="font-semibold">{{ skill.name }}</span>
-                            @if (skill.description) {
-                                <span class="ui-color-text-muted ml-2">
-                                    {{ skill.description }}
-                                </span>
-                            }
-                        </td>
-                        @for (stage of stages(); track stage; let isLast = $last) {
-                            <td>
-                                <span
-                                    class="inline-flex"
-                                    [uiSaveStatus]="cellSaveStatus(skill.idSkill, isLast)"
-                                >
-                                    <input
-                                        uiCheckbox
-                                        type="checkbox"
-                                        [checked]="isEnabled(skill.idSkill, stage)"
-                                        [attr.aria-label]="skill.name + ' ' + stage"
-                                        [attr.data-testid]="'cell-' + skill.idSkill + '-' + stage"
-                                        (change)="onToggle(skill.idSkill, stage)"
-                                    />
-                                </span>
-                            </td>
+                        @for (kind of kindColumns(); track kind.label) {
+                            <th
+                                scope="colgroup"
+                                role="columnheader"
+                                data-testid="skill-matrix-kind"
+                                [attr.colspan]="kind.stages.length"
+                            >
+                                {{ kind.label | translate }}
+                            </th>
                         }
                     </tr>
-                }
-            </tbody>
-        </table>
+                    <tr role="row">
+                        @for (stage of stages(); track stage) {
+                            <th scope="col" role="columnheader">
+                                {{ stageLabel(stage) | translate }}
+                            </th>
+                        }
+                    </tr>
+                </thead>
+                <tbody role="rowgroup">
+                    @for (skill of skills(); track skill.idSkill) {
+                        <tr role="row" data-testid="skill-matrix-row">
+                            <td role="cell" class="ui-cell-full">
+                                <span class="font-semibold">{{ skill.name }}</span>
+                                @if (skill.description) {
+                                    <span class="skill-description ui-color-text-muted ml-2">
+                                        {{ skill.description }}
+                                    </span>
+                                }
+                            </td>
+                            @for (stage of stages(); track stage; let isLast = $last) {
+                                <td role="cell" class="skill-stage">
+                                    <label class="skill-stage-label">
+                                        <span
+                                            class="inline-flex"
+                                            [uiSaveStatus]="cellSaveStatus(skill.idSkill, isLast)"
+                                        >
+                                            <input
+                                                uiCheckbox
+                                                type="checkbox"
+                                                [checked]="isEnabled(skill.idSkill, stage)"
+                                                [attr.aria-label]="
+                                                    skill.name +
+                                                    ' ' +
+                                                    (stageLabel(stage) | translate)
+                                                "
+                                                [attr.data-testid]="
+                                                    'cell-' + skill.idSkill + '-' + stage
+                                                "
+                                                (change)="onToggle(skill.idSkill, stage)"
+                                            />
+                                        </span>
+                                        <span class="skill-stage-name">
+                                            {{ stageLabel(stage) | translate }}
+                                        </span>
+                                    </label>
+                                </td>
+                            }
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
     }
 </div>

@@ -7,6 +7,7 @@ import { ProjectMemberResolver } from './project-member.resolver';
 import { ProjectBuilderComponent } from './pages/project-builder/project-builder.component';
 import { ProjectLayoutComponent } from './pages/project-layout/project-layout.component';
 import { ProjectOwnerGuard } from './project-owner.guard';
+import { PROJECT_SETTINGS_SECTIONS } from './constants/project-settings-sections';
 
 const routes: Routes = [
     {
@@ -21,7 +22,11 @@ const routes: Routes = [
             {
                 path: 'settings',
                 component: ProjectSettingsPage,
-                canActivate: [ProjectOwnerGuard.canActivate]
+                canActivate: [ProjectOwnerGuard.canActivate],
+                children: [
+                    ...PROJECT_SETTINGS_SECTIONS.map(({ path }) => ({ path, children: [] })),
+                    { path: '**', redirectTo: '' }
+                ]
             },
             { path: 'project-builder', component: ProjectBuilderComponent },
             {

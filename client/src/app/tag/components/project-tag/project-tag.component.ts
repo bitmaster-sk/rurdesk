@@ -6,6 +6,7 @@ import { Project } from 'src/app/project/model/project.model';
 import { I18nService } from 'src/app/shared/i18n/i18n.service';
 import { WindowService } from 'src/app/shared/window/window.service';
 import { DeleteMigrationUsageItem } from 'src/app/shared/components/delete-migration-dialog/delete-migration-option.model';
+import { UiViewportService } from 'src/app/ui/service/ui-viewport.service';
 import { Tag } from '../../model/tag.model';
 import { TagStore } from '../../store/tag.store';
 import { TagColorService } from '../../service/tag-color.service';
@@ -26,15 +27,22 @@ export class ProjectTagComponent {
     private readonly sWindow = inject(WindowService);
     private readonly tagStore = inject(TagStore);
     private readonly tagColor = inject(TagColorService);
+    protected readonly isPhone = inject(UiViewportService).isPhone;
 
     public readonly project = input.required<Project>();
 
-    protected readonly tags = toSignal(
+    private readonly loadedTags = toSignal(
         toObservable(this.project).pipe(
             switchMap(project => this.tagStore.tagsByProject$(project.idProject))
-        ),
-        { initialValue: [] }
+        )
     );
+    protected readonly tags = computed(() => this.loadedTags() ?? []);
+
+    /** What the overview says about this section; `null` until it is known. */
+    public readonly summary = computed(() => {
+        const tags = this.loadedTags();
+        return tags ? String(tags.length) : null;
+    });
 
     protected readonly isDeleteDialogVisible = signal(false);
     protected readonly isDeleting = signal(false);

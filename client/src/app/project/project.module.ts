@@ -22,6 +22,7 @@ import { ProjectBuilderStepStagingComponent } from './components/project-builder
 import { ProjectBuilderStepSuccessComponent } from './components/project-builder-step-success/project-builder-step-success.component';
 import { StagedIssueTreeNodeComponent } from './components/staged-issue-tree-node/staged-issue-tree-node.component';
 import { StagedIssueTreeComponent } from './components/staged-issue-tree/staged-issue-tree.component';
+import { ProjectSettingsOverviewComponent } from './components/project-settings-overview/project-settings-overview.component';
 import { ProjectMembersComponent } from './components/project-members/project-members.component';
 import { ProjectLayoutComponent } from './pages/project-layout/project-layout.component';
 import { ProjectStatsChartComponent } from './components/project-stats-chart/project-stats-chart.component';
@@ -49,6 +50,8 @@ import {
     IconChartBar,
     IconSparkles,
     IconArrowLeft,
+    IconChevronLeft,
+    IconChevronRight,
     IconRefresh,
     IconCheck,
     IconX,
@@ -78,6 +81,7 @@ import { ReleaseCommandProvider } from '../release/command/release.command-provi
         ProjectFormComponent,
         ProjectFormWindowComponent,
         ProjectSettingsPage,
+        ProjectSettingsOverviewComponent,
         ProjectBuilderComponent,
         ProjectBuilderStepInputComponent,
         ProjectBuilderStepStagingComponent,
@@ -131,6 +135,8 @@ import { ReleaseCommandProvider } from '../release/command/release.command-provi
             IconChartBar,
             IconSparkles,
             IconArrowLeft,
+            IconChevronLeft,
+            IconChevronRight,
             IconRefresh,
             IconCheck,
             IconX,

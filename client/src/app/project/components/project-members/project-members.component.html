@@ -17,104 +17,131 @@
                 </div>
             }
 
-            <table class="ui-table">
-                <thead>
-                    <tr>
-                        <th scope="col">{{ 'NAME' | translate }}</th>
-                        <th scope="col">{{ 'PROJECT.MEMBERS.SOURCE' | translate }}</th>
-                        <th scope="col">{{ 'PROJECT.MEMBERS.ROLE' | translate }}</th>
-                        <th scope="col"></th>
-                    </tr>
-                </thead>
-                <tbody>
-                    @for (user of sortedUsers(); track user.idUser) {
-                        <tr>
-                            <td>
-                                <div class="flex items-center gap-2">
-                                    <app-avatar
-                                        [disabled]="user.isActive === false"
-                                        [name]="user.name"
-                                        [bgColor]="user.colorAvatarBg"
-                                        [manualInitials]="user.avatarInitials"
-                                        [width]="1.75"
-                                        [height]="1.75"
-                                        [radius]="0.875"
+            <div class="ui-table-scroll min-w-0">
+                <table class="ui-table ui-table--stack" role="table">
+                    <thead role="rowgroup">
+                        <tr role="row">
+                            <th scope="col" role="columnheader">{{ 'NAME' | translate }}</th>
+                            <th scope="col" role="columnheader">
+                                {{ 'PROJECT.MEMBERS.SOURCE' | translate }}
+                            </th>
+                            <th scope="col" role="columnheader">
+                                {{ 'PROJECT.MEMBERS.ROLE' | translate }}
+                            </th>
+                            <th scope="col" role="columnheader"></th>
+                        </tr>
+                    </thead>
+                    <tbody role="rowgroup">
+                        @for (user of sortedUsers(); track user.idUser) {
+                            <tr role="row">
+                                <td role="cell" class="ui-cell-main">
+                                    <div class="flex items-center gap-2">
+                                        <app-avatar
+                                            [disabled]="user.isActive === false"
+                                            [name]="user.name"
+                                            [bgColor]="user.colorAvatarBg"
+                                            [manualInitials]="user.avatarInitials"
+                                            [width]="1.75"
+                                            [height]="1.75"
+                                            [radius]="0.875"
+                                        />
+                                        <div>
+                                            <span
+                                                [class.ui-color-text-muted]="
+                                                    user.isActive === false
+                                                "
+                                            >
+                                                {{ user.name }}
+                                            </span>
+                                            <span class="ui-cell-sub">{{ sourceLabel(user) }}</span>
+                                        </div>
+                                        @if (user.isActive === false) {
+                                            <ui-tag
+                                                severity="danger"
+                                                [value]="'USER.DISABLED' | translate"
+                                                data-testid="member-disabled"
+                                            />
+                                        }
+                                        @if (isLastOwner(user)) {
+                                            <tabler-icon
+                                                icon="lock"
+                                                [size]="14"
+                                                class="ui-color-yellow"
+                                            />
+                                        }
+                                    </div>
+                                </td>
+                                <td role="cell" class="ui-cell-hide">
+                                    @if (user.isDirect) {
+                                        <ui-tag severity="info" value="direct" />
+                                        @if (user.idsTeams.length > 0) {
+                                            <ui-tag
+                                                severity="secondary"
+                                                value="team"
+                                                class="ml-1"
+                                            />
+                                        }
+                                    } @else {
+                                        <ui-tag severity="secondary" [value]="'team'" />
+                                    }
+                                </td>
+                                <td
+                                    role="cell"
+                                    [class.ui-cell-hide]="
+                                        user.isDirect && aclStore.canUpdateMembers()
+                                    "
+                                >
+                                    <ui-tag
+                                        [severity]="getRoleSeverity(user.role)"
+                                        [value]="user.role"
                                     />
-                                    <span [class.ui-color-text-muted]="user.isActive === false">
-                                        {{ user.name }}
-                                    </span>
-                                    @if (user.isActive === false) {
-                                        <ui-tag
-                                            severity="danger"
-                                            [value]="'USER.DISABLED' | translate"
-                                            data-testid="member-disabled"
-                                        />
-                                    }
-                                    @if (isLastOwner(user)) {
-                                        <tabler-icon
-                                            icon="lock"
-                                            [size]="14"
-                                            class="ui-color-yellow"
-                                        />
-                                    }
-                                </div>
-                            </td>
-                            <td>
-                                @if (user.isDirect) {
-                                    <ui-tag severity="info" value="direct" />
-                                    @if (user.idsTeams.length > 0) {
-                                        <ui-tag severity="secondary" value="team" class="ml-1" />
-                                    }
-                                } @else {
-                                    <ui-tag severity="secondary" [value]="'team'" />
-                                }
-                            </td>
-                            <td>
-                                <ui-tag
-                                    [severity]="getRoleSeverity(user.role)"
-                                    [value]="user.role"
-                                />
-                            </td>
-                            <td>
-                                <div class="flex items-center justify-end gap-2">
-                                    @if (user.isDirect && aclStore.canUpdateMembers()) {
-                                        <ui-select
-                                            [options]="roles"
-                                            [ngModel]="user.role"
-                                            [disabled]="isLastOwner(user)"
-                                            [uiSaveStatus]="userRoleSaveStatus(user.idUser)"
-                                            (ngModelChange)="onUpdateUserRole(user, $event)"
-                                        />
-                                        <ui-button
-                                            variant="text"
-                                            severity="danger"
-                                            size="small"
-                                            [disabled]="isLastOwner(user)"
-                                            (click)="onRemoveUser(user)"
-                                        >
-                                            <tabler-icon icon="trash" [size]="14" />
-                                        </ui-button>
-                                    } @else if (!user.isDirect && aclStore.canCreateMembers()) {
-                                        <ui-button
-                                            variant="text"
-                                            severity="secondary"
-                                            size="small"
-                                            [label]="'PROJECT.MEMBERS.OVERRIDE_ADD' | translate"
-                                            (click)="onOverrideUser(user)"
-                                        />
-                                    }
-                                </div>
-                            </td>
-                        </tr>
-                    } @empty {
-                        <tr>
-                            <td colspan="4" class="text-center ui-color-text-muted">
-                                {{ 'NO_DATA' | translate }}
-                            </td>
-                        </tr>
-                    }
-                </tbody>
-            </table>
+                                </td>
+                                <td role="cell">
+                                    <div class="flex items-center justify-end gap-2">
+                                        @if (user.isDirect && aclStore.canUpdateMembers()) {
+                                            <ui-select
+                                                class="role-select"
+                                                [options]="roles"
+                                                [ngModel]="user.role"
+                                                [disabled]="isLastOwner(user)"
+                                                [uiSaveStatus]="userRoleSaveStatus(user.idUser)"
+                                                (ngModelChange)="onUpdateUserRole(user, $event)"
+                                            />
+                                            <ui-button
+                                                variant="text"
+                                                severity="danger"
+                                                size="small"
+                                                [disabled]="isLastOwner(user)"
+                                                [ariaLabel]="
+                                                    'UI.REMOVE_ITEM'
+                                                        | translate: { name: user.name }
+                                                "
+                                                (click)="onRemoveUser(user)"
+                                            >
+                                                <tabler-icon icon="trash" [size]="16" />
+                                            </ui-button>
+                                        } @else if (!user.isDirect && aclStore.canCreateMembers()) {
+                                            <ui-button
+                                                variant="text"
+                                                severity="secondary"
+                                                size="small"
+                                                [label]="'PROJECT.MEMBERS.OVERRIDE_ADD' | translate"
+                                                (click)="onOverrideUser(user)"
+                                            />
+                                        }
+                                    </div>
+                                </td>
+                            </tr>
+                        } @empty {
+                            <tr role="row">
+                                <td role="cell" colspan="4" class="text-center ui-color-text-muted">
+                                    {{ 'NO_DATA' | translate }}
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
         </div>
 
         <!-- Teams sub-block -->
@@ -126,56 +153,79 @@
                 </div>
             </div>
 
-            <table class="ui-table">
-                <thead>
-                    <tr>
-                        <th scope="col">{{ 'TEAM.SINGULAR' | translate }}</th>
-                        <th scope="col">{{ 'TEAM.MEMBERS' | translate }}</th>
-                        <th scope="col">{{ 'PROJECT.MEMBERS.ROLE' | translate }}</th>
-                        <th scope="col"></th>
-                    </tr>
-                </thead>
-                <tbody>
-                    @for (team of sortedTeams(); track team.idTeam) {
-                        <tr>
-                            <td><app-team-label [team]="team" /></td>
-                            <td class="ui-color-text-muted">{{ team.memberCount }}</td>
-                            <td>
-                                <ui-tag
-                                    [severity]="getRoleSeverity(team.role)"
-                                    [value]="team.role"
-                                />
-                            </td>
-                            <td>
-                                <div class="flex items-center justify-end gap-2">
-                                    @if (aclStore.canUpdateMembers()) {
-                                        <ui-select
-                                            [options]="roles"
-                                            [ngModel]="team.role"
-                                            [uiSaveStatus]="teamRoleSaveStatus(team.idTeam)"
-                                            (ngModelChange)="onUpdateTeamRole(team, $event)"
-                                        />
-                                        <ui-button
-                                            variant="text"
-                                            severity="danger"
-                                            size="small"
-                                            (click)="onRemoveTeam(team)"
-                                        >
-                                            <tabler-icon icon="trash" [size]="14" />
-                                        </ui-button>
-                                    }
-                                </div>
-                            </td>
+            <div class="ui-table-scroll min-w-0">
+                <table class="ui-table ui-table--stack" role="table">
+                    <thead role="rowgroup">
+                        <tr role="row">
+                            <th scope="col" role="columnheader">
+                                {{ 'TEAM.SINGULAR' | translate }}
+                            </th>
+                            <th scope="col" role="columnheader">
+                                {{ 'TEAM.MEMBERS' | translate }}
+                            </th>
+                            <th scope="col" role="columnheader">
+                                {{ 'PROJECT.MEMBERS.ROLE' | translate }}
+                            </th>
+                            <th scope="col" role="columnheader"></th>
                         </tr>
-                    } @empty {
-                        <tr>
-                            <td colspan="4" class="text-center ui-color-text-muted">
-                                {{ 'NO_DATA' | translate }}
-                            </td>
-                        </tr>
-                    }
-                </tbody>
-            </table>
+                    </thead>
+                    <tbody role="rowgroup">
+                        @for (team of sortedTeams(); track team.idTeam) {
+                            <tr role="row">
+                                <td role="cell" class="ui-cell-main">
+                                    <app-team-label [team]="team" />
+                                    <span class="ui-cell-sub">
+                                        {{
+                                            'PROJECT.MEMBERS.COUNT'
+                                                | translate: { count: team.memberCount }
+                                        }}
+                                    </span>
+                                </td>
+                                <td role="cell" class="ui-cell-hide ui-color-text-muted">
+                                    {{ team.memberCount }}
+                                </td>
+                                <td role="cell" [class.ui-cell-hide]="aclStore.canUpdateMembers()">
+                                    <ui-tag
+                                        [severity]="getRoleSeverity(team.role)"
+                                        [value]="team.role"
+                                    />
+                                </td>
+                                <td role="cell">
+                                    <div class="flex items-center justify-end gap-2">
+                                        @if (aclStore.canUpdateMembers()) {
+                                            <ui-select
+                                                class="role-select"
+                                                [options]="roles"
+                                                [ngModel]="team.role"
+                                                [uiSaveStatus]="teamRoleSaveStatus(team.idTeam)"
+                                                (ngModelChange)="onUpdateTeamRole(team, $event)"
+                                            />
+                                            <ui-button
+                                                variant="text"
+                                                severity="danger"
+                                                size="small"
+                                                [ariaLabel]="
+                                                    'UI.REMOVE_ITEM'
+                                                        | translate: { name: team.name }
+                                                "
+                                                (click)="onRemoveTeam(team)"
+                                            >
+                                                <tabler-icon icon="trash" [size]="16" />
+                                            </ui-button>
+                                        }
+                                    </div>
+                                </td>
+                            </tr>
+                        } @empty {
+                            <tr role="row">
+                                <td role="cell" colspan="4" class="text-center ui-color-text-muted">
+                                    {{ 'NO_DATA' | translate }}
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
 
             <div class="px-4 py-2 ui-color-text-muted text-sm">
                 {{ 'PROJECT.MEMBERS.TEAM_NOTE' | translate }}
@@ -186,7 +236,7 @@
 
 <!-- Add user popover -->
 <ui-popover #addUserPop>
-    <div class="flex flex-col gap-2 p-2">
+    <div class="add-member flex flex-col gap-2 p-2">
         <ui-select
             [options]="roles"
             [ngModel]="pendingUserRole()"
@@ -221,7 +271,7 @@
 
 <!-- Add team popover -->
 <ui-popover #addTeamPop>
-    <div class="flex flex-col gap-2 p-2">
+    <div class="add-member flex flex-col gap-2 p-2">
         <ui-select
             [options]="roles"
             [ngModel]="pendingTeamRole()"

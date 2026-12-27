@@ -560,6 +560,28 @@ const SHOTS = [
         },
     },
     {
+        id: "project-settings-phone",
+        file: "project-settings-phone.png",
+        kind: "png",
+        desc: "Phone: the sections of the project settings, States and Members",
+        run: async (page) => {
+            const viewport = { width: 390, height: 844 };
+            const screens = await onTouchDevice(page, viewport, async (phone) => {
+                const shots = [];
+                for (const section of ["", "/states", "/members"]) {
+                    await gotoApp(
+                        phone,
+                        `${BASE}/project/${PROJECT}/settings${section}`,
+                    );
+                    await settle(phone);
+                    shots.push(await phone.screenshot());
+                }
+                return shots;
+            });
+            await shootScreens(page, screens, 390, "project-settings-phone.png");
+        },
+    },
+    {
         id: "navigation-tablet",
         file: "navigation-tablet.png",
         kind: "png",

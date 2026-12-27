@@ -10,6 +10,7 @@ import { UiMessageSeverity } from '../components/message/message.component';
 import { UiTagSeverity } from '../components/tag/tag.component';
 import { UiDaySelectFormat } from '../components/day-select/day-select-label';
 import { UiHoverCard } from '../service/ui-hover-card.service';
+import { UiViewportService } from '../service/ui-viewport.service';
 import { UiGalleryHoverCardComponent } from './ui-gallery-hover-card.component';
 
 type ButtonSeverity = 'primary' | 'secondary' | 'danger' | 'success' | 'info' | 'warn';
@@ -255,12 +256,13 @@ export class UiGalleryPage {
     }
 
     // table reorder demo (CDK)
-    protected reorderRows = [
-        { id: 1, label: 'To do' },
-        { id: 2, label: 'In progress' },
-        { id: 3, label: 'In review' },
-        { id: 4, label: 'Done' }
-    ];
+    protected readonly isPhone = inject(UiViewportService).isPhone;
+    /** Longer than a phone screen, so scrolling with a finger over the rows can be tried too. */
+    protected reorderRows = Array.from({ length: 20 }, (_, i) => ({
+        id: i + 1,
+        label: i === 2 ? 'Waiting for the customer to confirm the change' : `Stage ${i + 1}`,
+        owner: `Team ${(i % 4) + 1}`
+    }));
     protected onGalleryReorder(evt: CdkDragDrop<unknown[]>): void {
         moveItemInArray(this.reorderRows, evt.previousIndex, evt.currentIndex);
     }

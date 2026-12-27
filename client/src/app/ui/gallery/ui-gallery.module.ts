@@ -11,6 +11,7 @@ import {
     IconLayoutList,
     IconLogout,
     IconMessages,
+    IconPencil,
     IconPlus,
     IconSearch,
     IconSettings,
@@ -44,6 +45,7 @@ const routes: Routes = [{ path: '', component: UiGalleryPage }];
     providers: [
         provideTablerIcons({
             IconPlus,
+            IconPencil,
             IconTrash,
             IconDownload,
             IconSearch,

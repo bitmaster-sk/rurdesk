@@ -1,0 +1,11 @@
+@media (max-width: 768px) {
+    .role-select {
+        width: 8rem;
+    }
+
+    // The popover opens as a bottom sheet, where its fields match those of the page.
+    .add-member ::ng-deep .ui-select-trigger,
+    .add-member ::ng-deep .ui-select-panel__filter {
+        min-height: 44px;
+    }
+}

@@ -19,6 +19,7 @@ describe('MobileLocation', () => {
         ['/project/1/view', MobileTab.More, 'HOME.OVERVIEW'],
         ['/project/1/release/4', MobileTab.More, 'HOME.RELEASES'],
         ['/project/1/settings', MobileTab.More, 'PROJECT.SETTINGS'],
+        ['/project/1/settings/tags', MobileTab.More, 'PROJECT.SETTINGS'],
         ['/admin/users', MobileTab.More, 'ADMIN.USERS'],
         ['/admin/skills', MobileTab.More, 'SKILL.TITLE'],
         ['/admin/settings/general', MobileTab.More, 'ADMIN.SETTINGS'],

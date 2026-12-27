@@ -17,6 +17,7 @@ import { Project } from 'src/app/project/model/project.model';
 import { I18nService } from 'src/app/shared/i18n/i18n.service';
 import { WindowService } from 'src/app/shared/window/window.service';
 import { UiSaveState } from 'src/app/ui/components/save-status/save-status-chip.component';
+import { UiViewportService } from 'src/app/ui/service/ui-viewport.service';
 import { IssueTypeApi } from '../../api/issue-type.api.service';
 import { IssueType } from '../../model/issue-type.model';
 import { IssueTypeUsage } from '../../model/issue-type-usage.model';
@@ -44,6 +45,7 @@ export class ProjectIssueTypeComponent implements OnInit, OnDestroy {
     private readonly sIssueType = inject(IssueTypeApi);
     private readonly sWindow = inject(WindowService);
     private readonly issueTypeStore = inject(IssueTypeStore);
+    protected readonly isPhone = inject(UiViewportService).isPhone;
 
     public readonly project = input.required<Project>();
     public readonly saveStatus = input<UiSaveState>(UiSaveState.Idle);
@@ -51,6 +53,13 @@ export class ProjectIssueTypeComponent implements OnInit, OnDestroy {
     public readonly defaultMigrated = output<Project>();
 
     protected readonly issueTypes = signal<IssueType[]>([]);
+    private readonly isLoaded = signal(false);
+
+    /** What the overview says about this section; `null` until it is known. */
+    public readonly summary = computed(() =>
+        this.isLoaded() ? String(this.issueTypes().length) : null
+    );
+
     protected form!: FormGroup<ProjectIssueTypeForm>;
 
     private readonly subscription = new Subscription();
@@ -59,7 +68,10 @@ export class ProjectIssueTypeComponent implements OnInit, OnDestroy {
         this.sIssueType
             .load$()
             .pipe(map(types => types.filter(t => t.idProject === this.project().idProject)))
-            .subscribe(types => this.issueTypes.set(types));
+            .subscribe(types => {
+                this.issueTypes.set(types);
+                this.isLoaded.set(true);
+            });
 
         this.form = this.fb.group<ProjectIssueTypeForm>({
             idIssueTypeDefault: this.fb.control<number | null>(
