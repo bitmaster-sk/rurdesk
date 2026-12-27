@@ -17,6 +17,7 @@ import {
     IconChevronDown,
     IconChevronLeft,
     IconChevronRight,
+    IconChevronUp,
     IconCircleCheck,
     IconCommand,
     IconCopy,
@@ -66,6 +67,8 @@ import { UiMessageComponent } from './components/message/message.component';
 import { UiMeterComponent } from './components/meter/meter.component';
 import { UiEmptyComponent } from './components/empty/empty.component';
 import { UiCalmComponent } from './components/calm/calm.component';
+import { UiMessageStackComponent } from './components/message-stack/message-stack.component';
+import { UiDrawerComponent } from './components/drawer/drawer.component';
 import { UiPopoverComponent } from './components/popover/popover.component';
 import { UiSaveStatusChipComponent } from './components/save-status/save-status-chip.component';
 import { UiSheetGrabComponent } from './components/sheet-grab/sheet-grab.component';
@@ -112,6 +115,8 @@ import { UiSidePanelShowComponent } from './components/side-panel/components/sid
         UiMeterComponent,
         UiEmptyComponent,
         UiCalmComponent,
+        UiMessageStackComponent,
+        UiDrawerComponent,
         UiTagComponent,
         UiBadgeComponent,
         UiOdometerComponent,
@@ -170,6 +175,8 @@ import { UiSidePanelShowComponent } from './components/side-panel/components/sid
         UiMeterComponent,
         UiEmptyComponent,
         UiCalmComponent,
+        UiMessageStackComponent,
+        UiDrawerComponent,
         UiButtonComponent,
         UiTagComponent,
         UiBadgeComponent,
@@ -212,6 +219,7 @@ import { UiSidePanelShowComponent } from './components/side-panel/components/sid
             IconChevronDown,
             IconChevronLeft,
             IconChevronRight,
+            IconChevronUp,
             IconLoader2,
             IconX,
             IconZoomIn,

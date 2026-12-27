@@ -1,0 +1,71 @@
+@if (shown().length) {
+    <div
+        class="ui-message-stack ui-message-stack--{{ tone() }}"
+        role="region"
+        [attr.aria-label]="label()"
+    >
+        @for (item of shown(); track item.id; let index = $index) {
+            <div class="ui-message-stack__row">
+                <ui-message plain [severity]="item.severity" [icon]="item.icon">
+                    <span class="ui-message-stack__title">{{ item.title }}</span>
+                    &ngsp;
+                    @if (item.text) {
+                        <span class="ui-message-stack__text">{{ item.text }}</span>
+                    }
+                </ui-message>
+                @if (item.action; as action) {
+                    <div class="ui-message-stack__action">
+                        @if ('link' in action) {
+                            <a
+                                class="ui-button ui-button--secondary ui-button--outlined ui-button--small"
+                                [routerLink]="action.link"
+                                [fragment]="action.fragment"
+                                [queryParams]="action.queryParams"
+                            >
+                                {{ action.label }}
+                            </a>
+                        } @else {
+                            <ui-button
+                                severity="secondary"
+                                variant="outlined"
+                                size="small"
+                                (click)="action.run()"
+                            >
+                                {{ action.label }}
+                            </ui-button>
+                        }
+                    </div>
+                }
+                <button
+                    #dismissButton
+                    type="button"
+                    class="ui-message-stack__dismiss"
+                    [attr.aria-label]="('UI.MESSAGE_STACK.DISMISS' | translate) + ': ' + item.title"
+                    [uiTooltip]="'UI.MESSAGE_STACK.DISMISS' | translate"
+                    (click)="dismiss(item, index)"
+                >
+                    <tabler-icon icon="x" [size]="16" aria-hidden="true" />
+                </button>
+            </div>
+        }
+        @if (isOverMax()) {
+            <button
+                type="button"
+                class="ui-message-stack__more"
+                [attr.aria-expanded]="isExpanded()"
+                (click)="isExpanded.set(!isExpanded())"
+            >
+                <tabler-icon
+                    [icon]="isExpanded() ? 'chevron-up' : 'chevron-down'"
+                    [size]="16"
+                    aria-hidden="true"
+                />
+                {{
+                    isExpanded()
+                        ? ('UI.MESSAGE_STACK.LESS' | translate)
+                        : ('UI.MESSAGE_STACK.MORE' | translate: { count: hiddenCount() })
+                }}
+            </button>
+        }
+    </div>
+}

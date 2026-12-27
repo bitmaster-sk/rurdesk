@@ -1464,6 +1464,40 @@
     </section>
 
     <section class="ui-gallery__section">
+        <h2>ui-message-stack</h2>
+        <ui-message-stack [items]="messages" storageKey="gallery" label="Sample messages" />
+    </section>
+
+    <section class="ui-gallery__section">
+        <h2>ui-drawer</h2>
+        <div class="ui-gallery__row">
+            <ui-button size="small" (click)="isDrawerOpen.set(true)">Text and footer</ui-button>
+            <ui-button size="small" severity="secondary" (click)="isFlushDrawerOpen.set(true)">
+                Flush
+            </ui-button>
+        </div>
+        <ui-drawer [(visible)]="isDrawerOpen" header="Sample drawer">
+            <ng-template #headerExtra><ui-tag severity="success">Live</ui-tag></ng-template>
+            <ng-template #content>
+                @for (paragraph of drawerParagraphs; track paragraph) {
+                <p>Paragraph {{ paragraph }}. The page beside the drawer stays usable.</p>
+                }
+                <ui-button size="small" (click)="isFlushDrawerOpen.set(true)">
+                    Open the other drawer
+                </ui-button>
+            </ng-template>
+            <ng-template #footer>
+                <ui-button size="small" (click)="isDrawerOpen.set(false)">Done</ui-button>
+            </ng-template>
+        </ui-drawer>
+        <ui-drawer [(visible)]="isFlushDrawerOpen" header="Flush drawer" width="24rem" flush>
+            <ng-template #content>
+                <ui-message-stack [items]="messages" storageKey="gallery" label="Sample messages" />
+            </ng-template>
+        </ui-drawer>
+    </section>
+
+    <section class="ui-gallery__section">
         <h2>Agent atoms</h2>
 
         <h3>app-agent-state</h3>

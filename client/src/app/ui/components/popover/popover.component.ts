@@ -231,7 +231,9 @@ export class UiPopoverComponent implements OnDestroy {
             return target !== this.overlayRef?.backdropElement;
         }
         const pane = target.closest('.cdk-overlay-pane');
-        return !!pane && pane !== this.overlayRef?.overlayElement;
+        // A drawer stays open beside the popover, so a tap in it is a tap on the page.
+        if (!pane || pane.classList.contains('ui-drawer-pane')) return false;
+        return pane !== this.overlayRef?.overlayElement;
     }
 
     private holdFocus(pane: HTMLElement): void {

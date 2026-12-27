@@ -114,6 +114,13 @@
         "TOAST": {
             "CLOSE": "Close"
         },
+        "MESSAGE_STACK": {
+            "DISMISS": "Dismiss until tomorrow",
+            "DISMISSED": "Dismissed until tomorrow",
+            "UNDO": "Undo",
+            "MORE": "{{count}} more",
+            "LESS": "Show less"
+        },
         "SEARCH": "Search…",
         "SELECT": {
             "TOGGLE_ALL": "Select all options"

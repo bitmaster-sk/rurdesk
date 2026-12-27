@@ -2,6 +2,7 @@ import {
     ChangeDetectionStrategy,
     Component,
     ViewEncapsulation,
+    booleanAttribute,
     computed,
     input
 } from '@angular/core';
@@ -29,7 +30,8 @@ const ICONS: Record<UiMessageSeverity, string> = {
     encapsulation: ViewEncapsulation.None,
     host: {
         'class': 'ui-message',
-        '[attr.role]': "severity() === 'danger' ? 'alert' : 'status'",
+        '[attr.role]': "plain() ? null : severity() === 'danger' ? 'alert' : 'status'",
+        '[class.ui-message--plain]': 'plain()',
         '[class.ui-message--info]': "severity() === 'info'",
         '[class.ui-message--success]': "severity() === 'success'",
         '[class.ui-message--warn]': "severity() === 'warn'",
@@ -39,6 +41,10 @@ const ICONS: Record<UiMessageSeverity, string> = {
 export class UiMessageComponent {
     /** Colour + icon + aria-live level. Defaults to `info`. */
     public readonly severity = input<UiMessageSeverity>('info');
+    /** Without the box and the live role, for a container that has its own. */
+    public readonly plain = input(false, { transform: booleanAttribute });
+    /** Tabler icon name in place of the one of the severity. */
+    public readonly icon = input<string>();
 
-    protected readonly icon = computed(() => ICONS[this.severity()]);
+    protected readonly shownIcon = computed(() => this.icon() ?? ICONS[this.severity()]);
 }

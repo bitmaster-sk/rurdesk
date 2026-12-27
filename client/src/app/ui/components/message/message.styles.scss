@@ -37,6 +37,12 @@ ui-message.ui-message--danger {
     --_accent: var(--ui-message-danger-accent);
 }
 
+ui-message.ui-message--plain {
+    padding: 0;
+    border-radius: 0;
+    background: none;
+}
+
 .ui-message__icon {
     color: var(--_accent);
     flex-shrink: 0;
