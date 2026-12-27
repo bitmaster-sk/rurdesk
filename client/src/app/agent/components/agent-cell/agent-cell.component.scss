@@ -1,0 +1,44 @@
+:host {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    min-width: 0;
+}
+
+.agent-cell__square {
+    display: grid;
+    flex-shrink: 0;
+    place-items: center;
+    width: 28px;
+    height: 28px;
+    border-radius: 30%;
+    background: var(--ui-surface-200);
+    color: var(--ui-surface-700);
+    font-size: 11px;
+    font-weight: 700;
+}
+
+.agent-cell__lines {
+    flex: 1;
+    min-width: 0;
+}
+
+.agent-cell__name,
+.agent-cell__meta {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.agent-cell__name {
+    font-weight: 700;
+}
+
+.agent-cell__meta {
+    color: var(--ui-color-text-muted);
+    font-size: var(--font-size-s);
+
+    &:empty {
+        display: none;
+    }
+}

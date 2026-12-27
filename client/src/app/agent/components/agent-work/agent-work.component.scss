@@ -1,0 +1,46 @@
+:host {
+    display: block;
+    min-width: 0;
+}
+
+.agent-work__title,
+.agent-work__stage,
+.agent-work__reason {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.agent-work__meta {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    color: var(--ui-color-text-muted);
+    font-size: var(--font-size-s);
+    white-space: nowrap;
+    overflow: hidden;
+}
+
+.agent-work__part + .agent-work__part::before {
+    content: '·';
+    margin-right: 0.5rem;
+}
+
+.agent-work__stage {
+    min-width: 0;
+}
+
+.agent-work__time {
+    flex-shrink: 0;
+    font-variant-numeric: tabular-nums;
+}
+
+// Takes only the space that is left, so it is cut before the stage name.
+.agent-work__reason {
+    flex: 1 1 0;
+    min-width: 0;
+}
+
+.agent-work__none {
+    color: var(--ui-color-text-muted);
+}

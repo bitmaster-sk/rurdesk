@@ -8,15 +8,7 @@ import {
 import { AgentStageProgress, AgentStageStatus } from '../model/agent-run.model';
 import { STAGE_LABELS } from '../model/agent-stage.enum';
 import { CostFormatter } from '../entity/cost.formatter';
-
-const STAGE_STATUS_KEY: Record<AgentStageStatus, string> = {
-    pending: 'AGENT.TIMELINE.STATUS.PENDING',
-    active: 'AGENT.TIMELINE.STATUS.ACTIVE',
-    done: 'AGENT.TIMELINE.STATUS.DONE',
-    awaiting_approval: 'AGENT.TIMELINE.STATUS.AWAITING_APPROVAL',
-    failed: 'AGENT.TIMELINE.STATUS.FAILED',
-    skipped: 'AGENT.TIMELINE.STATUS.SKIPPED'
-};
+import { STAGE_STATUS_KEY } from '../constants/agent-stage-status.constants';
 
 const STAGE_STATUS_GLYPH: Record<AgentStageStatus, string> = {
     pending: 'circle',

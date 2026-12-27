@@ -41,6 +41,11 @@ import { AgentEffortHintComponent } from './components/agent-effort-hint/agent-e
 import { AgentEffortPickerComponent } from './components/agent-effort-picker/agent-effort-picker.component';
 import { AgentEffortLabelComponent } from './components/agent-effort-label/agent-effort-label.component';
 import { AgentFeedbackBarComponent } from './components/agent-feedback-bar/agent-feedback-bar.component';
+import { AgentStateComponent } from './components/agent-state/agent-state.component';
+import { AgentStagesBarComponent } from './components/agent-stages-bar/agent-stages-bar.component';
+import { AgentBudgetComponent } from './components/agent-budget/agent-budget.component';
+import { AgentCellComponent } from './components/agent-cell/agent-cell.component';
+import { AgentWorkComponent } from './components/agent-work/agent-work.component';
 
 @NgModule({
     declarations: [
@@ -55,7 +60,12 @@ import { AgentFeedbackBarComponent } from './components/agent-feedback-bar/agent
         AgentEffortHintComponent,
         AgentEffortPickerComponent,
         AgentEffortLabelComponent,
-        AgentFeedbackBarComponent
+        AgentFeedbackBarComponent,
+        AgentStateComponent,
+        AgentStagesBarComponent,
+        AgentBudgetComponent,
+        AgentCellComponent,
+        AgentWorkComponent
     ],
     imports: [
         CommonModule,
@@ -100,7 +110,12 @@ import { AgentFeedbackBarComponent } from './components/agent-feedback-bar/agent
         AgentEffortHintComponent,
         AgentEffortPickerComponent,
         AgentEffortLabelComponent,
-        AgentFeedbackBarComponent
+        AgentFeedbackBarComponent,
+        AgentStateComponent,
+        AgentStagesBarComponent,
+        AgentBudgetComponent,
+        AgentCellComponent,
+        AgentWorkComponent
     ]
 })
 export class AgentModule {}

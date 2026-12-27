@@ -63,6 +63,9 @@ import { UiLightboxComponent } from './components/lightbox/lightbox.component';
 import { UiDividerComponent } from './components/divider/divider.component';
 import { UiLoaderComponent } from './components/loader/loader.component';
 import { UiMessageComponent } from './components/message/message.component';
+import { UiMeterComponent } from './components/meter/meter.component';
+import { UiEmptyComponent } from './components/empty/empty.component';
+import { UiCalmComponent } from './components/calm/calm.component';
 import { UiPopoverComponent } from './components/popover/popover.component';
 import { UiSaveStatusChipComponent } from './components/save-status/save-status-chip.component';
 import { UiSheetGrabComponent } from './components/sheet-grab/sheet-grab.component';
@@ -106,6 +109,9 @@ import { UiSidePanelShowComponent } from './components/side-panel/components/sid
         UiDividerComponent,
         UiLoaderComponent,
         UiMessageComponent,
+        UiMeterComponent,
+        UiEmptyComponent,
+        UiCalmComponent,
         UiTagComponent,
         UiBadgeComponent,
         UiOdometerComponent,
@@ -161,6 +167,9 @@ import { UiSidePanelShowComponent } from './components/side-panel/components/sid
         UiDividerComponent,
         UiLoaderComponent,
         UiMessageComponent,
+        UiMeterComponent,
+        UiEmptyComponent,
+        UiCalmComponent,
         UiButtonComponent,
         UiTagComponent,
         UiBadgeComponent,

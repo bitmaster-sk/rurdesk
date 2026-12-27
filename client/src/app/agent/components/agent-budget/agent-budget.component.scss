@@ -1,0 +1,22 @@
+:host {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    font-size: var(--font-size-s);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+
+:host:empty {
+    display: none;
+}
+
+.agent-budget__amount--warn {
+    color: var(--ui-amber-700);
+    font-weight: 700;
+}
+
+.agent-budget__amount--bad {
+    color: var(--ui-red-700);
+    font-weight: 700;
+}

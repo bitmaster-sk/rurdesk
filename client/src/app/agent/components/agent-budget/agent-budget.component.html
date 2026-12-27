@@ -1,0 +1,12 @@
+@if (view(); as budget) {
+    @if (budget.percent !== null) {
+        <ui-meter [value]="budget.percent" />
+    }
+    <span
+        class="agent-budget__amount"
+        [class.agent-budget__amount--warn]="budget.level === UiMeterLevel.Warn"
+        [class.agent-budget__amount--bad]="budget.level === UiMeterLevel.Bad"
+    >
+        {{ budget.text }}
+    </span>
+}

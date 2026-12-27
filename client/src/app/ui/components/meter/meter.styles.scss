@@ -1,0 +1,32 @@
+// Global styles for ui-meter. Compiled globally (see ui.styles.scss).
+
+ui-meter {
+    display: inline-block;
+    flex-shrink: 0;
+    width: 4rem;
+    height: 5px;
+    border-radius: 999px;
+    background: var(--ui-surface-200);
+    vertical-align: middle;
+    overflow: hidden;
+}
+
+ui-meter.ui-meter--block {
+    display: block;
+    width: auto;
+}
+
+.ui-meter__bar {
+    display: block;
+    height: 100%;
+    border-radius: inherit;
+    background: var(--ui-surface-500);
+}
+
+ui-meter.ui-meter--warn .ui-meter__bar {
+    background: var(--ui-amber-600);
+}
+
+ui-meter.ui-meter--bad .ui-meter__bar {
+    background: var(--ui-red-600);
+}

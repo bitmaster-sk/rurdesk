@@ -11,6 +11,7 @@ import {
     IconLayoutList,
     IconLogout,
     IconMessages,
+    IconMoodEmpty,
     IconPencil,
     IconPlus,
     IconSearch,
@@ -23,6 +24,7 @@ import {
     TablerIconComponent,
     provideTablerIcons
 } from '@tabler/icons-angular';
+import { AgentModule } from '../../agent/agent.module';
 import { UiModule } from '../ui.module';
 import { UiGalleryPage } from './ui-gallery.page';
 
@@ -38,6 +40,7 @@ const routes: Routes = [{ path: '', component: UiGalleryPage }];
         CommonModule,
         FormsModule,
         UiModule,
+        AgentModule,
         DragDropModule,
         TablerIconComponent,
         RouterModule.forChild(routes)
@@ -54,6 +57,7 @@ const routes: Routes = [{ path: '', component: UiGalleryPage }];
             IconFilter,
             IconUser,
             IconMessages,
+            IconMoodEmpty,
             IconSettings,
             IconLogout,
             IconGripVertical,

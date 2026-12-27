@@ -11,6 +11,8 @@ import { UiTagSeverity } from '../components/tag/tag.component';
 import { UiDaySelectFormat } from '../components/day-select/day-select-label';
 import { UiHoverCard } from '../service/ui-hover-card.service';
 import { UiViewportService } from '../service/ui-viewport.service';
+import { AgentState } from '../../agent/constants/agent-state.enum';
+import { AgentWorkView } from '../../agent/entity/agent-work.entity';
 import { UiGalleryHoverCardComponent } from './ui-gallery-hover-card.component';
 
 type ButtonSeverity = 'primary' | 'secondary' | 'danger' | 'success' | 'info' | 'warn';
@@ -71,6 +73,63 @@ export class UiGalleryPage {
         'warn',
         'danger',
         'contrast'
+    ];
+
+    protected readonly meterValues = [0, 40, 79, 80, 100, 130];
+
+    // agent atoms demo data
+    protected readonly AgentState = AgentState;
+    protected readonly agentStates = Object.values(AgentState);
+    protected readonly agentStages: AgentWorkView['stages'] = [
+        { stage: 'pickup', status: 'done' },
+        { stage: 'brainstorming', status: 'skipped' },
+        { stage: 'design', status: 'failed' },
+        { stage: 'implementation_plan', status: 'awaiting_approval' },
+        { stage: 'implementation', status: 'active' },
+        { stage: 'release_notes', status: 'pending' }
+    ];
+    protected readonly agentBudgets: { spent: number | null; cap: number | null }[] = [
+        { spent: 1.24, cap: null },
+        { spent: 1.24, cap: 5 },
+        { spent: 4.2, cap: 5 },
+        { spent: 2100, cap: 2000 },
+        { spent: null, cap: 5 }
+    ];
+    protected readonly agentRows: {
+        name: string;
+        state: AgentState;
+        label?: string;
+        work: AgentWorkView | null;
+    }[] = [
+        {
+            name: 'Release Bot',
+            state: AgentState.Working,
+            work: {
+                number: 48,
+                title: 'Rewrite the whole notification delivery pipeline',
+                link: '/ui',
+                stages: this.agentStages,
+                stage: 'implementation',
+                elapsedMs: 12 * 60_000,
+                runningSince: new Date().toISOString(),
+                reason: null
+            }
+        },
+        {
+            name: 'Ada',
+            state: AgentState.Waiting,
+            work: {
+                number: null,
+                title: 'Release notes 1.4',
+                link: null,
+                stages: this.agentStages.slice(0, 4),
+                stage: 'implementation_plan',
+                elapsedMs: 2 * 3_600_000 + 5 * 60_000,
+                runningSince: null,
+                reason: 'Asks which of the three payment providers to keep'
+            }
+        },
+        { name: 'Private agent', state: AgentState.Working, label: 'busy', work: null }
     ];
 
     // select / multiselect / listbox demo data

@@ -1,0 +1,42 @@
+:host {
+    display: inline-flex;
+    flex-shrink: 0;
+}
+
+:host:empty {
+    display: none;
+}
+
+.stages-bar {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+}
+
+.stages-bar__segment {
+    display: block;
+    width: 7px;
+    height: 5px;
+    border-radius: 2px;
+    background: var(--ui-surface-500);
+
+    &[data-status='done'] {
+        background: var(--ui-green-700);
+    }
+
+    &[data-status='active'] {
+        background: var(--ui-sky-600);
+    }
+
+    &[data-status='awaiting_approval'] {
+        background: var(--ui-amber-600);
+    }
+
+    &[data-status='failed'] {
+        background: var(--ui-red-600);
+    }
+
+    &[data-status='skipped'] {
+        background: var(--ui-surface-200);
+    }
+}

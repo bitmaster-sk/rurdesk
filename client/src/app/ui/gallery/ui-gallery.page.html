@@ -1435,4 +1435,78 @@
             </table>
         </div>
     </section>
+
+    <section class="ui-gallery__section">
+        <h2>ui-meter</h2>
+        <div class="ui-gallery__row">
+            @for (value of meterValues; track value) {
+            <div class="ui-gallery__cell">
+                <ui-meter [value]="value" label="Used" />
+                <code>{{ value }} %</code>
+            </div>
+            }
+        </div>
+        <h3>isBlock</h3>
+        <ui-meter [value]="85" label="Used" [isBlock]="true" />
+    </section>
+
+    <section class="ui-gallery__section">
+        <h2>ui-empty / ui-calm</h2>
+        <ui-empty icon="mood-empty" title="No agents yet">
+            Agents take tasks and report back here.
+            <ui-button uiEmptyAction size="small">Add agent</ui-button>
+        </ui-empty>
+        <ui-calm>
+            Nobody waits for you.
+            <a routerLink="/ui">See all runs</a>
+        </ui-calm>
+        <ui-calm icon="search">No run matches the filter.</ui-calm>
+    </section>
+
+    <section class="ui-gallery__section">
+        <h2>Agent atoms</h2>
+
+        <h3>app-agent-state</h3>
+        <div class="ui-gallery__row">
+            @for (state of agentStates; track state) {
+            <app-agent-state [state]="state" />
+            }
+            <app-agent-state [state]="AgentState.Working" label="busy" />
+        </div>
+
+        <h3>app-agent-stages-bar</h3>
+        <p>One segment per stage of the run, coloured by its status.</p>
+        <div class="ui-gallery__row">
+            <app-agent-stages-bar [stages]="agentStages" />
+            @for (stage of agentStages; track stage.stage) {
+            <span>
+                <app-agent-stages-bar [stages]="[stage]" />
+                {{ stage.status }}
+            </span>
+            }
+        </div>
+
+        <h3>app-agent-budget</h3>
+        <div class="ui-gallery__row">
+            @for (budget of agentBudgets; track $index) {
+            <app-agent-budget [spent]="budget.spent" [cap]="budget.cap" [isAlways]="true" />
+            }
+            <app-agent-budget [spent]="0.004" [isAlways]="true" [isEstimated]="true" />
+        </div>
+
+        <h3>app-agent-cell / app-agent-work</h3>
+        <table class="ui-table" style="table-layout: fixed">
+            <tbody>
+                @for (row of agentRows; track row.name) {
+                <tr>
+                    <td>
+                        <app-agent-cell [name]="row.name">claude-opus · RuRdesk</app-agent-cell>
+                    </td>
+                    <td><app-agent-state [state]="row.state" [label]="row.label" /></td>
+                    <td><app-agent-work [work]="row.work" /></td>
+                </tr>
+                }
+            </tbody>
+        </table>
+    </section>
 </div>

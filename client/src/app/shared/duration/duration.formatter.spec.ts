@@ -37,3 +37,16 @@ describe('DurationFormatter.millisecondsToString', () => {
         expect(DurationFormatter.millisecondsToString(99_000)).toBe('1m 39s');
     });
 });
+
+describe('DurationFormatter.elapsedToString', () => {
+    it.each([
+        [0, '0s'],
+        [12, '12s'],
+        [59.9, '59s'],
+        [303, '5m 03s'],
+        [7500, '2h 5m'],
+        [-5, '0s']
+    ])('formats %s seconds as %s', (seconds, text) => {
+        expect(DurationFormatter.elapsedToString(seconds)).toBe(text);
+    });
+});

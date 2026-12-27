@@ -1,0 +1,77 @@
+:host {
+    --_dot: var(--ui-surface-400);
+    --_text: var(--ui-surface-600);
+
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    color: var(--_text);
+    font-size: var(--font-size-s);
+    font-weight: 700;
+    white-space: nowrap;
+}
+
+:host(.agent-state--working) {
+    --_dot: var(--ui-sky-600);
+    --_text: var(--ui-sky-700);
+}
+
+:host(.agent-state--waiting) {
+    --_dot: var(--ui-amber-600);
+    --_text: var(--ui-amber-700);
+}
+
+:host(.agent-state--blocked) {
+    --_dot: var(--ui-purple-600);
+    --_text: var(--ui-purple-700);
+}
+
+:host(.agent-state--failed) {
+    --_dot: var(--ui-red-600);
+    --_text: var(--ui-red-700);
+}
+
+:host(.agent-state--done) {
+    --_dot: var(--ui-green-700);
+    --_text: var(--ui-green-700);
+}
+
+:host(.agent-state--paused) {
+    --_dot: var(--ui-surface-600);
+}
+
+.agent-state__dot {
+    flex-shrink: 0;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--_dot);
+}
+
+:host(.agent-state--offline) .agent-state__dot {
+    border: 1.5px solid var(--ui-surface-500);
+    background: none;
+}
+
+:host(.agent-state--working) .agent-state__dot,
+:host(.agent-state--waiting) .agent-state__dot {
+    animation: agent-state-pulse 1.8s infinite;
+}
+
+@keyframes agent-state-pulse {
+    0% {
+        box-shadow: 0 0 0 0 color-mix(in srgb, var(--_dot) 45%, transparent);
+    }
+
+    70%,
+    100% {
+        box-shadow: 0 0 0 5px transparent;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    :host(.agent-state--working) .agent-state__dot,
+    :host(.agent-state--waiting) .agent-state__dot {
+        animation: none;
+    }
+}
