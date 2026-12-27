@@ -1,0 +1,21 @@
+<nav [attr.aria-label]="'PROJECT.SETTINGS' | translate">
+    <ul class="m-0 list-none p-0">
+        @for (section of sections(); track section.path) {
+            <li>
+                <a
+                    class="overview-link"
+                    [routerLink]="[section.path]"
+                    [state]="fromOverview"
+                    [attr.data-testid]="'settings-link-' + section.path"
+                >
+                    <tabler-icon class="overview-link__icon" [icon]="section.icon" [size]="18" />
+                    <span class="overview-link__title">{{ section.titleKey | translate }}</span>
+                    @if (section.summary !== null) {
+                        <span class="overview-link__summary">{{ section.summary }}</span>
+                    }
+                    <tabler-icon class="overview-link__chevron" icon="chevron-right" [size]="16" />
+                </a>
+            </li>
+        }
+    </ul>
+</nav>

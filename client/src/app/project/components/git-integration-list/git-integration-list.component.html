@@ -2,59 +2,85 @@
     @if (integrations().length === 0) {
         <div class="p-4 text-center ui-color-text-muted text-sm">{{ 'NO_DATA' | translate }}</div>
     } @else {
-        <table class="ui-table" style="min-width: 100%">
-            <thead>
-                <tr>
-                    <th scope="col">{{ 'NAME' | translate }}</th>
-                    <th scope="col">{{ 'GIT_INTEGRATION.HOST_TYPE' | translate }}</th>
-                    <th scope="col">{{ 'GIT_INTEGRATION.REPO_PATH' | translate }}</th>
-                    @if (aclStore.canManageGitIntegration()) {
-                        <th scope="col"></th>
-                    }
-                </tr>
-            </thead>
-            <tbody>
-                @for (integration of integrations(); track integration.idGitIntegration) {
-                    <tr>
-                        <td>{{ integration.name }}</td>
-                        <td>
-                            <span class="inline-flex items-center gap-2">
-                                <img
-                                    class="git-provider-icon"
-                                    [src]="providerIcon(integration.hostType)"
-                                    alt=""
-                                    aria-hidden="true"
-                                />
-                                {{ providerLabel(integration.hostType) }}
-                            </span>
-                        </td>
-                        <td>{{ integration.repoPath }}</td>
+        <div class="ui-table-scroll min-w-0">
+            <table class="ui-table ui-table--stack" role="table">
+                <thead role="rowgroup">
+                    <tr role="row">
+                        <th scope="col" role="columnheader">{{ 'NAME' | translate }}</th>
+                        <th scope="col" role="columnheader">
+                            {{ 'GIT_INTEGRATION.HOST_TYPE' | translate }}
+                        </th>
+                        <th scope="col" role="columnheader">
+                            {{ 'GIT_INTEGRATION.REPO_PATH' | translate }}
+                        </th>
                         @if (aclStore.canManageGitIntegration()) {
-                            <td class="text-right">
-                                <ui-button
-                                    variant="text"
-                                    severity="secondary"
-                                    size="small"
-                                    (click)="onEdit(integration)"
-                                >
-                                    <tabler-icon icon="pencil" [size]="14" />
-                                </ui-button>
-                                <ui-button
-                                    variant="text"
-                                    severity="danger"
-                                    size="small"
-                                    uiConfirm
-                                    [confirmText]="'GIT_INTEGRATION.CONFIRM_DELETE' | translate"
-                                    (confirmed)="onDelete(integration)"
-                                >
-                                    <tabler-icon icon="trash" [size]="14" />
-                                </ui-button>
-                            </td>
+                            <th scope="col" role="columnheader"></th>
                         }
                     </tr>
-                }
-            </tbody>
-        </table>
+                </thead>
+                <tbody role="rowgroup">
+                    @for (integration of integrations(); track integration.idGitIntegration) {
+                        <tr role="row">
+                            <td role="cell" class="ui-cell-main">
+                                {{ integration.name }}
+                                <span class="ui-cell-sub">
+                                    <span class="inline-flex items-center gap-2">
+                                        <img
+                                            class="git-provider-icon"
+                                            [src]="providerIcon(integration.hostType)"
+                                            alt=""
+                                            aria-hidden="true"
+                                        />
+                                        {{ providerLabel(integration.hostType) }}
+                                    </span>
+                                </span>
+                                <span class="ui-cell-sub">{{ integration.repoPath }}</span>
+                            </td>
+                            <td role="cell" class="ui-cell-hide">
+                                <span class="inline-flex items-center gap-2">
+                                    <img
+                                        class="git-provider-icon"
+                                        [src]="providerIcon(integration.hostType)"
+                                        alt=""
+                                        aria-hidden="true"
+                                    />
+                                    {{ providerLabel(integration.hostType) }}
+                                </span>
+                            </td>
+                            <td role="cell" class="ui-cell-hide">{{ integration.repoPath }}</td>
+                            @if (aclStore.canManageGitIntegration()) {
+                                <td role="cell" class="text-right">
+                                    <ui-button
+                                        variant="text"
+                                        severity="info"
+                                        size="small"
+                                        [ariaLabel]="
+                                            'UI.EDIT_ITEM' | translate: { name: integration.name }
+                                        "
+                                        (click)="onEdit(integration)"
+                                    >
+                                        <tabler-icon icon="pencil" [size]="16" />
+                                    </ui-button>
+                                    <ui-button
+                                        variant="text"
+                                        severity="danger"
+                                        size="small"
+                                        [ariaLabel]="
+                                            'UI.DELETE_ITEM' | translate: { name: integration.name }
+                                        "
+                                        uiConfirm
+                                        [confirmText]="'GIT_INTEGRATION.CONFIRM_DELETE' | translate"
+                                        (confirmed)="onDelete(integration)"
+                                    >
+                                        <tabler-icon icon="trash" [size]="16" />
+                                    </ui-button>
+                                </td>
+                            }
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
     }
 </div>
 

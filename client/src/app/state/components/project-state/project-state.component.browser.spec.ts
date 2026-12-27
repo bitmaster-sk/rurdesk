@@ -1,12 +1,26 @@
 import { TestBed } from '@angular/core/testing';
 import { ReactiveFormsModule } from '@angular/forms';
-import { TranslateModule } from '@ngx-translate/core';
+import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { of, throwError } from 'rxjs';
 import { ProjectStateComponent } from './project-state.component';
 import { StateApi } from '../../api/state.api.service';
 import { StateStore } from '../../store/state.store';
 import { Project } from '../../../project/model/project.model';
 import { WindowService } from '../../../shared/window/window.service';
+import { page } from 'vitest/browser';
+import { StateModule } from '../../state.module';
+import {
+    dragRow,
+    isShown,
+    overflowing,
+    tableRows,
+    textLines,
+    widthsAfterCancel
+} from 'src/testing/layout';
+import { smallTargets } from 'src/testing/touch';
+import en from 'src/assets/i18n/en.json';
+import 'src/styles.scss';
+import 'src/tailwind.css';
 
 /**
  * Behavioural guard for the p-table → CDK row-reorder migration (R9): CDK's
@@ -206,5 +220,117 @@ describe('ProjectStateComponent delete flow (browser)', () => {
         expect(saved).toEqual([{ idProject: 10, name: 'P', color: '#000', idStateDefault: 3 }]);
         expect(saved[0]).not.toBe(input);
         expect(input.idStateDefault).toBe(2);
+    });
+});
+
+describe('ProjectStateComponent layout (browser)', () => {
+    const LONG =
+        'Waiting for the customer and for an_unbreakable_identifier_of_the_external_system';
+    const state = (id: number, name: string, start: boolean, final: boolean) => ({
+        idState: id,
+        idProject: 10,
+        name,
+        start,
+        final,
+        protected: false,
+        orderRank: id
+    });
+
+    async function render(width: number): Promise<HTMLElement> {
+        await page.viewport(width, 844);
+        TestBed.configureTestingModule({
+            imports: [StateModule, TranslateModule.forRoot()],
+            providers: [
+                {
+                    provide: StateApi,
+                    useValue: {
+                        load$: () =>
+                            of([
+                                state(1, 'Open', true, false),
+                                state(2, LONG, false, false),
+                                state(3, 'Done', false, true)
+                            ])
+                    }
+                },
+                { provide: StateStore, useValue: { load: vi.fn() } }
+            ]
+        });
+        TestBed.inject(TranslateService).setTranslation('en', en);
+        TestBed.inject(TranslateService).use('en');
+        const fixture = TestBed.createComponent(ProjectStateComponent);
+        fixture.componentRef.setInput('project', { idProject: 10, name: 'P', idStateDefault: 1 });
+        fixture.detectChanges();
+        await fixture.whenStable();
+        return fixture.nativeElement;
+    }
+
+    afterEach(() => page.viewport(1280, 800));
+
+    it.each([320, 390, 768])('shows the states as list rows at %ipx', async width => {
+        const root = await render(width);
+
+        expect(overflowing(root)).toEqual([]);
+        expect(isShown(root.querySelector('thead'))).toBe(false);
+        expect(smallTargets(root, 44)).toEqual([]);
+        expect(smallTargets(root, 44, '.drag-handle, .ui-select-trigger')).toEqual([]);
+        expect(tableRows(root).map(textLines)).toEqual([
+            ['Open', 'Start state'],
+            [LONG],
+            ['Done', 'End state']
+        ]);
+    });
+
+    it('keeps the table on a desktop', async () => {
+        const root = await render(1280);
+
+        expect(isShown(root.querySelector('thead'))).toBe(true);
+        expect(Array.from(tableRows(root)[0].children).every(isShown)).toBe(true);
+        expect(tableRows(root)[0].innerText.trim()).toBe('Open');
+    });
+
+    it('drags the list row as it looks in the list', async () => {
+        const root = await render(390);
+        const { preview, drop } = dragRow(tableRows(root)[0]);
+
+        expect(getComputedStyle(preview).display).toBe('flex');
+        expect(Array.from(preview.children).map(isShown)).toEqual(
+            Array.from(tableRows(root)[1].children).map(isShown)
+        );
+        drop();
+    });
+
+    it('drags a desktop row in the body', async () => {
+        const root = await render(1280);
+        const { preview, drop } = dragRow(tableRows(root)[0]);
+
+        expect(preview.parentElement).toBe(document.body);
+        drop();
+    });
+
+    it('releases the cell widths when a scroll takes the touch over', async () => {
+        const root = await render(390);
+
+        expect(widthsAfterCancel(tableRows(root)[0])).toEqual([]);
+    });
+
+    it('names the row in its buttons', async () => {
+        const root = await render(1280);
+        const buttons = Array.from(tableRows(root)[2].querySelectorAll('button'));
+
+        expect(buttons.map(button => button.getAttribute('aria-label'))).toEqual([
+            'Edit Done',
+            'Delete Done'
+        ]);
+    });
+
+    it('gives the default picker the full width on a phone and enough of it on a desktop', async () => {
+        const phone = await render(390);
+        expect(phone.querySelector('.ui-select-trigger')!.clientWidth).toBeGreaterThan(330);
+
+        TestBed.resetTestingModule();
+        const desktop = await render(1280);
+        const field = desktop.querySelector<HTMLElement>('.default-picker')!;
+        expect(field.offsetWidth).toBeGreaterThanOrEqual(256);
+        expect(field.offsetWidth).toBeLessThan(400);
     });
 });

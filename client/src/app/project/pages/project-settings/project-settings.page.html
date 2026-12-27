@@ -1,15 +1,26 @@
 @if (project(); as project) {
-<div class="h-full flex flex-col">
+<div class="project-settings h-full flex flex-col">
+    @if (!isPhone()) {
     <div class="page-header">
         <h2 class="m-0">{{ 'PROJECT.SETTINGS' | translate }}</h2>
     </div>
+    }
 
-    <div class="flex-1 overflow-y-auto">
-        <div class="flex flex-col gap-4 p-4">
+    <div
+        #scroller
+        class="flex-1 overflow-y-auto"
+        data-testid="settings-scroller"
+        (scroll)="onScroll()"
+    >
+        @if (isOverview()) {
+        <app-project-settings-overview [sections]="links()" />
+        }
+        <div class="panels flex flex-col gap-4 p-4">
             <!-- General -->
-            <section class="panel">
+            <section class="panel" data-section="general" [class.is-closed]="isClosed('general')">
                 <header class="panel-head">
                     <div class="panel-head-l">
+                        <ng-container [ngTemplateOutlet]="isAlone('general') ? backButton : null" />
                         <tabler-icon icon="settings" [size]="16" class="panel-icon" />
                         <div class="panel-title">{{ 'PROJECT.GENERAL' | translate }}</div>
                     </div>
@@ -25,9 +36,10 @@
             </section>
 
             @if (aclStore.canManageState()) {
-            <section class="panel">
+            <section class="panel" data-section="states" [class.is-closed]="isClosed('states')">
                 <header class="panel-head">
                     <div class="panel-head-l">
+                        <ng-container [ngTemplateOutlet]="isAlone('states') ? backButton : null" />
                         <tabler-icon icon="flag" [size]="16" class="panel-icon" />
                         <div class="panel-title">{{ 'STATE.PLURAL' | translate }}</div>
                     </div>
@@ -52,9 +64,16 @@
                 </div>
             </section>
             } @if (aclStore.canManageSeverity()) {
-            <section class="panel">
+            <section
+                class="panel"
+                data-section="severities"
+                [class.is-closed]="isClosed('severities')"
+            >
                 <header class="panel-head">
                     <div class="panel-head-l">
+                        <ng-container
+                            [ngTemplateOutlet]="isAlone('severities') ? backButton : null"
+                        />
                         <tabler-icon icon="alert-triangle" [size]="16" class="panel-icon" />
                         <div class="panel-title">{{ 'SEVERITY.PLURAL' | translate }}</div>
                     </div>
@@ -79,9 +98,10 @@
                 </div>
             </section>
             } @if (aclStore.canManageIssueType()) {
-            <section class="panel">
+            <section class="panel" data-section="types" [class.is-closed]="isClosed('types')">
                 <header class="panel-head">
                     <div class="panel-head-l">
+                        <ng-container [ngTemplateOutlet]="isAlone('types') ? backButton : null" />
                         <tabler-icon icon="category" [size]="16" class="panel-icon" />
                         <div class="panel-title">{{ 'ISSUE_TYPE.PLURAL' | translate }}</div>
                     </div>
@@ -106,9 +126,15 @@
                 </div>
             </section>
             } @if (aclStore.canManageTag()) {
-            <section class="panel" data-testid="tag-panel">
+            <section
+                class="panel"
+                data-section="tags"
+                [class.is-closed]="isClosed('tags')"
+                data-testid="tag-panel"
+            >
                 <header class="panel-head">
                     <div class="panel-head-l">
+                        <ng-container [ngTemplateOutlet]="isAlone('tags') ? backButton : null" />
                         <tabler-icon icon="tag" [size]="16" class="panel-icon" />
                         <div class="panel-title">{{ 'TAG.PLURAL' | translate }}</div>
                     </div>
@@ -128,13 +154,20 @@
                 </div>
             </section>
             } @if (aclStore.canManageCustomField()) {
-            <section class="panel">
+            <section
+                class="panel"
+                data-section="custom-fields"
+                [class.is-closed]="isClosed('custom-fields')"
+            >
                 <header class="panel-head">
                     <div class="panel-head-l">
+                        <ng-container
+                            [ngTemplateOutlet]="isAlone('custom-fields') ? backButton : null"
+                        />
                         <tabler-icon icon="list-details" [size]="16" class="panel-icon" />
                         <div class="panel-title">{{ 'CUSTOM_FIELD.PLURAL' | translate }}</div>
                     </div>
-                    <div class="panel-head-r">
+                    <div class="panel-head-r panel-head-r--many">
                         <ui-toggle-button
                             size="small"
                             data-testid="custom-field-filter"
@@ -164,14 +197,15 @@
                 </div>
             </section>
             } @if (aclStore.canReadMembers()) {
-            <section class="panel">
+            <section class="panel" data-section="members" [class.is-closed]="isClosed('members')">
                 <header class="panel-head">
                     <div class="panel-head-l">
+                        <ng-container [ngTemplateOutlet]="isAlone('members') ? backButton : null" />
                         <tabler-icon icon="users" [size]="16" class="panel-icon" />
                         <div class="panel-title">{{ 'PROJECT.MEMBERS.TITLE' | translate }}</div>
                     </div>
                     @if (aclStore.canCreateMembers()) {
-                    <div class="panel-head-r">
+                    <div class="panel-head-r panel-head-r--many">
                         <ui-button
                             size="small"
                             [label]="'PROJECT.MEMBERS.ADD_USER' | translate"
@@ -194,9 +228,10 @@
                 </div>
             </section>
             } @if (aclStore.canReadGitIntegration()) {
-            <section class="panel">
+            <section class="panel" data-section="git" [class.is-closed]="isClosed('git')">
                 <header class="panel-head">
                     <div class="panel-head-l">
+                        <ng-container [ngTemplateOutlet]="isAlone('git') ? backButton : null" />
                         <tabler-icon icon="git-branch" [size]="16" class="panel-icon" />
                         <div class="panel-title">{{ 'GIT_INTEGRATION.PLURAL' | translate }}</div>
                     </div>
@@ -221,26 +256,34 @@
                 </div>
             </section>
             } @if (aclStore.canManageState()) {
-            <section class="panel">
+            <section
+                class="panel"
+                data-section="state-changes"
+                [class.is-closed]="isClosed('state-changes')"
+            >
                 <header class="panel-head">
                     <div class="panel-head-l">
+                        <ng-container
+                            [ngTemplateOutlet]="isAlone('state-changes') ? backButton : null"
+                        />
                         <tabler-icon icon="settings-automation" [size]="16" class="panel-icon" />
                         <div class="panel-title">{{ 'WORKFLOW.STATE_MAP.TITLE' | translate }}</div>
                     </div>
                 </header>
                 <div class="panel-body panel-body--flush">
-                    <app-workflow-event-state-map [project]="project" />
+                    <app-workflow-event-state-map #stateMap [project]="project" />
                 </div>
             </section>
-            <section class="panel">
+            <section class="panel" data-section="skills" [class.is-closed]="isClosed('skills')">
                 <header class="panel-head">
                     <div class="panel-head-l">
+                        <ng-container [ngTemplateOutlet]="isAlone('skills') ? backButton : null" />
                         <tabler-icon icon="sparkles" [size]="16" class="panel-icon" />
                         <div class="panel-title">{{ 'AGENT.SKILLS.TITLE' | translate }}</div>
                     </div>
                 </header>
                 <div class="panel-body panel-body--flush">
-                    <app-agent-skill-matrix [project]="project" />
+                    <app-agent-skill-matrix #skillMatrix [project]="project" />
                 </div>
             </section>
             }
@@ -248,3 +291,16 @@
     </div>
 </div>
 }
+
+<ng-template #backButton>
+    <ui-button
+        variant="text"
+        severity="secondary"
+        data-testid="settings-back"
+        [isIconOnly]="true"
+        [ariaLabel]="'PROJECT.SECTION.BACK' | translate"
+        (click)="onBack()"
+    >
+        <tabler-icon icon="chevron-left" [size]="22" />
+    </ui-button>
+</ng-template>

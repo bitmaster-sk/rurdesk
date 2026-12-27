@@ -6,3 +6,9 @@
 .custom-field-row--archived {
     opacity: 0.6;
 }
+
+@media (max-width: 768px) {
+    .custom-field-title {
+        flex-wrap: wrap;
+    }
+}

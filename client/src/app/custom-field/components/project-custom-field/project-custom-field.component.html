@@ -1,52 +1,53 @@
 <div class="flex flex-col">
-    <div class="col-span-12 p-0">
-        @if (isFilterBarVisible()) {
-            <div class="panel-toolbar justify-end" data-testid="custom-field-filter-bar">
-                <label
-                    for="custom-field-show-archived"
-                    class="flex cursor-pointer items-center gap-2"
-                >
-                    <input
-                        type="checkbox"
-                        uiToggle
-                        id="custom-field-show-archived"
-                        data-testid="custom-field-show-archived"
-                        [checked]="isShowArchived()"
-                        (change)="onToggleShowArchived($event)"
-                    />
-                    <span>
-                        {{ 'CUSTOM_FIELD.SHOW_ARCHIVED' | translate: { count: archivedCount() } }}
-                    </span>
-                </label>
-            </div>
-        }
+    @if (isFilterBarVisible()) {
+        <div class="panel-toolbar justify-end" data-testid="custom-field-filter-bar">
+            <label for="custom-field-show-archived" class="flex cursor-pointer items-center gap-2">
+                <input
+                    type="checkbox"
+                    uiToggle
+                    id="custom-field-show-archived"
+                    data-testid="custom-field-show-archived"
+                    [checked]="isShowArchived()"
+                    (change)="onToggleShowArchived($event)"
+                />
+                <span>
+                    {{ 'CUSTOM_FIELD.SHOW_ARCHIVED' | translate: { count: archivedCount() } }}
+                </span>
+            </label>
+        </div>
+    }
+    <div class="ui-table-scroll min-w-0">
         <table
-            class="ui-table"
+            class="ui-table ui-table--stack"
+            role="table"
             cdkDropList
             [cdkDropListDisabled]="isReorderDisabled()"
             (cdkDropListDropped)="onReorder($event)"
         >
-            <thead>
-                <tr>
-                    <th scope="col" style="width: 2rem"></th>
-                    <th scope="col">{{ 'NAME' | translate }}</th>
-                    <th scope="col">{{ 'CUSTOM_FIELD.KEY' | translate }}</th>
-                    <th scope="col">{{ 'CUSTOM_FIELD.TYPE' | translate }}</th>
-                    <th scope="col" class="action-column"></th>
+            <thead role="rowgroup">
+                <tr role="row">
+                    <th scope="col" role="columnheader" style="width: 2rem"></th>
+                    <th scope="col" role="columnheader">{{ 'NAME' | translate }}</th>
+                    <th scope="col" role="columnheader">{{ 'CUSTOM_FIELD.KEY' | translate }}</th>
+                    <th scope="col" role="columnheader">{{ 'CUSTOM_FIELD.TYPE' | translate }}</th>
+                    <th scope="col" role="columnheader" class="action-column"></th>
                 </tr>
             </thead>
-            <tbody>
+            <tbody role="rowgroup">
                 @for (customField of visibleCustomFields(); track customField.idCustomField) {
                     <tr
+                        role="row"
                         data-testid="custom-field-row"
                         cdkDrag
+                        [cdkDragPreviewContainer]="isPhone() ? 'parent' : 'global'"
                         [cdkDragDisabled]="isReorderDisabled()"
                         [class.custom-field-row--archived]="!!customField.archivedAt"
                         (pointerdown)="onRowPointerDown($event)"
                         (pointerup)="onRowPointerUp($event)"
+                        (pointercancel)="onRowPointerUp($event)"
                         (cdkDragEnded)="onDragEnded($event)"
                     >
-                        <td>
+                        <td role="cell">
                             <tabler-icon
                                 icon="grip-vertical"
                                 [size]="16"
@@ -55,8 +56,8 @@
                                 class="drag-handle"
                             />
                         </td>
-                        <td>
-                            <div class="flex items-center gap-2">
+                        <td role="cell" class="ui-cell-main">
+                            <div class="custom-field-title flex items-center gap-2">
                                 <span>{{ customField.name }}</span>
                                 @if (customField.isRequired) {
                                     <ui-tag
@@ -68,17 +69,25 @@
                                     <ui-tag [value]="'CUSTOM_FIELD.ARCHIVED' | translate" />
                                 }
                             </div>
+                            <span class="ui-cell-sub">
+                                {{
+                                    'CUSTOM_FIELD.FIELD_TYPE.' + customField.fieldType.toUpperCase()
+                                        | translate
+                                }}
+                                ·
+                                <code class="custom-field-key">{{ customField.key }}</code>
+                            </span>
                         </td>
-                        <td>
+                        <td role="cell" class="ui-cell-hide">
                             <code class="custom-field-key">{{ customField.key }}</code>
                         </td>
-                        <td>
+                        <td role="cell" class="ui-cell-hide">
                             {{
                                 'CUSTOM_FIELD.FIELD_TYPE.' + customField.fieldType.toUpperCase()
                                     | translate
                             }}
                         </td>
-                        <td class="action-column">
+                        <td role="cell" class="action-column">
                             <div class="flex items-center justify-end gap-1">
                                 @if (!customField.archivedAt) {
                                     <ui-button
@@ -86,6 +95,9 @@
                                         severity="info"
                                         size="small"
                                         data-testid="custom-field-edit"
+                                        [ariaLabel]="
+                                            'UI.EDIT_ITEM' | translate: { name: customField.name }
+                                        "
                                         (click)="onEditCustomField(customField)"
                                     >
                                         <tabler-icon icon="pencil" [size]="16" />
@@ -96,6 +108,9 @@
                                     severity="danger"
                                     size="small"
                                     data-testid="custom-field-delete"
+                                    [ariaLabel]="
+                                        'UI.DELETE_ITEM' | translate: { name: customField.name }
+                                    "
                                     (click)="onDeleteCustomField(customField)"
                                 >
                                     <tabler-icon icon="trash" [size]="16" />
@@ -104,8 +119,13 @@
                                     <ui-button
                                         variant="text"
                                         size="small"
+                                        class="ui-cell-icon-button"
                                         data-testid="custom-field-archive"
                                         [label]="'CUSTOM_FIELD.ARCHIVE' | translate"
+                                        [ariaLabel]="
+                                            'CUSTOM_FIELD.ARCHIVE_ITEM'
+                                                | translate: { name: customField.name }
+                                        "
                                         (click)="onArchive(customField, true)"
                                     >
                                         <tabler-icon icon="archive" [size]="16" />
@@ -114,8 +134,13 @@
                                     <ui-button
                                         variant="text"
                                         size="small"
+                                        class="ui-cell-icon-button"
                                         data-testid="custom-field-restore"
                                         [label]="'CUSTOM_FIELD.RESTORE' | translate"
+                                        [ariaLabel]="
+                                            'CUSTOM_FIELD.RESTORE_ITEM'
+                                                | translate: { name: customField.name }
+                                        "
                                         (click)="onArchive(customField, false)"
                                     >
                                         <tabler-icon icon="archive-off" [size]="16" />
@@ -125,8 +150,8 @@
                         </td>
                     </tr>
                 } @empty {
-                    <tr>
-                        <td colspan="5" class="text-center">
+                    <tr role="row">
+                        <td role="cell" colspan="5" class="text-center">
                             @if (archivedCount() > 0) {
                                 <div
                                     class="flex flex-col items-center gap-1 py-2 ui-color-text-muted"

@@ -1,5 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
+import { provideRouter } from '@angular/router';
 import { BehaviorSubject, of, throwError } from 'rxjs';
 import { Component, Type, input, output, signal } from '@angular/core';
 import { TranslateModule } from '@ngx-translate/core';
@@ -76,6 +77,7 @@ describe('ProjectSettingsPage (browser)', () => {
                 ProjectIssueTypeStub
             ],
             providers: [
+                provideRouter([]),
                 { provide: ProjectStore, useValue: { project$, update, setProject } },
                 { provide: ToastNotificationService, useValue: { showError } },
                 {

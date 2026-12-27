@@ -10,6 +10,20 @@ import { CustomFieldStore } from '../../store/custom-field.store';
 import { CustomField } from '../../model/custom-field.model';
 import { WindowService } from '../../../shared/window/window.service';
 import { CustomFieldType } from 'src/app/custom-field/constants/custom-field-type.enum';
+import { CustomFieldModule } from '../../custom-field.module';
+import { page } from 'vitest/browser';
+import {
+    dragRow,
+    isShown,
+    overflowing,
+    tableRows,
+    textLines,
+    widthsAfterCancel
+} from 'src/testing/layout';
+import { smallTargets } from 'src/testing/touch';
+import en from 'src/assets/i18n/en.json';
+import 'src/styles.scss';
+import 'src/tailwind.css';
 
 @Component({ selector: 'ui-tag', template: '', standalone: true })
 class UiTagStub {
@@ -502,5 +516,112 @@ describe('ProjectCustomFieldComponent (browser)', () => {
             expect.objectContaining({ key: 'k1', orderRank: 2 })
         );
         expect(component.customFields().map((f: CustomField) => f.key)).toEqual(['k2', 'k1']);
+    });
+});
+
+describe('ProjectCustomFieldComponent layout (browser)', () => {
+    const LONG =
+        'Waiting for the customer and for an_unbreakable_identifier_of_the_external_system';
+
+    const fieldOf = (id: number, name: string, extra = {}): CustomField => ({
+        idCustomField: id,
+        idProject: 10,
+        key: `key_${id}`,
+        name,
+        fieldType: CustomFieldType.Text,
+        isRequired: false,
+        requiredSince: null,
+        defaultValue: null,
+        orderRank: id,
+        archivedAt: null,
+        options: [],
+        ...extra
+    });
+
+    async function render(width: number): Promise<HTMLElement> {
+        await page.viewport(width, 844);
+        TestBed.configureTestingModule({
+            imports: [CustomFieldModule, TranslateModule.forRoot()],
+            providers: [
+                {
+                    provide: CustomFieldStore,
+                    useValue: {
+                        load: vi.fn(),
+                        customFieldsByProject$: () =>
+                            of([
+                                fieldOf(1, 'Customer', { isRequired: true }),
+                                fieldOf(2, LONG),
+                                fieldOf(3, 'Old', { archivedAt: '2026-01-01' })
+                            ])
+                    }
+                },
+                { provide: CustomFieldApi, useValue: {} }
+            ]
+        });
+        TestBed.inject(TranslateService).setTranslation('en', en);
+        TestBed.inject(TranslateService).use('en');
+        const fixture = TestBed.createComponent(ProjectCustomFieldComponent);
+        fixture.componentRef.setInput('project', { idProject: 10, name: 'P' });
+        fixture.detectChanges();
+        await fixture.whenStable();
+        fixture.detectChanges();
+        return fixture.nativeElement;
+    }
+
+    afterEach(() => page.viewport(1280, 800));
+
+    it.each([320, 390, 768])('shows list rows at %ipx', async width => {
+        const root = await render(width);
+
+        expect(overflowing(root)).toEqual([]);
+        expect(isShown(root.querySelector('thead'))).toBe(false);
+        expect(smallTargets(root, 44)).toEqual([]);
+        expect(smallTargets(root, 44, '.drag-handle, .ui-select-trigger')).toEqual([]);
+        expect(tableRows(root).map(textLines)).toEqual([
+            ['Customer', 'Required', 'Text · key_1'],
+            [LONG, 'Text · key_2'],
+            ['Old', 'Archived', 'Text · key_3']
+        ]);
+    });
+
+    it('keeps the table on a desktop', async () => {
+        const root = await render(1280);
+
+        expect(isShown(root.querySelector('thead'))).toBe(true);
+        expect(root.querySelectorAll('thead th')).toHaveLength(5);
+        expect(Array.from(tableRows(root)[0].children).filter(isShown)).toHaveLength(5);
+    });
+
+    it('drags the list row as it looks in the list', async () => {
+        const root = await render(390);
+        const { preview, drop } = dragRow(tableRows(root)[0]);
+
+        expect(getComputedStyle(preview).display).toBe('flex');
+        expect(Array.from(preview.children).map(isShown)).toEqual(
+            Array.from(tableRows(root)[1].children).map(isShown)
+        );
+        drop();
+    });
+
+    it('releases the cell widths when a scroll takes the touch over', async () => {
+        const root = await render(390);
+
+        expect(widthsAfterCancel(tableRows(root)[0])).toEqual([]);
+    });
+
+    it('names the row in its buttons', async () => {
+        const root = await render(1280);
+        const buttons = Array.from(tableRows(root)[0].querySelectorAll('button'));
+
+        expect(buttons.map(button => button.getAttribute('aria-label'))).toEqual([
+            'Edit Customer',
+            'Delete Customer',
+            'Archive Customer'
+        ]);
+    });
+
+    it('offers to restore an archived field', async () => {
+        const root = await render(390);
+        expect(tableRows(root)[2].querySelector('button[aria-label="Restore Old"]')).not.toBeNull();
     });
 });

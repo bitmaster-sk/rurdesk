@@ -71,6 +71,15 @@ Wiki, Messages and Agent chat show either the list or what you opened. The arrow
 at the top left goes back to the list. The filter of the list is at the bottom,
 with the **+** button beside it.
 
+**Project settings** opens as a list of sections, each with a short summary such
+as the number of states. Tap a section to open it alone; the arrow at the top left
+and the back of the phone both return to the list. Every section has an address of
+its own, for example `/project/1/settings/tags`; on a computer it opens the whole
+page at that panel. Tables become lists there: drag a row by its handle to reorder
+it.
+
+![The sections of the project settings, the states and the members on a phone](../../site/assets/img/project-settings-phone.png)
+
 ### On a tablet
 
 On a touch screen 769 to 1199 px wide the menu starts folded into the rail of

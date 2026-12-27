@@ -3,6 +3,7 @@ import {
     Component,
     OnDestroy,
     OnInit,
+    computed,
     inject,
     input,
     signal
@@ -10,6 +11,7 @@ import {
 import { FormArray, FormBuilder, FormControl } from '@angular/forms';
 import { Subscription } from 'rxjs';
 import { ToastNotificationService } from '../../../core/toast-notification.service';
+import { I18nService } from '../../../shared/i18n/i18n.service';
 import { UiSaveState } from '../../../ui/components/save-status/save-status-chip.component';
 import { WorkflowEventMapApi } from '../../api/workflow-event-map.api.service';
 import { WorkflowEventMappingEntry } from '../../model/workflow-event-mapping.model';
@@ -37,6 +39,7 @@ export class WorkflowEventStateMapComponent implements OnInit, OnDestroy {
     private readonly stateStore = inject(StateStore);
     private readonly formBuilder = inject(FormBuilder);
     private readonly toast = inject(ToastNotificationService);
+    private readonly i18n = inject(I18nService);
 
     public readonly eventGroups: EventGroup[] = [
         {
@@ -60,6 +63,17 @@ export class WorkflowEventStateMapComponent implements OnInit, OnDestroy {
     private readonly events: AgentPhase[] = this.eventGroups.flatMap(group => group.events);
     public readonly eventLabels = PHASE_LABELS;
     public readonly isLoading = signal(true);
+
+    /** How many events change a state; `null` until the mappings are loaded. */
+    protected readonly mappedCount = signal<number | null>(null);
+
+    /** What the overview says about this section; `null` until it is known. */
+    public readonly summary = computed(() => {
+        const count = this.mappedCount();
+        return count === null
+            ? null
+            : this.i18n.instant('PROJECT.SECTION.MAPPED', { count, total: this.events.length });
+    });
 
     private readonly rowStatus = signal<Record<number, UiSaveState>>({});
 
@@ -120,7 +134,13 @@ export class WorkflowEventStateMapComponent implements OnInit, OnDestroy {
         this.mappingsFormArray.controls.forEach((control, index) => {
             this.subscription.add(control.valueChanges.subscribe(() => this.onSaveRow(index)));
         });
+        this.updateMappedCount();
         this.isLoading.set(false);
+    }
+
+    private updateMappedCount(): void {
+        const mapped = this.mappingsFormArray.controls.filter(({ value }) => value !== null);
+        this.mappedCount.set(mapped.length);
     }
 
     public ngOnDestroy(): void {
@@ -140,6 +160,7 @@ export class WorkflowEventStateMapComponent implements OnInit, OnDestroy {
     }
 
     private onSaveRow(index: number): void {
+        this.updateMappedCount();
         this.setRowStatus(index, UiSaveState.Saving);
         const idProject = this.project().idProject;
         const mappings: WorkflowEventMappingEntry[] = this.events

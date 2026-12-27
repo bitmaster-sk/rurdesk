@@ -49,6 +49,13 @@ export class AgentSkillMatrixComponent implements OnInit {
     );
     protected readonly stages = computed(() => this.kindColumns().flatMap(kind => kind.stages));
     protected readonly skills = signal<Skill[]>([]);
+    private readonly areSkillsLoaded = signal(false);
+
+    /** What the overview says about this section; `null` until it is known. */
+    public readonly summary = computed(() =>
+        this.areSkillsLoaded() ? String(this.skills().length) : null
+    );
+
     protected readonly isLoading = signal(true);
     private readonly enabled = signal<Set<string>>(new Set());
     private readonly rowStatus = signal<Record<number, UiSaveState>>({});
@@ -59,6 +66,7 @@ export class AgentSkillMatrixComponent implements OnInit {
             .subscribe({
                 next: ({ skills, kinds }) => {
                     this.skills.set(skills);
+                    this.areSkillsLoaded.set(true);
                     this.kinds.set(kinds);
                     this.loadMatrix();
                 },

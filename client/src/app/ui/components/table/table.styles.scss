@@ -117,3 +117,135 @@
 .cdk-drop-list-dragging .ui-table tr.cdk-drag:not(.cdk-drag-placeholder) {
     transition: transform 200ms cubic-bezier(0, 0, 0.2, 1);
 }
+
+// Data that a list row shows under its title because its own column is hidden.
+.ui-cell-sub,
+td.ui-cell-phone {
+    display: none;
+}
+
+// List rows — a table that becomes a list on a phone (`.ui-table--stack`).
+// Each cell says what it does there: `.ui-cell-main` takes the free width,
+// `.ui-cell-hide` leaves its data to a `.ui-cell-sub`, `.ui-cell-full` gets a
+// line of its own and `.ui-cell-phone` exists only in the list.
+@media (max-width: 768px) {
+    .ui-table--stack,
+    .ui-table--stack tbody {
+        display: block;
+    }
+
+    .ui-table--stack {
+        thead {
+            display: none;
+        }
+
+        tbody tr,
+        tr.cdk-drag-preview {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            column-gap: var(--ui-space);
+            min-height: 52px;
+            padding: 4px 4px 4px var(--ui-space-m);
+            border-bottom: 1px solid var(--ui-table-border);
+        }
+
+        tbody:last-child > tr:last-child {
+            border-bottom: 0;
+        }
+
+        tbody td,
+        tr.cdk-drag-preview td {
+            flex: 0 0 auto;
+            padding: 0;
+            border: 0;
+        }
+
+        tbody td[colspan] {
+            flex: 1 1 100%;
+            padding: var(--ui-space) var(--ui-space) var(--ui-space) 0;
+        }
+
+        tbody td.ui-cell-main {
+            flex: 1 1 0;
+            min-width: 0;
+            overflow-wrap: anywhere;
+        }
+
+        tbody td.ui-cell-full {
+            flex: 1 1 100%;
+            min-width: 0;
+            overflow-wrap: anywhere;
+        }
+
+        // A row of more lines needs air around and between them.
+        tbody tr:has(> .ui-cell-full) {
+            row-gap: var(--ui-space-s);
+            padding: var(--ui-space) var(--ui-space-m);
+        }
+
+        // A heading of a group fills its row.
+        tbody tr:has(> th[colspan]) {
+            min-height: 0;
+            padding: 0;
+            border: 0;
+        }
+
+        tbody th[colspan] {
+            flex: 1 1 100%;
+        }
+
+        tbody td.ui-cell-hide {
+            display: none;
+        }
+
+        tbody td.ui-cell-phone {
+            display: flex;
+        }
+
+        .ui-cell-sub {
+            display: block;
+            margin-top: 2px;
+            font-size: var(--font-size-s);
+            color: var(--ui-color-text-muted);
+        }
+
+        td .ui-button {
+            min-width: 44px;
+            min-height: 44px;
+        }
+
+        .ui-cell-icon-button .ui-button__label {
+            display: none;
+        }
+
+        // Badges wrap and chips shorten instead of pushing the row past the screen.
+        .ui-cell-main .issue-type-badge {
+            white-space: normal;
+        }
+
+        .ui-cell-main app-tag-chip,
+        .ui-cell-main .tag-chip {
+            max-width: 100%;
+        }
+
+        .ui-cell-main app-team-label .truncate {
+            white-space: normal;
+        }
+
+        .drag-handle {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            min-width: 44px;
+            min-height: 44px;
+            margin-left: calc(-1 * var(--ui-space-m));
+            color: var(--ui-surface-500);
+        }
+
+        // The handle already leaves a gap around its icon.
+        td:has(> .drag-handle) + td {
+            margin-left: calc(-1 * var(--ui-space));
+        }
+    }
+}

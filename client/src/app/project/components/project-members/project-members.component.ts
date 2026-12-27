@@ -15,6 +15,7 @@ import { AroUser, AroTeam, ProjectMembersRes } from '../../model/project-members
 import { ProjectMemberApi } from '../../api/project-member.api.service';
 import { AclStore } from '../../store/acl.store';
 import { Role } from '../../../shared/constants/role.enum';
+import { I18nService } from '../../../shared/i18n/i18n.service';
 import { TeamApi } from '../../../team/api/team.api.service';
 import { Team } from '../../../team/model/team.model';
 import { User } from '../../../auth/model/user.model';
@@ -24,6 +25,7 @@ import { UiSaveState } from '../../../ui/components/save-status/save-status-chip
 @Component({
     selector: 'app-project-members',
     templateUrl: './project-members.component.html',
+    styleUrls: ['./project-members.component.scss'],
     standalone: false,
     changeDetection: ChangeDetectionStrategy.OnPush
 })
@@ -33,6 +35,7 @@ export class ProjectMembersComponent implements OnInit {
     private readonly memberApi = inject(ProjectMemberApi);
     private readonly teamApi = inject(TeamApi);
     private readonly userApi = inject(UserApi);
+    private readonly i18n = inject(I18nService);
     protected readonly aclStore = inject(AclStore);
 
     protected readonly members = signal<ProjectMembersRes | null>(null);
@@ -48,6 +51,18 @@ export class ProjectMembersComponent implements OnInit {
 
     @ViewChild('addUserPop') private readonly addUserPop!: UiPopoverComponent;
     @ViewChild('addTeamPop') private readonly addTeamPop!: UiPopoverComponent;
+
+    /** What the overview says about this section; `null` until it is known. */
+    public readonly summary = computed(() => {
+        const members = this.members();
+        if (!members) {
+            return null;
+        }
+        return [
+            this.countLabel('USERS', members.users.length),
+            this.countLabel('TEAMS', members.teams.length)
+        ].join(', ');
+    });
 
     protected readonly sortedUsers = computed(() =>
         [...(this.members()?.users ?? [])].sort((a, b) => a.name.localeCompare(b.name))
@@ -93,6 +108,11 @@ export class ProjectMembersComponent implements OnInit {
             this.allTeams.set(teams);
         });
         this.loadMembers();
+    }
+
+    private countLabel(kind: 'USERS' | 'TEAMS', count: number): string {
+        const form = count === 1 ? 'ONE' : 'OTHER';
+        return this.i18n.instant(`PROJECT.SECTION.${kind}_${form}`, { count });
     }
 
     protected loadMembers(): void {
@@ -183,6 +203,13 @@ export class ProjectMembersComponent implements OnInit {
         this.memberApi
             .insertUser$(this.project().idProject, user.idUser, user.role)
             .subscribe(() => this.loadMembers());
+    }
+
+    protected sourceLabel(user: AroUser): string {
+        if (!user.isDirect) {
+            return 'team';
+        }
+        return user.idsTeams.length > 0 ? 'direct, team' : 'direct';
     }
 
     protected getRoleSeverity(role: Role): 'warn' | 'success' | 'info' {

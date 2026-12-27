@@ -26,6 +26,7 @@ import { filter, map } from 'rxjs/operators';
 import { SeverityStore } from '../../store/severity.store';
 import { CdkDragDrop, CdkDragEnd, moveItemInArray } from '@angular/cdk/drag-drop';
 import { UiSaveState } from 'src/app/ui/components/save-status/save-status-chip.component';
+import { UiViewportService } from 'src/app/ui/service/ui-viewport.service';
 import {
     DeleteMigrationOption,
     DeleteMigrationUsageItem
@@ -44,6 +45,7 @@ export class ProjectSeverityComponent implements OnInit, OnDestroy {
     private readonly sSeverity = inject(SeverityApi);
     private readonly sWindow = inject(WindowService);
     private readonly severityStore = inject(SeverityStore);
+    protected readonly isPhone = inject(UiViewportService).isPhone;
 
     public readonly project = input.required<Project>();
     public readonly saveStatus = input<UiSaveState>(UiSaveState.Idle);
@@ -51,6 +53,13 @@ export class ProjectSeverityComponent implements OnInit, OnDestroy {
     public readonly defaultMigrated = output<Project>();
 
     protected readonly severities = signal<IssueSeverity[]>([]);
+    private readonly isLoaded = signal(false);
+
+    /** What the overview says about this section; `null` until it is known. */
+    public readonly summary = computed(() =>
+        this.isLoaded() ? String(this.severities().length) : null
+    );
+
     protected form!: FormGroup<ProjectSeverityForm>;
 
     private readonly subscription = new Subscription();
@@ -61,7 +70,10 @@ export class ProjectSeverityComponent implements OnInit, OnDestroy {
             .pipe(
                 map(severities => severities.filter(s => s.idProject === this.project().idProject))
             )
-            .subscribe(severities => this.severities.set(severities));
+            .subscribe(severities => {
+                this.severities.set(severities);
+                this.isLoaded.set(true);
+            });
 
         this.form = this.fb.group({
             idSeverityDefault: this.fb.control<number | null>(

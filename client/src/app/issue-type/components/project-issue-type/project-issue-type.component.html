@@ -1,23 +1,31 @@
 <div class="flex flex-col">
-    <div class="col-span-12 p-0">
-        <table class="ui-table" cdkDropList (cdkDropListDropped)="onReorder($event)">
-            <thead>
-                <tr>
-                    <th scope="col" style="width: 2rem"></th>
-                    <th scope="col">{{ 'NAME' | translate }}</th>
-                    <th scope="col" class="action-column"></th>
+    <div class="ui-table-scroll min-w-0">
+        <table
+            class="ui-table ui-table--stack"
+            role="table"
+            cdkDropList
+            (cdkDropListDropped)="onReorder($event)"
+        >
+            <thead role="rowgroup">
+                <tr role="row">
+                    <th scope="col" role="columnheader" style="width: 2rem"></th>
+                    <th scope="col" role="columnheader">{{ 'NAME' | translate }}</th>
+                    <th scope="col" role="columnheader" class="action-column"></th>
                 </tr>
             </thead>
-            <tbody>
+            <tbody role="rowgroup">
                 @for (issueType of issueTypes(); track issueType.idIssueType) {
                     <tr
+                        role="row"
                         data-testid="issue-type-row"
                         cdkDrag
+                        [cdkDragPreviewContainer]="isPhone() ? 'parent' : 'global'"
                         (pointerdown)="onRowPointerDown($event)"
                         (pointerup)="onRowPointerUp($event)"
+                        (pointercancel)="onRowPointerUp($event)"
                         (cdkDragEnded)="onDragEnded($event)"
                     >
-                        <td>
+                        <td role="cell">
                             <tabler-icon
                                 icon="grip-vertical"
                                 [size]="16"
@@ -25,14 +33,15 @@
                                 class="drag-handle"
                             />
                         </td>
-                        <td>
+                        <td role="cell" class="ui-cell-main">
                             <app-issue-type-badge [issueType]="issueType" size="s" />
                         </td>
-                        <td class="action-column">
+                        <td role="cell" class="action-column">
                             <ui-button
                                 variant="text"
                                 severity="info"
                                 size="small"
+                                [ariaLabel]="'UI.EDIT_ITEM' | translate: { name: issueType.name }"
                                 (click)="onEditIssueType(issueType)"
                             >
                                 <tabler-icon icon="pencil" [size]="16" />
@@ -42,6 +51,7 @@
                                 severity="danger"
                                 size="small"
                                 data-testid="issue-type-delete"
+                                [ariaLabel]="'UI.DELETE_ITEM' | translate: { name: issueType.name }"
                                 (click)="onDeleteIssueType(issueType)"
                             >
                                 <tabler-icon icon="trash" [size]="16" />
@@ -53,7 +63,7 @@
         </table>
     </div>
     <div class="col-span-12 w-full p-2 border-top" [formGroup]="form">
-        <div class="ui-field w-1/4 p-0">
+        <div class="ui-field default-picker p-0">
             <label for="project-issue-type">
                 {{ 'ISSUE_TYPE.DEFAULT.FOR.NEW.ISSUE' | translate }}:
             </label>

@@ -94,6 +94,9 @@
     "UI": {
         "LOADING": "Loading",
         "CLEAR": "Clear",
+        "EDIT_ITEM": "Edit {{name}}",
+        "DELETE_ITEM": "Delete {{name}}",
+        "REMOVE_ITEM": "Remove {{name}}",
         "SAVE_STATUS": {
             "SAVING": "Saving",
             "SAVED": "Saved",
@@ -505,6 +508,15 @@
             "NO_RESULTS": "No project found"
         },
         "SETTINGS": "Project settings",
+        "SECTION": {
+            "BACK": "Back to project settings",
+            "NONE": "None",
+            "MAPPED": "{{count}} of {{total}}",
+            "USERS_ONE": "{{count}} user",
+            "USERS_OTHER": "{{count}} users",
+            "TEAMS_ONE": "{{count}} team",
+            "TEAMS_OTHER": "{{count}} teams"
+        },
         "GENERAL": "General",
         "SAVE_ERROR": "Failed to save project settings.",
         "AI_TOOLS": "AI Tools",
@@ -518,6 +530,7 @@
             "LAST_OWNER_WARNING": "This project has only one owner. Promote another member before removing or demoting this owner.",
             "TEAM_NOTE": "Team members inherit the team's role unless they have a direct assignment.",
             "OVERRIDE_ADD": "+ override",
+            "COUNT": "Members: {{count}}",
             "TITLE": "Members"
         }
     },
@@ -2247,6 +2260,8 @@
         "REQUIRED": "Required",
         "ARCHIVE": "Archive",
         "RESTORE": "Restore",
+        "ARCHIVE_ITEM": "Archive {{name}}",
+        "RESTORE_ITEM": "Restore {{name}}",
         "ARCHIVED": "Archived",
         "SHOW_ARCHIVED": "Show archived ({{count}})",
         "ONLY_ARCHIVED": "All {{count}} custom fields are archived.",

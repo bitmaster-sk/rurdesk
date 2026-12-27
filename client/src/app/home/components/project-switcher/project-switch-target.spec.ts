@@ -24,6 +24,11 @@ describe('ProjectSwitchTarget.url', () => {
             2,
             'settings'
         ]);
+        expect(ProjectSwitchTarget.url('/project/1/settings/tags', 2)).toEqual([
+            '/project',
+            2,
+            'settings'
+        ]);
     });
 
     it('opens the overview from an issue detail', () => {

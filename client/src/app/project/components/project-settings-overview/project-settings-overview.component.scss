@@ -1,0 +1,47 @@
+:host {
+    display: block;
+    background: var(--ui-surface-0);
+}
+
+.overview-link {
+    display: flex;
+    align-items: center;
+    gap: var(--ui-space-m);
+    min-height: 56px;
+    padding: 0 var(--ui-space-m) 0 var(--ui-space-l);
+    border-bottom: 1px solid var(--ui-color-border);
+    color: var(--ui-color-text);
+    text-decoration: none;
+
+    &:active {
+        background: var(--ui-color-content-hover);
+    }
+
+    &:focus-visible {
+        outline-offset: -2px;
+    }
+
+    &__icon {
+        flex-shrink: 0;
+        color: var(--ui-brand-500);
+    }
+
+    &__title {
+        flex: 1;
+        font-weight: 700;
+    }
+
+    &__summary {
+        max-width: 45%;
+        overflow: hidden;
+        color: var(--ui-color-text-muted);
+        font-size: var(--font-size-s);
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    &__chevron {
+        flex-shrink: 0;
+        color: var(--ui-surface-400);
+    }
+}

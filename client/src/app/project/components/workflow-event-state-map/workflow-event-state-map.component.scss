@@ -18,3 +18,9 @@
 .ui-table tbody:first-of-type th.group-heading {
     border-top: 0;
 }
+
+@media (min-width: 769px) {
+    .state-map {
+        min-width: 30rem;
+    }
+}
