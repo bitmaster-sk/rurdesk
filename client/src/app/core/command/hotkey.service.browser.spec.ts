@@ -1,7 +1,21 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { TranslateModule } from '@ngx-translate/core';
+import { userEvent } from 'vitest/browser';
+import { UiModule } from '../../ui/ui.module';
 import { HotkeyService } from './hotkey.service';
 import { CommandPaletteService } from './command-palette.service';
+
+@Component({
+    standalone: false,
+    template: `
+        <ui-drawer [(visible)]="isOpen" header="Activity" />
+    `
+})
+class DrawerHostComponent {
+    public readonly isOpen = signal(true);
+}
 
 describe('HotkeyService', () => {
     let open: any, openHelp: any, close: any;
@@ -10,6 +24,8 @@ describe('HotkeyService', () => {
         openHelp = vi.fn();
         close = vi.fn();
         TestBed.configureTestingModule({
+            declarations: [DrawerHostComponent],
+            imports: [UiModule, TranslateModule.forRoot()],
             providers: [
                 HotkeyService,
                 {
@@ -90,6 +106,34 @@ describe('HotkeyService', () => {
         container.remove();
         document.dispatchEvent(new KeyboardEvent('keydown', { key: 'x' }));
         expect(handler.toggle).toHaveBeenCalled();
+        service.registerListHandler(null);
+        service.registerSelectionHandler(null);
+    });
+
+    it('leaves the list alone while a drawer is open; one Escape closes only the drawer', async () => {
+        const service = TestBed.inject(HotkeyService);
+        const move = vi.fn();
+        const handler = { toggle: vi.fn(), edit: vi.fn(() => true), clear: vi.fn(() => true) };
+        service.registerListHandler({ move });
+        service.registerSelectionHandler(handler);
+        const fixture = TestBed.createComponent(DrawerHostComponent);
+        fixture.detectChanges();
+        await fixture.whenStable();
+        (document.activeElement as HTMLElement).blur();
+
+        await userEvent.keyboard('jx{Escape}');
+        await fixture.whenStable();
+
+        expect(document.querySelector('.ui-drawer')).toBeNull();
+        expect(move).not.toHaveBeenCalled();
+        expect(handler.toggle).not.toHaveBeenCalled();
+        expect(handler.clear).not.toHaveBeenCalled();
+
+        await userEvent.keyboard('jx{Escape}');
+
+        expect(move).toHaveBeenCalled();
+        expect(handler.toggle).toHaveBeenCalled();
+        expect(handler.clear).toHaveBeenCalled();
         service.registerListHandler(null);
         service.registerSelectionHandler(null);
     });

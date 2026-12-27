@@ -1,0 +1,105 @@
+// <ui-drawer>: panel on the right of the window. ViewEncapsulation.None → plain global selectors,
+// @used by src/app/ui/ui.styles.scss. Reads --ui-drawer-* tokens (styles.scss).
+
+.ui-drawer {
+    box-sizing: border-box;
+    display: flex;
+    flex-direction: column;
+    width: var(--ui-drawer-width);
+    max-width: 100vw;
+    height: 100%;
+    background: var(--ui-drawer-bg);
+    color: var(--ui-drawer-fg);
+    border-left: 1px solid var(--ui-drawer-border);
+    box-shadow: var(--ui-drawer-shadow);
+    animation: ui-drawer-in 160ms ease-out;
+
+    &:focus {
+        outline: none;
+    }
+}
+
+@keyframes ui-drawer-in {
+    from {
+        transform: translateX(100%);
+    }
+}
+
+.ui-drawer__header {
+    display: flex;
+    flex: 0 0 auto;
+    align-items: center;
+    gap: var(--ui-space-m);
+    padding: var(--ui-drawer-header-padding);
+    border-bottom: 1px solid var(--ui-drawer-border);
+}
+
+.ui-drawer__title {
+    min-width: 0;
+    font-weight: 600;
+    color: var(--ui-drawer-header-fg);
+    overflow-wrap: anywhere;
+}
+
+.ui-drawer__close {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex: 0 0 auto;
+    width: 28px;
+    height: 28px;
+    margin-inline-start: auto;
+    padding: 0;
+    border: 0;
+    border-radius: var(--ui-radius-md);
+    background: transparent;
+    color: var(--ui-dialog-close-fg);
+    cursor: pointer;
+
+    &:hover {
+        background: var(--ui-dialog-close-hover-bg);
+    }
+}
+
+.ui-drawer__content {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow: auto;
+    overscroll-behavior: contain;
+    padding: var(--ui-drawer-content-padding);
+}
+
+.ui-drawer__content--flush {
+    padding: 0;
+}
+
+.ui-drawer__footer {
+    display: flex;
+    flex: 0 0 auto;
+    justify-content: flex-end;
+    gap: var(--ui-dialog-footer-gap);
+    padding: var(--ui-drawer-footer-padding);
+    border-top: 1px solid var(--ui-drawer-border);
+}
+
+@media (max-width: 768px), (pointer: coarse) {
+    .ui-drawer__close {
+        width: 44px;
+        height: 44px;
+    }
+}
+
+@media (max-width: 768px) {
+    .ui-drawer {
+        width: 100vw;
+        padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom)
+            env(safe-area-inset-left);
+        border-left: 0;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .ui-drawer {
+        animation: none;
+    }
+}

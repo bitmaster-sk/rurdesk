@@ -1,0 +1,32 @@
+<ng-template #tpl>
+    <div
+        class="ui-drawer"
+        [style.--ui-drawer-width]="width()"
+        role="dialog"
+        tabindex="-1"
+        [attr.aria-modal]="isPhone() ? 'true' : null"
+        [attr.aria-labelledby]="header() ? titleId : null"
+        [attr.aria-label]="header() ? null : ariaLabel()"
+    >
+        <div class="ui-drawer__header">
+            <span class="ui-drawer__title" [id]="titleId">{{ header() }}</span>
+            <ng-container [ngTemplateOutlet]="headerExtraTpl() ?? null" />
+            <button
+                type="button"
+                class="ui-drawer__close"
+                [attr.aria-label]="'SHARED.CLOSE' | translate"
+                (click)="close()"
+            >
+                <tabler-icon icon="x" [size]="18" aria-hidden="true" />
+            </button>
+        </div>
+        <div class="ui-drawer__content" [class.ui-drawer__content--flush]="flush()">
+            <ng-container [ngTemplateOutlet]="contentTpl() ?? null" />
+        </div>
+        @if (footerTpl(); as footer) {
+            <div class="ui-drawer__footer">
+                <ng-container [ngTemplateOutlet]="footer" />
+            </div>
+        }
+    </div>
+</ng-template>

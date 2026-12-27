@@ -1,8 +1,9 @@
-import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { UiDateRangeValue } from '../components/date-range-select/date-range-select.component';
 import { CdkDragDrop, CdkDragEnd, moveItemInArray } from '@angular/cdk/drag-drop';
 import { UiTableSortEvent } from '../components/table/table-sort.directive';
 import { UiToastService } from '../service/ui-toast.service';
+import { UiMessageStack } from '../entity/ui-message-stack.entity';
 import { UiToastSeverity } from '../entity/ui-toast.entity';
 import { UiBadgeSeverity } from '../components/badge/badge.component';
 import { UiMenuItem } from '../components/menu/menu-item.model';
@@ -257,6 +258,33 @@ export class UiGalleryPage {
         const count = this.lightboxImages.length;
         this.lightboxIndex = (this.lightboxIndex + delta + count) % count;
     }
+
+    // message stack and drawer demo
+    protected readonly messages: UiMessageStack[] = [
+        {
+            id: 'paused',
+            severity: 'info',
+            title: 'Nightly automation is paused.',
+            text: 'It starts again on Monday.'
+        },
+        {
+            id: 'budget',
+            severity: 'warn',
+            title: 'Budget is at 90 %.',
+            text: 'Runs stop when it is used up.',
+            action: { label: 'Review budget', link: '/ui', fragment: 'budget' }
+        },
+        {
+            id: 'runner',
+            severity: 'danger',
+            title: 'Runner is offline.',
+            text: 'Three runs wait for it.',
+            action: { label: 'Retry', run: () => this.showToast('info') }
+        }
+    ];
+    protected readonly isDrawerOpen = signal(false);
+    protected readonly isFlushDrawerOpen = signal(false);
+    protected readonly drawerParagraphs = Array.from({ length: 30 }, (_, i) => i + 1);
 
     // toast demo
     private readonly toastService = inject(UiToastService);

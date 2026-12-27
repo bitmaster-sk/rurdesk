@@ -1,0 +1,126 @@
+// <ui-message-stack>: one block of ui-message rows. ViewEncapsulation.None → plain global selectors,
+// @used by src/app/ui/ui.styles.scss.
+
+.ui-message-stack {
+    --_line: var(--ui-orange-200);
+    --_more: var(--ui-orange-800);
+
+    overflow: clip;
+    border-radius: var(--ui-radius-md);
+    background: var(--ui-message-warn-bg);
+    color: var(--ui-color-text);
+    font-size: var(--font-size-s);
+
+    &--danger {
+        --_line: var(--ui-red-200);
+        --_more: var(--ui-red-800);
+
+        background: var(--ui-message-danger-bg);
+    }
+
+    &--info {
+        --_line: var(--ui-sky-200);
+        --_more: var(--ui-sky-800);
+
+        background: var(--ui-message-info-bg);
+    }
+}
+
+.ui-message-stack__row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    align-items: center;
+    column-gap: var(--ui-space-m);
+    min-height: 2.75rem;
+    padding: var(--ui-space) var(--ui-space-l);
+
+    & + & {
+        border-top: 1px solid var(--_line);
+    }
+}
+
+.ui-message-stack__row > ui-message {
+    align-items: center;
+    gap: var(--ui-space-m);
+    overflow-wrap: anywhere;
+}
+
+.ui-message-stack__title {
+    font-weight: 700;
+}
+
+.ui-message-stack__action .ui-button.ui-button--outlined {
+    --_bg: var(--ui-surface-0);
+    --_fg: var(--ui-color-text);
+    --_border: var(--ui-surface-200);
+    --_border-hover: var(--ui-surface-300);
+}
+
+.ui-message-stack__dismiss {
+    grid-column: -2;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 28px;
+    height: 28px;
+    padding: 0;
+    border: 0;
+    border-radius: var(--ui-radius-md);
+    background: transparent;
+    color: var(--ui-color-text-muted);
+    cursor: pointer;
+
+    &:hover {
+        background: var(--_line);
+        color: var(--ui-color-text);
+    }
+}
+
+.ui-message-stack__more {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    width: 100%;
+    padding: 6px var(--ui-space-l);
+    border: 0;
+    border-top: 1px solid var(--_line);
+    background: transparent;
+    color: var(--_more);
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+
+    &:hover {
+        text-decoration: underline;
+    }
+}
+
+@media (max-width: 768px), (pointer: coarse) {
+    .ui-message-stack__dismiss {
+        width: 44px;
+        height: 44px;
+    }
+
+    .ui-message-stack__more {
+        min-height: 44px;
+    }
+}
+
+// The action goes under the text.
+@media (max-width: 768px) {
+    .ui-message-stack__row {
+        grid-template-columns: minmax(0, 1fr) auto;
+        row-gap: var(--ui-space);
+        padding-right: var(--ui-space-s);
+    }
+
+    .ui-message-stack__dismiss {
+        grid-row: 1;
+    }
+
+    .ui-message-stack__action {
+        grid-row: 2;
+        // The icon and the gap of the message above.
+        margin-inline-start: calc(18px + var(--ui-space-m));
+    }
+}

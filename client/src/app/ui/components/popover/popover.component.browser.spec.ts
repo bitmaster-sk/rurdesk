@@ -1,5 +1,6 @@
-import { Component, ElementRef, viewChild } from '@angular/core';
+import { Component, ElementRef, signal, viewChild } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { TranslateModule } from '@ngx-translate/core';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { page, userEvent } from 'vitest/browser';
 import { applyReducedMotionStyles } from 'src/testing/media';
@@ -33,6 +34,49 @@ class HostComponent {
     public dismissable = true;
     public hideCount = 0;
 }
+
+@Component({
+    standalone: false,
+    template: `
+        <button class="on-page" (click)="pagePopover.toggle($event)">page</button>
+        <ui-popover #pagePopover><div class="page-content">page</div></ui-popover>
+        <ui-drawer [(visible)]="isDrawerOpen" header="Drawer">
+            <ng-template #content>
+                <p class="drawer-text">text</p>
+                <button class="in-drawer" (click)="drawerPopover.toggle($event)">drawer</button>
+                <ui-popover #drawerPopover><div class="drawer-content">drawer</div></ui-popover>
+            </ng-template>
+        </ui-drawer>
+    `
+})
+class DrawerHostComponent {
+    public readonly isDrawerOpen = signal(true);
+}
+
+describe('UiPopoverComponent beside a drawer', () => {
+    beforeEach(async () => {
+        await page.viewport(1280, 800);
+        await TestBed.configureTestingModule({
+            declarations: [DrawerHostComponent],
+            imports: [UiModule, TranslateModule.forRoot()],
+            providers: [provideNoopAnimations()]
+        }).compileComponents();
+        const fixture = TestBed.createComponent(DrawerHostComponent);
+        await fixture.whenStable();
+    });
+
+    it.each([
+        ['the page', '.on-page', '.page-content'],
+        ['the drawer', '.in-drawer', '.drawer-content']
+    ])('opened from %s closes on a click into the drawer', async (_, opener, content) => {
+        await userEvent.click(document.querySelector<HTMLElement>(opener)!);
+        expect(document.querySelector(content)).not.toBeNull();
+
+        await userEvent.click(document.querySelector('.drawer-text')!);
+
+        expect(document.querySelector(content)).toBeNull();
+    });
+});
 
 describe('UiPopoverComponent (browser)', () => {
     function panel(): HTMLElement | null {
