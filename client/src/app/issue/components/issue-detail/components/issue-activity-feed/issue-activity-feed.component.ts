@@ -368,6 +368,7 @@ export class IssueActivityFeedComponent implements AfterViewInit {
             .subscribe(([messages, tracks, history, usersMap]) => {
                 this.usersMap.set(usersMap);
                 this.setHistoryUsers(history);
+                this.dropLoadedLiveComments(messages);
                 this.allItems.set(this.mergeItems(messages, tracks, history.history));
                 this.messageApi.markRead$(this.idIssue(), MessageRecipientType.issue).subscribe();
             });
@@ -377,6 +378,13 @@ export class IssueActivityFeedComponent implements AfterViewInit {
         this.listenTrackChange();
         this.listenTaskChanges();
         this.listenProposalChanges();
+    }
+
+    private dropLoadedLiveComments(loaded: Message[]): void {
+        const loadedIds = new Set(loaded.map(message => message.idMessage));
+        this.liveItems.update(items =>
+            items.filter(item => item.type !== 'comment' || !loadedIds.has(item.data.idMessage))
+        );
     }
 
     private listenLookupMaps(): void {

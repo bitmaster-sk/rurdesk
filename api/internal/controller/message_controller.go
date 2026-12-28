@@ -366,9 +366,6 @@ func (mc *MessageController) CreateMessage(c *gin.Context) {
 			members, membersErr := mc.projectRepo.LoadProjectsMembers(ctx, []int64{project.IdProject})
 			if membersErr == nil {
 				for _, member := range members {
-					if member.IdUser == user.IdUser {
-						continue
-					}
 					mc.notifier.Send(&notify.Notice{
 						IdUser:  member.IdUser,
 						Subject: notify.SubjectMessage,

@@ -10,6 +10,8 @@ import (
 	"github.com/bitmaster-sk/rurdesk/api/internal/constants"
 	"github.com/bitmaster-sk/rurdesk/api/internal/injector"
 	"github.com/bitmaster-sk/rurdesk/api/internal/model"
+	"github.com/bitmaster-sk/rurdesk/api/internal/notify"
+	"github.com/bitmaster-sk/rurdesk/api/internal/notify/notifytest"
 	"github.com/bitmaster-sk/rurdesk/api/internal/service"
 	"github.com/stretchr/testify/require"
 )
@@ -289,6 +291,42 @@ func TestWikiProposal_RejectingLeavesACommentInTheTask(t *testing.T) {
 
 	require.Equal(t, http.StatusConflict, f.accept(t, f.adminToken, proposal.Id, model.WikiProposalAcceptReq{}).StatusCode)
 	require.Equal(t, "tabs", f.view(t, f.adminToken, "project", page.Slug).Page.Body)
+}
+
+func TestWikiProposal_TheRejectionCommentReachesEveryMemberIncludingWhoRejected(t *testing.T) {
+	f := newWikiAgentFixture(t, "wiki-proposal-reject-notice")
+	page := f.mustCreate(t, model.CreateWikiPageReq{Space: "project", Title: uniqueWikiTitle("Style"), Body: "tabs"})
+	iss := createIssue(t, f.app, f.adminToken, f.idProject, "wiki proposal reject notice")
+	run, _ := f.startRun(t, iss.IdIssue, constants.StageImplementation)
+	proposal := f.suggest(t, fmt.Sprint(run.IdRun), map[string]any{"kind": "update", "slug": page.Slug, "body": "spaces", "base_version": 1, "reason": "r"})
+	f.setRunPhase(t, run.IdRun, constants.PhaseDone)
+	f.userWithRole(t, "wiki-reject-notice-member@test.sk", "member")
+	createUserAndLogin(t, f.app, f.adminToken, "wiki-reject-notice-stranger@test.sk")
+	idRejecter := idOfUser(t, f.app, f.adminToken, "test@test.sk")
+
+	notifier := &notifytest.Recorder{}
+	_, err := recordingWikiProposals(t, f, notifier).Reject(context.Background(), model.User{IdUser: idRejecter}, proposal.Id, model.WikiProposalRejectReq{Reason: "we keep tabs"})
+	require.NoError(t, err)
+
+	notices := noticesOf(notifier.Drain(), notify.SubjectMessage)
+	require.Len(t, notices, 1)
+	require.Contains(t, notices[0].IdsUser, idRejecter)
+	require.Contains(t, notices[0].IdsUser, idOfUser(t, f.app, f.adminToken, "wiki-reject-notice-member@test.sk"))
+	require.NotContains(t, notices[0].IdsUser, idOfUser(t, f.app, f.adminToken, "wiki-reject-notice-stranger@test.sk"))
+}
+
+func recordingWikiProposals(t *testing.T, f *wikiAgentFixture, notifier *notifytest.Recorder) *service.WikiProposalService {
+	t.Helper()
+	cache, err := injector.GetCache()
+	require.NoError(t, err)
+	settings, err := injector.GetAppSettingsService()
+	require.NoError(t, err)
+	wiki := service.NewWikiService(f.app.Pool, injector.GetWikiSpaceRepository(), injector.GetWikiPageRepository(),
+		injector.GetWikiPageVersionRepository(), injector.GetWikiPageDraftRepository(), injector.GetWikiPageLinkRepository(),
+		injector.GetWikiIssuePageRepository(), injector.GetWikiProposalRepository(), injector.GetProjectRepository(),
+		settings, injector.GetAclService(), notifier, cache, injector.GetAttachmentLinkService())
+	return service.NewWikiProposalService(wiki, injector.GetWikiAgentService(), injector.GetWikiProposalRepository(),
+		injector.GetIssueRepository(), injector.GetMessageRepository(), injector.GetUserRepository(), injector.GetNotificationService())
 }
 
 func TestWikiProposal_AgentKeysHaveNoWayToWriteTheWiki(t *testing.T) {

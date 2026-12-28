@@ -262,7 +262,7 @@ func (s *WikiProposalService) Reject(ctx context.Context, user model.User, idPro
 			if err != nil {
 				return err
 			}
-			s.broadcastMessage(ctx, proposal.IdProject, user.IdUser, message)
+			s.broadcastMessage(ctx, proposal.IdProject, message)
 		}
 		rejected, err = s.proposalRepo.LoadOne(ctx, proposal.IdProposal, false)
 		if err != nil {
@@ -812,7 +812,7 @@ func (s *WikiProposalService) notify(ctx context.Context, run *model.AgentRun, n
 
 func (s *WikiProposalService) broadcast(ctx context.Context, idProject int64, idIssue *int64) {
 	extctx.AfterCommit(ctx, func(ctx context.Context) {
-		idsUser, err := s.memberIds(ctx, idProject, 0)
+		idsUser, err := s.memberIds(ctx, idProject)
 		if err != nil || len(idsUser) == 0 {
 			return
 		}
@@ -825,9 +825,9 @@ func (s *WikiProposalService) broadcast(ctx context.Context, idProject int64, id
 	})
 }
 
-func (s *WikiProposalService) broadcastMessage(ctx context.Context, idProject, idAuthor int64, message *model.Message) {
+func (s *WikiProposalService) broadcastMessage(ctx context.Context, idProject int64, message *model.Message) {
 	extctx.AfterCommit(ctx, func(ctx context.Context) {
-		idsUser, err := s.memberIds(ctx, idProject, idAuthor)
+		idsUser, err := s.memberIds(ctx, idProject)
 		if err != nil || len(idsUser) == 0 {
 			return
 		}
@@ -840,7 +840,7 @@ func (s *WikiProposalService) broadcastMessage(ctx context.Context, idProject, i
 	})
 }
 
-func (s *WikiProposalService) memberIds(ctx context.Context, idProject, idExcluded int64) ([]int64, error) {
+func (s *WikiProposalService) memberIds(ctx context.Context, idProject int64) ([]int64, error) {
 	members, err := s.wiki.projectRepo.LoadProjectsMembers(ctx, []int64{idProject})
 	if err != nil {
 		extctx.GetLogger(ctx).Error().Err(err).Int64("idProject", idProject).Msg("wiki proposals: loading members for a notice")
@@ -848,9 +848,7 @@ func (s *WikiProposalService) memberIds(ctx context.Context, idProject, idExclud
 	}
 	idsUser := make([]int64, 0, len(members))
 	for _, member := range members {
-		if member.IdUser != idExcluded {
-			idsUser = append(idsUser, member.IdUser)
-		}
+		idsUser = append(idsUser, member.IdUser)
 	}
 	return idsUser, nil
 }

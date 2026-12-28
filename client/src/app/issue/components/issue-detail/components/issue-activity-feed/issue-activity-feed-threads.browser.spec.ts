@@ -470,4 +470,68 @@ describe('IssueActivityFeedComponent anchored threads (browser)', () => {
 
         expect(api.load$).toHaveBeenCalledTimes(1);
     });
+
+    describe('comments that arrive over the websocket', () => {
+        function commentIds(fixture: ReturnType<typeof render>['fixture']): number[] {
+            fixture.detectChanges();
+            return fixture.debugElement
+                .queryAll(By.directive(ActivityCommentItemStub))
+                .map(item => item.componentInstance.message().idMessage);
+        }
+
+        it('shows a comment once when it arrives before the first load returns it', () => {
+            const loaded = new Subject<Message[]>();
+            api.load$.mockReturnValue(loaded);
+            const { fixture } = render();
+            messageNotices.next(notice(NoticeAction.Create, message(5, 5)));
+            loaded.next([message(1, 0), message(5, 5)]);
+
+            expect(commentIds(fixture)).toEqual([1, 5]);
+        });
+
+        it('keeps a comment that arrived during the first load and is missing from it', () => {
+            const loaded = new Subject<Message[]>();
+            api.load$.mockReturnValue(loaded);
+            const { fixture } = render();
+            messageNotices.next(notice(NoticeAction.Create, message(5, 5)));
+            loaded.next([message(1, 0)]);
+
+            expect(commentIds(fixture)).toEqual([1, 5]);
+        });
+
+        it('shows an own reply sent elsewhere without counting it as new', () => {
+            const page = render();
+            messageNotices.next(
+                notice(
+                    NoticeAction.Create,
+                    message(4, 5, { isRead: false, anchor: anchor({ idThreadMessage: 2 }) })
+                )
+            );
+            page.fixture.detectChanges();
+
+            expect(page.cards()).toHaveLength(3);
+            expect(page.parentItem().unreadByThread().get(2)).toBe(1);
+        });
+
+        it.each(['before', 'after'])(
+            'shows a sent comment once when its notice comes %s the response',
+            order => {
+                messages = [message(1, 0)];
+                const response = new Subject<Message>();
+                api.insert$.mockReturnValue(response);
+                const { fixture } = render();
+                const sent = notice(NoticeAction.Create, message(10, 30));
+                fixture.componentInstance.onMessage('hello');
+                if (order === 'before') {
+                    messageNotices.next(sent);
+                    response.next(message(10, 30));
+                } else {
+                    response.next(message(10, 30));
+                    messageNotices.next(sent);
+                }
+
+                expect(commentIds(fixture)).toEqual([1, 10]);
+            }
+        );
+    });
 });
