@@ -50,39 +50,3 @@ func (i *Issue) ChangesSchedule(scheduledAt Optional[time.Time], estimated Optio
 func (i *Issue) RollupInputsDiffer(other *Issue) bool {
 	return !timeutil.PtrEqual(i.ScheduledAt, other.ScheduledAt) || i.Estimated != other.Estimated || i.Tracked != other.Tracked
 }
-
-type LoadIssuesFilter struct {
-	IdProject           int64
-	IdsIssue            []int64
-	IdsIssuePublic      []int64
-	IdsSeverity         []int64
-	SeverityUnset       bool
-	IdsIssueType        []int64
-	IssueTypeUnset      bool
-	IdsState            []int64
-	StateUnset          bool
-	IdsAssignedTo       []int64
-	AssignedToUnset     bool
-	IdsTag              []int64
-	TagUnset            bool
-	IdSprint            *int64 // filter to a single sprint (kanban sprint scope)
-	SprintUnset         bool   // when true, filter to id_sprint IS NULL (the Backlog tab)
-	Title               string
-	CreateAtFrom        time.Time
-	CreateAtTo          time.Time
-	UpdateAtFrom        time.Time
-	UpdateAtTo          time.Time
-	CreateAtWithin      time.Duration
-	UpdateAtWithin      time.Duration
-	ScheduledAtFrom     time.Time
-	ScheduledAtTo       time.Time
-	ScheduledAtUnset    bool    // when true, filter to scheduled_at IS NULL
-	AssignedToNull      bool    // when true, filter to assigned_to IS NULL (unassigned-only; for swimlane cell paging)
-	Search              *string // full-text search via tsvector (takes precedence over Title)
-	ExcludeFinalStates  bool    // exclude issues in states where final = true
-	Limit               *int64  // max rows; nil = no LIMIT
-	Offset              *int64
-	Cursor              *string // keyset pagination cursor (opaque); takes precedence over Offset
-	Order               *Order
-	IncludeCustomFields bool
-}

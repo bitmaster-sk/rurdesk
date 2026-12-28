@@ -4,6 +4,7 @@ import (
 	"net/http"
 	"strconv"
 
+	"github.com/bitmaster-sk/rurdesk/api/internal/constants"
 	"github.com/bitmaster-sk/rurdesk/api/internal/extctx"
 	"github.com/bitmaster-sk/rurdesk/api/internal/model"
 	"github.com/bitmaster-sk/rurdesk/api/internal/repository"
@@ -22,9 +23,10 @@ func (mic *MyIssuesController) GetMyIssues(c *gin.Context) {
 	ctx := c.Request.Context()
 	user, _ := extctx.GetUser(ctx)
 
+	isFinal := false
 	filter := &model.LoadIssuesFilter{
-		IdsAssignedTo:      []int64{user.IdUser},
-		ExcludeFinalStates: true,
+		Sets:    []model.FilterSet{{Field: constants.IssueFieldAssignee, Ids: []int64{user.IdUser}}},
+		IsFinal: &isFinal,
 	}
 
 	if idProjectStr := c.Query("idProject"); idProjectStr != "" {

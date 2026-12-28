@@ -7,7 +7,6 @@ import (
 	"net/http"
 	"strconv"
 	"strings"
-	"time"
 
 	"github.com/bitmaster-sk/rurdesk/api/internal/agent"
 	"github.com/bitmaster-sk/rurdesk/api/internal/constants"
@@ -18,7 +17,6 @@ import (
 	"github.com/bitmaster-sk/rurdesk/api/internal/pointer"
 	"github.com/bitmaster-sk/rurdesk/api/internal/repository"
 	"github.com/bitmaster-sk/rurdesk/api/internal/service"
-	"github.com/bitmaster-sk/rurdesk/api/internal/urlutil"
 	"github.com/gin-gonic/gin"
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -140,7 +138,7 @@ func (ic *IssueController) GetIssues(c *gin.Context) {
 		return
 	}
 
-	filter, err := buildIssueFilter(c, idProject)
+	filter, err := model.NewLoadIssuesFilter(idProject, c.Request.URL.Query())
 	if err != nil {
 		_ = c.Error(err)
 		c.Status(http.StatusUnprocessableEntity)
@@ -1039,8 +1037,8 @@ func (ic *IssueController) BulkEditIssues(c *gin.Context) {
 			return err
 		}
 		current, loadErr := ic.issueRepo.LoadIssues(ctx, &model.LoadIssuesFilter{
-			IdProject:      idProject,
-			IdsIssuePublic: publicIds,
+			IdProject: idProject,
+			Sets:      []model.FilterSet{{Field: constants.IssueFieldIdPublic, Ids: publicIds}},
 		})
 		if loadErr != nil {
 			return fmt.Errorf("loading issues before bulk edit: %w", loadErr)
@@ -1148,96 +1146,6 @@ func (ic *IssueController) BulkEditIssues(c *gin.Context) {
 	}
 
 	c.JSON(http.StatusOK, results)
-}
-
-// buildIssueFilter constructs a LoadIssuesFilter from query params. Errors only on
-// a malformed *Within — a silently dropped window would widen the result set.
-func buildIssueFilter(c *gin.Context, idProject int64) (*model.LoadIssuesFilter, error) {
-	f := &model.LoadIssuesFilter{IdProject: idProject}
-	f.Title = c.Query("title")
-	f.IdsSeverity = urlutil.ParseInt64Array(c, "idsSeverity")
-	f.SeverityUnset = c.Query("severityUnset") == "true"
-	f.IdsIssueType = urlutil.ParseInt64Array(c, "idsIssueType")
-	f.IssueTypeUnset = c.Query("issueTypeUnset") == "true"
-	f.IdsState = urlutil.ParseInt64Array(c, "idsState")
-	f.StateUnset = c.Query("stateUnset") == "true"
-	f.IdsAssignedTo = urlutil.ParseInt64Array(c, "idsAssignedTo")
-	f.AssignedToUnset = c.Query("assignedToUnset") == "true"
-	f.IdsTag = urlutil.ParseInt64Array(c, "idsTag")
-	f.TagUnset = c.Query("tagUnset") == "true"
-	f.ScheduledAtUnset = c.Query("scheduledAtUnset") == "true"
-	f.AssignedToNull = c.Query("assignedToNull") == "true"
-	f.IdsIssuePublic = urlutil.ParseInt64Array(c, "idsIssuePublic")
-	if v := c.Query("idSprint"); v != "" {
-		if id, err := strconv.ParseInt(v, 10, 64); err == nil {
-			f.IdSprint = &id
-		}
-	}
-	f.SprintUnset = c.Query("sprintUnset") == "true"
-	f.IncludeCustomFields = c.Query("includeCustomFields") == "true"
-	orderCol := c.Query("orderColumn")
-	orderDir := c.Query("orderDirection")
-	if orderCol != "" {
-		f.Order = &model.Order{Column: orderCol, Direction: orderDir}
-	}
-	if search := c.Query("search"); search != "" {
-		f.Search = &search
-	}
-	if c.Query("excludeFinalStates") == "true" {
-		f.ExcludeFinalStates = true
-	}
-	if limitStr := c.Query("limit"); limitStr != "" {
-		if limit, err := strconv.ParseInt(limitStr, 10, 64); err == nil && limit > 0 {
-			if limit > 200 {
-				limit = 200
-			}
-			f.Limit = &limit
-		}
-	}
-	if offsetStr := c.Query("offset"); offsetStr != "" {
-		if offset, err := strconv.ParseInt(offsetStr, 10, 64); err == nil && offset >= 0 {
-			f.Offset = &offset
-		}
-	}
-	if cursor := c.Query("cursor"); cursor != "" {
-		f.Cursor = &cursor
-	}
-	// Date-range filters (calendar/gantt windowing).
-	parseTime := func(q string) time.Time {
-		if v := c.Query(q); v != "" {
-			if t, err := time.Parse(time.RFC3339, v); err == nil {
-				return t
-			}
-		}
-		return time.Time{}
-	}
-	f.ScheduledAtFrom = parseTime("scheduledAtFrom")
-	f.ScheduledAtTo = parseTime("scheduledAtTo")
-	f.CreateAtFrom = parseTime("createAtFrom")
-	f.CreateAtTo = parseTime("createAtTo")
-	f.UpdateAtFrom = parseTime("updateAtFrom")
-	f.UpdateAtTo = parseTime("updateAtTo")
-
-	var err error
-	if f.CreateAtWithin, err = parseWithinParam(c, "createAtWithin"); err != nil {
-		return nil, err
-	}
-	if f.UpdateAtWithin, err = parseWithinParam(c, "updateAtWithin"); err != nil {
-		return nil, err
-	}
-	return f, nil
-}
-
-func parseWithinParam(c *gin.Context, key string) (time.Duration, error) {
-	raw := c.Query(key)
-	if raw == "" {
-		return 0, nil
-	}
-	within, err := urlutil.ParsePositiveDuration(raw)
-	if err != nil {
-		return 0, errs.ErrInvalidWithin
-	}
-	return within, nil
 }
 
 func (ic *IssueController) sendIssueNotifications(

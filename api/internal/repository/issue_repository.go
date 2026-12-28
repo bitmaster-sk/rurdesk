@@ -7,6 +7,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/bitmaster-sk/rurdesk/api/internal/constants"
 	"github.com/bitmaster-sk/rurdesk/api/internal/extctx"
 	"github.com/bitmaster-sk/rurdesk/api/internal/model"
 	"github.com/jackc/pgx/v5"
@@ -59,13 +60,8 @@ func (r *IssueRepository) LoadIssues(ctx context.Context, f *model.LoadIssuesFil
 	// No cursor here, so a window resolves against now — right for a live view.
 	f, _ = resolveWithinWindows(f, nil)
 
-	var (
-		sb   strings.Builder
-		args []any
-		idx  = 1
-	)
-
-	sb.WriteString(`
+	var query issueFilterBuilder
+	query.sb.WriteString(`
 		SELECT
 			iss.id_issue, iss.id_issue_public, iss.id_project, iss.id_state,
 			iss.id_severity, iss.id_issue_type, iss.title, iss.description, iss.create_at, iss.update_at,
@@ -82,14 +78,14 @@ func (r *IssueRepository) LoadIssues(ctx context.Context, f *model.LoadIssuesFil
 	`)
 
 	if f.IdProject != 0 {
-		fmt.Fprintf(&sb, "WHERE iss.id_project = $%d ", idx)
-		args = append(args, f.IdProject)
-		idx++
+		query.writef("WHERE iss.id_project = %s ", query.arg(f.IdProject))
 	} else {
-		sb.WriteString("WHERE 1=1 ")
+		query.writef("WHERE 1=1 ")
 	}
 
-	r.appendIssueFilters(&sb, &args, &idx, f)
+	if err := query.writeFilter(f); err != nil {
+		return nil, err
+	}
 
 	if f.Order != nil {
 		col, ok := issueSortMap[f.Order.Column]
@@ -98,7 +94,7 @@ func (r *IssueRepository) LoadIssues(ctx context.Context, f *model.LoadIssuesFil
 			if f.Order.Direction == "asc" {
 				dir = "ASC"
 			}
-			fmt.Fprintf(&sb, "ORDER BY %s %s NULLS LAST ", col, dir)
+			query.writef("ORDER BY %s %s NULLS LAST ", col, dir)
 		}
 	}
 
@@ -110,17 +106,14 @@ func (r *IssueRepository) LoadIssues(ctx context.Context, f *model.LoadIssuesFil
 		if limit > 200 {
 			limit = 200
 		}
-		fmt.Fprintf(&sb, "LIMIT $%d ", idx)
-		args = append(args, limit)
-		idx++
+		query.writef("LIMIT %s ", query.arg(limit))
 	}
 
 	if f.Offset != nil && *f.Offset > 0 {
-		fmt.Fprintf(&sb, "OFFSET $%d ", idx)
-		args = append(args, *f.Offset)
+		query.writef("OFFSET %s ", query.arg(*f.Offset))
 	}
 
-	rows, err := db.Query(ctx, sb.String(), args...)
+	rows, err := db.Query(ctx, query.sb.String(), query.args...)
 	if err != nil {
 		return nil, fmt.Errorf("querying issues: %w", err)
 	}
@@ -134,128 +127,6 @@ func (r *IssueRepository) LoadIssues(ctx context.Context, f *model.LoadIssuesFil
 		}
 	}
 	return issues, nil
-}
-
-// appendIssueFilters writes the shared WHERE clauses for f, advancing *idx and *args.
-// Caller must already have written the project predicate. Shared by list, page, count,
-// and grouped queries — add new filters only here.
-func (r *IssueRepository) appendIssueFilters(sb *strings.Builder, args *[]any, idx *int, f *model.LoadIssuesFilter) {
-	if len(f.IdsSeverity) > 0 {
-		if f.SeverityUnset {
-			fmt.Fprintf(sb, "AND (iss.id_severity = ANY($%d) OR iss.id_severity IS NULL) ", *idx)
-		} else {
-			fmt.Fprintf(sb, "AND iss.id_severity = ANY($%d) ", *idx)
-		}
-		*args = append(*args, f.IdsSeverity)
-		(*idx)++
-	}
-
-	if len(f.IdsIssueType) > 0 {
-		if f.IssueTypeUnset {
-			fmt.Fprintf(sb, "AND (iss.id_issue_type = ANY($%d) OR iss.id_issue_type IS NULL) ", *idx)
-		} else {
-			fmt.Fprintf(sb, "AND iss.id_issue_type = ANY($%d) ", *idx)
-		}
-		*args = append(*args, f.IdsIssueType)
-		(*idx)++
-	}
-
-	if len(f.IdsState) > 0 {
-		if f.StateUnset {
-			fmt.Fprintf(sb, "AND (iss.id_state = ANY($%d) OR iss.id_state IS NULL) ", *idx)
-		} else {
-			fmt.Fprintf(sb, "AND iss.id_state = ANY($%d) ", *idx)
-		}
-		*args = append(*args, f.IdsState)
-		(*idx)++
-	}
-
-	if len(f.IdsAssignedTo) > 0 {
-		if f.AssignedToUnset {
-			fmt.Fprintf(sb, "AND (iss.assigned_to = ANY($%d) OR iss.assigned_to IS NULL) ", *idx)
-		} else {
-			fmt.Fprintf(sb, "AND iss.assigned_to = ANY($%d) ", *idx)
-		}
-		*args = append(*args, f.IdsAssignedTo)
-		(*idx)++
-	}
-
-	if len(f.IdsTag) > 0 {
-		tagMatch := fmt.Sprintf("EXISTS (SELECT 1 FROM issues.issue_tag itg WHERE itg.id_issue = iss.id_issue AND itg.id_tag = ANY($%d))", *idx)
-		if f.TagUnset {
-			fmt.Fprintf(sb, "AND (%s OR NOT EXISTS (SELECT 1 FROM issues.issue_tag itg WHERE itg.id_issue = iss.id_issue)) ", tagMatch)
-		} else {
-			fmt.Fprintf(sb, "AND %s ", tagMatch)
-		}
-		*args = append(*args, f.IdsTag)
-		(*idx)++
-	}
-
-	if len(f.IdsIssuePublic) > 0 {
-		fmt.Fprintf(sb, "AND iss.id_issue_public = ANY($%d) ", *idx)
-		*args = append(*args, f.IdsIssuePublic)
-		(*idx)++
-	}
-
-	if f.Search != nil {
-		fmt.Fprintf(sb, "AND to_tsvector('english', coalesce(iss.title, '') || ' ' || coalesce(iss.description, '')) @@ plainto_tsquery('english', $%d) ", *idx)
-		*args = append(*args, *f.Search)
-		(*idx)++
-	} else if f.Title != "" {
-		fmt.Fprintf(sb, "AND iss.title ILIKE $%d ", *idx)
-		*args = append(*args, "%"+f.Title+"%")
-		(*idx)++
-	}
-
-	if f.ExcludeFinalStates {
-		sb.WriteString("AND NOT EXISTS (SELECT 1 FROM issues.state s WHERE s.id_state = iss.id_state AND s.final = TRUE) ")
-	}
-
-	if !f.CreateAtFrom.IsZero() {
-		fmt.Fprintf(sb, "AND iss.create_at >= $%d ", *idx)
-		*args = append(*args, f.CreateAtFrom)
-		(*idx)++
-	}
-	if !f.CreateAtTo.IsZero() {
-		fmt.Fprintf(sb, "AND iss.create_at <= $%d ", *idx)
-		*args = append(*args, f.CreateAtTo)
-		(*idx)++
-	}
-	if !f.UpdateAtFrom.IsZero() {
-		fmt.Fprintf(sb, "AND iss.update_at >= $%d ", *idx)
-		*args = append(*args, f.UpdateAtFrom)
-		(*idx)++
-	}
-	if !f.UpdateAtTo.IsZero() {
-		fmt.Fprintf(sb, "AND iss.update_at <= $%d ", *idx)
-		*args = append(*args, f.UpdateAtTo)
-		(*idx)++
-	}
-	if !f.ScheduledAtFrom.IsZero() {
-		fmt.Fprintf(sb, "AND iss.scheduled_at >= $%d ", *idx)
-		*args = append(*args, f.ScheduledAtFrom)
-		(*idx)++
-	}
-	if !f.ScheduledAtTo.IsZero() {
-		fmt.Fprintf(sb, "AND iss.scheduled_at <= $%d ", *idx)
-		*args = append(*args, f.ScheduledAtTo)
-		(*idx)++
-	}
-	if f.ScheduledAtUnset {
-		sb.WriteString("AND iss.scheduled_at IS NULL ")
-	}
-
-	if f.AssignedToNull {
-		sb.WriteString("AND iss.assigned_to IS NULL ")
-	}
-
-	if f.SprintUnset {
-		sb.WriteString("AND iss.id_sprint IS NULL ")
-	} else if f.IdSprint != nil {
-		fmt.Fprintf(sb, "AND iss.id_sprint = $%d ", *idx)
-		*args = append(*args, *f.IdSprint)
-		(*idx)++
-	}
 }
 
 // issueRow wraps an Issue plus the captured sort value used to build the next cursor.
@@ -279,24 +150,22 @@ func (r *IssueRepository) CountIssues(ctx context.Context, f *model.LoadIssuesFi
 	}
 	f, _ = resolveWithinWindows(f, cur)
 
-	var sb strings.Builder
-	args := []any{}
-	idx := 1
-	sb.WriteString(`SELECT count(*) FROM issues.issue iss
+	var query issueFilterBuilder
+	query.sb.WriteString(`SELECT count(*) FROM issues.issue iss
 		LEFT JOIN projects.project_issue_severity pis ON pis.id_project = iss.id_project AND pis.id_severity = iss.id_severity
 		LEFT JOIN projects.project_issue_state pit ON pit.id_project = iss.id_project AND pit.id_state = iss.id_state
 		LEFT JOIN users.user ass ON ass.id_user = iss.assigned_to
 		LEFT JOIN issues.issue_quality iq ON iq.id_issue = iss.id_issue `)
 	if f.IdProject != 0 {
-		fmt.Fprintf(&sb, "WHERE iss.id_project = $%d ", idx)
-		args = append(args, f.IdProject)
-		idx++
+		query.writef("WHERE iss.id_project = %s ", query.arg(f.IdProject))
 	} else {
-		sb.WriteString("WHERE 1=1 ")
+		query.writef("WHERE 1=1 ")
 	}
-	r.appendIssueFilters(&sb, &args, &idx, f)
+	if err := query.writeFilter(f); err != nil {
+		return 0, err
+	}
 	var total int
-	if err := db.QueryRow(ctx, sb.String(), args...).Scan(&total); err != nil {
+	if err := db.QueryRow(ctx, query.sb.String(), query.args...).Scan(&total); err != nil {
 		return 0, fmt.Errorf("counting issues: %w", err)
 	}
 	return total, nil
@@ -327,10 +196,8 @@ func (r *IssueRepository) LoadIssuesPage(ctx context.Context, f *model.LoadIssue
 	}
 	f, ref := resolveWithinWindows(f, cur)
 
-	var sb strings.Builder
-	args := []any{}
-	idx := 1
-	fmt.Fprintf(&sb, `
+	var query issueFilterBuilder
+	query.writef(`
 		SELECT iss.id_issue, iss.id_issue_public, iss.id_project, iss.id_state,
 			iss.id_severity, iss.id_issue_type, iss.title, iss.description, iss.create_at, iss.update_at,
 			iss.create_by, iss.update_by, iss.assigned_to, iss.tracked, iss.estimated, iss.scheduled_at,
@@ -344,29 +211,28 @@ func (r *IssueRepository) LoadIssuesPage(ctx context.Context, f *model.LoadIssue
 		LEFT JOIN users.user ass ON ass.id_user = iss.assigned_to
 		LEFT JOIN issues.issue_quality iq ON iq.id_issue = iss.id_issue `, sc.expr)
 
-	fmt.Fprintf(&sb, "WHERE iss.id_project = $%d ", idx)
-	args = append(args, f.IdProject)
-	idx++
-	r.appendIssueFilters(&sb, &args, &idx, f)
+	query.writef("WHERE iss.id_project = %s ", query.arg(f.IdProject))
+	if err := query.writeFilter(f); err != nil {
+		return nil, nil, err
+	}
 
 	if cur != nil {
-		pred, cArgs, nIdx, err := buildKeysetPredicate(cur, idx)
+		pred, cursorArgs, _, err := buildKeysetPredicate(cur, len(query.args)+1)
 		if err != nil {
 			return nil, nil, err
 		}
-		fmt.Fprintf(&sb, "AND %s ", pred)
-		args = append(args, cArgs...)
-		idx = nIdx
+		query.writef("AND %s ", pred)
+		query.args = append(query.args, cursorArgs...)
 	}
 
 	sqlDir := "DESC"
 	if dir == "asc" {
 		sqlDir = "ASC"
 	}
-	fmt.Fprintf(&sb, "ORDER BY %s %s NULLS LAST, iss.id_issue %s LIMIT $%d", sc.expr, sqlDir, sqlDir, idx)
-	args = append(args, limit+1) // probe one extra row to detect a next page
+	limitArg := query.arg(limit + 1) // probe one extra row to detect a next page
+	query.writef("ORDER BY %s %s NULLS LAST, iss.id_issue %s LIMIT %s", sc.expr, sqlDir, sqlDir, limitArg)
 
-	rows, err := db.Query(ctx, sb.String(), args...)
+	rows, err := db.Query(ctx, query.sb.String(), query.args...)
 	if err != nil {
 		return nil, nil, fmt.Errorf("querying issues page: %w", err)
 	}
@@ -476,10 +342,8 @@ func (r *IssueRepository) LoadIssuesGrouped(ctx context.Context, f *model.LoadIs
 	resolvedKey, sc := sortColumnFor(sortKey)
 	windowOrder := fmt.Sprintf("%s %s NULLS LAST, iss.id_issue %s", sc.expr, dir, dir)
 
-	var sb strings.Builder
-	args := []any{}
-	idx := 1
-	fmt.Fprintf(&sb, `
+	var query issueFilterBuilder
+	query.writef(`
 		SELECT * FROM (
 			SELECT iss.id_issue, iss.id_issue_public, iss.id_project, iss.id_state,
 				iss.id_severity, iss.id_issue_type, iss.title, iss.description, iss.create_at, iss.update_at,
@@ -495,14 +359,13 @@ func (r *IssueRepository) LoadIssuesGrouped(ctx context.Context, f *model.LoadIs
 			LEFT JOIN issues.issue_type ity ON ity.id_issue_type = iss.id_issue_type
 			LEFT JOIN users.user ass ON ass.id_user = iss.assigned_to
 			LEFT JOIN issues.issue_quality iq ON iq.id_issue = iss.id_issue
-			WHERE iss.id_project = $%d `, sc.expr, partition, windowOrder, partition, idx)
-	args = append(args, f.IdProject)
-	idx++
-	r.appendIssueFilters(&sb, &args, &idx, f)
-	fmt.Fprintf(&sb, ") t WHERE __rn <= $%d ORDER BY %s, __rn", idx, outerOrder)
-	args = append(args, perGroup)
+			WHERE iss.id_project = %s `, sc.expr, partition, windowOrder, partition, query.arg(f.IdProject))
+	if err := query.writeFilter(f); err != nil {
+		return nil, err
+	}
+	query.writef(") t WHERE __rn <= %s ORDER BY %s, __rn", query.arg(perGroup), outerOrder)
 
-	rows, err := db.Query(ctx, sb.String(), args...)
+	rows, err := db.Query(ctx, query.sb.String(), query.args...)
 	if err != nil {
 		return nil, fmt.Errorf("querying grouped issues: %w", err)
 	}
@@ -952,8 +815,8 @@ func (r *IssueRepository) BulkUpdateIssues(
 	}
 
 	existingIssues, err := r.LoadIssues(ctx, &model.LoadIssuesFilter{
-		IdProject:      idProject,
-		IdsIssuePublic: publicIds,
+		IdProject: idProject,
+		Sets:      []model.FilterSet{{Field: constants.IssueFieldIdPublic, Ids: publicIds}},
 	})
 	if err != nil {
 		return nil, fmt.Errorf("loading issues for bulk update: %w", err)
@@ -1044,8 +907,8 @@ func (r *IssueRepository) BulkUpdateIssues(
 	}
 
 	return r.LoadIssues(ctx, &model.LoadIssuesFilter{
-		IdProject:      idProject,
-		IdsIssuePublic: publicIds,
+		IdProject: idProject,
+		Sets:      []model.FilterSet{{Field: constants.IssueFieldIdPublic, Ids: publicIds}},
 	})
 }
 

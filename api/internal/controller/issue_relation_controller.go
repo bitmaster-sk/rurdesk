@@ -83,7 +83,7 @@ func (ic *IssueRelationController) GetRelationsBulk(c *gin.Context) {
 
 	// Shared helper: one array-param code path in the API. Was a local comma-only
 	// split returning 400 on a bad element; now skips it, like the issue filters.
-	idsIssue := urlutil.ParseInt64Array(c, "idsIssue")
+	idsIssue := urlutil.ParseInt64Array(c.Request.URL.Query(), "idsIssue")
 
 	views, err := ic.relationRepo.LoadRelations(ctx, &model.LoadRelationsFilter{
 		IdsProject: []int64{idProject},

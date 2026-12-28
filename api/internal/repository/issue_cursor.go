@@ -4,6 +4,7 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"fmt"
+	"slices"
 	"time"
 
 	"github.com/bitmaster-sk/rurdesk/api/internal/model"
@@ -21,7 +22,7 @@ type issueCursor struct {
 }
 
 // resolveWithinWindows returns a copy of f with rolling windows converted to
-// *From bounds, plus the instant used — the cursor's when paging, now() otherwise.
+// From bounds, plus the instant used — the cursor's when paging, now() otherwise.
 func resolveWithinWindows(f *model.LoadIssuesFilter, cur *issueCursor) (*model.LoadIssuesFilter, time.Time) {
 	ref := time.Now().UTC()
 	if cur != nil && cur.WithinRef != "" {
@@ -29,23 +30,27 @@ func resolveWithinWindows(f *model.LoadIssuesFilter, cur *issueCursor) (*model.L
 			ref = parsed
 		}
 	}
-	if f.CreateAtWithin == 0 && f.UpdateAtWithin == 0 {
+	if !hasWithinWindow(f) {
 		return f, ref
 	}
-	// Only the lower bound is replaced — a co-supplied *AtTo still caps the top.
+	// Only the lower bound is replaced — a co-supplied To still caps the top.
 	resolved := *f
-	if resolved.CreateAtWithin > 0 {
-		resolved.CreateAtFrom = ref.Add(-resolved.CreateAtWithin)
-	}
-	if resolved.UpdateAtWithin > 0 {
-		resolved.UpdateAtFrom = ref.Add(-resolved.UpdateAtWithin)
+	resolved.Periods = slices.Clone(f.Periods)
+	for i, period := range resolved.Periods {
+		if period.Within > 0 {
+			resolved.Periods[i].From = ref.Add(-period.Within)
+		}
 	}
 	return &resolved, ref
 }
 
+func hasWithinWindow(f *model.LoadIssuesFilter) bool {
+	return slices.ContainsFunc(f.Periods, func(period model.FilterPeriod) bool { return period.Within > 0 })
+}
+
 // withinRef is what to stamp into an outgoing cursor — empty unless a window applies.
 func withinRef(f *model.LoadIssuesFilter, ref time.Time) string {
-	if f.CreateAtWithin == 0 && f.UpdateAtWithin == 0 {
+	if !hasWithinWindow(f) {
 		return ""
 	}
 	return ref.Format(time.RFC3339Nano)
