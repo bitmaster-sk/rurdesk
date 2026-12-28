@@ -143,7 +143,7 @@ func (a *ClaudeCodeAdapter) Run(ctx context.Context, task common.Task) (common.R
 	killLeftovers := common.StopGracefully(cmd, common.ProcessKillGrace, stageTempDir)
 	defer killLeftovers()
 	cmd.Dir = task.WorktreePath
-	cmd.Env = childEnv(a.cfg.ClaudeCode.OAuthToken, task.AgentGitToken(), task.WorktreePath)
+	cmd.Env = childEnv(a.cfg.ClaudeCode.OAuthToken, task.AgentGitToken(), task.WorktreePath, task.Environment)
 	cmd.Env = append(cmd.Env, task.GitIdentityEnv()...)
 	cmd.Env = append(cmd.Env, "TMPDIR="+stageTempDir)
 	// The prompt must never be an argument: the agent's own `pkill -f <word>` would match it and kill claude.
@@ -610,8 +610,8 @@ func (a *ClaudeCodeAdapter) Cancel(_ context.Context, runID common.RunID) error 
 //
 // ENABLE_TOOL_SEARCH=false: newer CLIs defer MCP tools behind ToolSearch, and
 // stage success rides on complete_stage, so the model must see it up front.
-func childEnv(oauthToken, gitToken, worktreePath string) []string {
-	base := common.AgentEnv(os.Environ(), gitToken, worktreePath)
+func childEnv(oauthToken, gitToken, worktreePath string, environment *common.AgentEnvironment) []string {
+	base := common.AgentEnv(os.Environ(), gitToken, worktreePath, environment)
 	out := make([]string, 0, len(base)+4)
 	for _, kv := range base {
 		if strings.HasPrefix(kv, "ANTHROPIC_API_KEY=") ||

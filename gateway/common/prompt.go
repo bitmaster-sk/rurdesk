@@ -307,6 +307,29 @@ The following instructions are mandatory for this stage. Where they conflict wit
 ### {{.Name}}
 {{.Content}}
 {{end}}
+{{end}}`
+
+// No prepared environment means no section at all.
+const environmentSection = `{{if eq .Stage "implementation"}}{{with .Environment}}## Environment
+The tools and databases below are prepared for this stage. Use them as they are: do not look for others and do not install them again.
+{{if .Tools}}
+Tools on ` + "`PATH`" + `:
+{{range .Tools}}- {{.}}
+{{end}}{{end}}{{if .Services}}
+Databases, empty and running only for this stage:
+{{range .Services}}- {{.}}
+{{end}}{{end}}{{with .VarNames}}
+Variables already set: {{range $i, $name := .}}{{if $i}}, {{end}}` + "`{{$name}}`" + `{{end}}.
+{{end}}
+{{end}}{{end}}{{with .PlannedEnvironment}}## Environment
+The implementation stage gets its own tools and databases, prepared by the operator. They are not available in this stage: do not look for them and do not ask the user for them. Count on them when you plan tests and checks.
+{{if .Tools}}
+Tools:
+{{range .Tools}}- {{.}}
+{{end}}{{end}}{{if .Services}}
+Databases:
+{{range .Services}}- {{.}}
+{{end}}{{end}}
 {{end}}## Instructions
 `
 
@@ -366,6 +389,7 @@ var compiledReleaseHeader = template.Must(template.New("releaseHeader").Parse(re
 var compiledChatHeader = template.Must(template.New("chatHeader").Parse(chatHeader))
 var compiledWiki = template.Must(template.New("wiki").Parse(wikiSection))
 var compiledSkills = template.Must(template.New("skills").Parse(skillsSection))
+var compiledEnvironment = template.Must(template.New("environment").Parse(environmentSection))
 var compiledReminder = template.Must(template.New("reminder").Parse(completeStageReminder))
 var compiledImpl = template.Must(template.New("impl").Parse(implementationInstructions))
 var compiledBrainstorming = template.Must(template.New("brainstorming").Parse(brainstormingBody))
@@ -418,6 +442,10 @@ func RenderPrompt(task Task) (string, error) {
 
 	if err := compiledSkills.Execute(&buf, task); err != nil {
 		return "", fmt.Errorf("rendering skills section: %w", err)
+	}
+
+	if err := compiledEnvironment.Execute(&buf, task); err != nil {
+		return "", fmt.Errorf("rendering environment section: %w", err)
 	}
 
 	if err := body.Execute(&buf, task); err != nil {

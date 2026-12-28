@@ -38,6 +38,8 @@ const (
 	// ErrCodeWorktreeUnusable: the run's worktree has no branch checked out or
 	// is not a git worktree, and may hold work the gateway must not delete.
 	ErrCodeWorktreeUnusable = "worktree_unusable"
+	// ErrCodeEnvironmentFailed: the declared tools or databases could not be prepared.
+	ErrCodeEnvironmentFailed = "environment_failed"
 )
 
 // AgentError is an adapter-level failure carrying a stable Code (used

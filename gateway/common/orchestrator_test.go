@@ -63,7 +63,7 @@ func TestRunStage_RunsOneStageAtATime(t *testing.T) {
 		WorkspaceBase: workspaceBase,
 	}
 	agent := &blockingAgent{entered: make(chan int64, 3), release: make(chan struct{})}
-	orchestrator := NewOrchestrator(cfg, agent, NewTrackerClient(cfg), NewState())
+	orchestrator := NewOrchestrator(cfg, agent, NewTrackerClient(cfg), NewState(""))
 
 	const taskCount = 3
 	for i := 0; i < taskCount; i++ {
@@ -114,7 +114,7 @@ func TestRunStage_CancelledQueuedStageNeverRunsTheAgent(t *testing.T) {
 		WorkspaceBase: workspaceBase,
 	}
 	agent := &blockingAgent{entered: make(chan int64, 2), release: make(chan struct{})}
-	orchestrator := NewOrchestrator(cfg, agent, NewTrackerClient(cfg), NewState())
+	orchestrator := NewOrchestrator(cfg, agent, NewTrackerClient(cfg), NewState(""))
 
 	go orchestrator.runStage(Task{RunToken: testRunToken, Repo: repo, IdTask: 100, IdRun: 200, IdUserAgent: 1, IdIssue: 300, Stage: StageDesign, AttemptNo: 1})
 	select {
@@ -200,7 +200,7 @@ func TestRunStage_ReleasesTheSlotWhenTheTrackerNoLongerRunsTheTask(t *testing.T)
 	}
 	agent := &cancellableAgent{entered: make(chan int64, 2), release: make(chan struct{})}
 	t.Cleanup(func() { close(agent.release) })
-	orchestrator := NewOrchestrator(cfg, agent, NewTrackerClient(cfg), NewState())
+	orchestrator := NewOrchestrator(cfg, agent, NewTrackerClient(cfg), NewState(""))
 	orchestrator.heartbeatLoop.interval = 20 * time.Millisecond
 
 	go orchestrator.runStage(Task{RunToken: testRunToken, Repo: repo, IdTask: goneTask, IdRun: 200, IdUserAgent: 1, IdIssue: 300, Stage: StageDesign, AttemptNo: 1})
@@ -250,7 +250,7 @@ func TestRunStage_QueuedStageSendsHeartbeats(t *testing.T) {
 		WorkspaceBase: workspaceBase,
 	}
 	agent := &blockingAgent{entered: make(chan int64, 2), release: make(chan struct{})}
-	orchestrator := NewOrchestrator(cfg, agent, NewTrackerClient(cfg), NewState())
+	orchestrator := NewOrchestrator(cfg, agent, NewTrackerClient(cfg), NewState(""))
 	orchestrator.heartbeatLoop.interval = 20 * time.Millisecond
 
 	go orchestrator.runStage(Task{RunToken: testRunToken, Repo: repo, IdTask: runningTask, IdRun: 200, IdUserAgent: 1, IdIssue: 300, Stage: StageDesign, AttemptNo: 1})
@@ -318,7 +318,7 @@ func TestRunStage_SendsStatsWhenOnlyCostIsSet(t *testing.T) {
 	cfg := &Config{TrackerAPIUrl: server.URL, WebhookSecret: testWebhookSecret, WorkspaceBase: workspaceBase}
 	cost := 0.42
 	agent := &stubAgent{stats: RunStats{CostUsd: &cost, CostEstimated: true}}
-	orchestrator := NewOrchestrator(cfg, agent, NewTrackerClient(cfg), NewState())
+	orchestrator := NewOrchestrator(cfg, agent, NewTrackerClient(cfg), NewState(""))
 
 	done := make(chan struct{})
 	go func() {
@@ -375,7 +375,7 @@ func TestRunStage_KeepsAStageThatAlreadyCalledCompleteStage(t *testing.T) {
 		WebhookSecret: testWebhookSecret,
 		WorkspaceBase: workspaceBase,
 	}
-	orchestrator := NewOrchestrator(cfg, agent, NewTrackerClient(cfg), NewState())
+	orchestrator := NewOrchestrator(cfg, agent, NewTrackerClient(cfg), NewState(""))
 	orchestrator.heartbeatLoop.interval = 20 * time.Millisecond
 
 	stageDone := make(chan struct{})
@@ -545,7 +545,7 @@ func TestCreateRunWorktree_PicksBranch(t *testing.T) {
 			cfg := &Config{WorkspaceBase: filepath.Join(tmp, "ws")}
 			repo := testRepo(originPath, "example.com", "main")
 			repoPath := ensureRepo(t, cfg.WorkspaceBase, repo)
-			orchestrator := NewOrchestrator(cfg, nil, NewTrackerClient(cfg), NewState())
+			orchestrator := NewOrchestrator(cfg, nil, NewTrackerClient(cfg), NewState(""))
 
 			task := Task{Repo: repo, IdRun: 9, IdUserAgent: 3, IdIssue: 48, PrBranch: tc.prBranch}
 			path, branch, err := orchestrator.createRunWorktree(repoPath, task)
@@ -954,7 +954,7 @@ func TestRunStage_ReleaseNotesRunsInAScratchDirectoryWithoutARepo(t *testing.T) 
 	defer tracker.Close()
 	cfg := &Config{WebhookSecret: testWebhookSecret, TrackerAPIUrl: tracker.URL, WorkspaceBase: filepath.Join(t.TempDir(), "never-created")}
 	agent := &workspaceRecordingAgent{workspace: make(chan string, 1), entries: make(chan int, 1)}
-	orchestrator := NewOrchestrator(cfg, agent, NewTrackerClient(cfg), NewState())
+	orchestrator := NewOrchestrator(cfg, agent, NewTrackerClient(cfg), NewState(""))
 
 	orchestrator.runStage(Task{RunToken: testRunToken, IdTask: 1, IdRun: 2, Stage: StageReleaseNotes, AttemptNo: 1})
 

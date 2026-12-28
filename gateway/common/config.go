@@ -9,6 +9,12 @@ import (
 	"time"
 )
 
+// defaultStateDir is the volume both gateway images declare for runtime state.
+const defaultStateDir = "/var/lib/gateway"
+
+// defaultToolsDir is outside every volume, so a recreated container starts with no tools.
+const defaultToolsDir = "/opt/rurdesk-tools"
+
 // Tracker endpoint paths are fixed by the tracker's routing, so only the base
 // URL is configured via TRACKER_URL and these are appended.
 const (
@@ -29,8 +35,12 @@ type Config struct {
 	AdapterType        string
 	LogLevel           string
 	WorkspaceBase      string
-	Models             ModelCatalog
-	MaxTurnsLimit      int
+	// StateDir holds state.json and the agent environment; empty means neither is used.
+	StateDir string
+	// ToolsDir holds what the agent environment installs.
+	ToolsDir      string
+	Models        ModelCatalog
+	MaxTurnsLimit int
 	// WorktreeRetention is how long an idle run worktree stays on disk;
 	// UnpushedBranchRetention how long a local branch with commits that are on
 	// no remote outlives its worktree.
@@ -162,6 +172,8 @@ func LoadConfig(adapterType string) (*Config, error) {
 		AdapterType:             adapterType,
 		LogLevel:                logLevel,
 		WorkspaceBase:           workspaceBase,
+		StateDir:                defaultStateDir,
+		ToolsDir:                defaultToolsDir,
 		Models:                  models,
 		MaxTurnsLimit:           envInt("MAX_TURNS_LIMIT", 0),
 		WorktreeRetention:       worktreeRetention,

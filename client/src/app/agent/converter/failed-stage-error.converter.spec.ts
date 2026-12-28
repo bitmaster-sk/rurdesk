@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { FailedStageErrorConverter } from './failed-stage-error.converter';
 import { AgentStageProgress } from '../model/agent-run.model';
 import { Fixtures } from 'src/testing/fixtures';
+import en from 'src/assets/i18n/en.json';
 
 function stage(partial: Partial<AgentStageProgress>): AgentStageProgress {
     return Fixtures.stageProgress(partial);
@@ -48,6 +49,14 @@ describe('FailedStageErrorConverter.toError', () => {
             })
         ]);
         expect(result?.key).toBe('AGENT.ERROR.TURN_LIMIT_EXHAUSTED');
+    });
+
+    it('has a translation for the environment_failed reason', () => {
+        const result = FailedStageErrorConverter.toError([
+            stage({ stage: 'implementation', status: 'failed', errorReason: 'environment_failed' })
+        ]);
+        expect(result?.key).toBe('AGENT.ERROR.ENVIRONMENT_FAILED');
+        expect(en.AGENT.ERROR).toHaveProperty('ENVIRONMENT_FAILED');
     });
 
     it('returns null when no stage failed', () => {

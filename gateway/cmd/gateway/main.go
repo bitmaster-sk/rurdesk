@@ -39,7 +39,7 @@ func main() {
 	agentAdapter := selectAdapter(cfg, trackerClient)
 	dedup := common.NewDedupCache(24 * time.Hour)
 	defer dedup.Close()
-	state := common.NewState()
+	state := common.NewState(cfg.StateDir)
 	orchestrator := common.NewOrchestrator(cfg, agentAdapter, trackerClient, state)
 
 	if err := common.RemoveLegacyClones(cfg.WorkspaceBase); err != nil {
@@ -64,6 +64,7 @@ func main() {
 	// Crash recovery is API-side (a sweep fails stale tasks); the gateway only
 	// runs a retention cron pruning worktrees idle past the retention window.
 	go common.NewRetention(cfg, orchestrator).Start(ctx)
+	go orchestrator.InstallEnvironment(ctx)
 
 	server := common.NewServer(cfg, orchestrator, dedup)
 	log.Info().Str("adapter", *adapter).Int("port", cfg.ListenPort).Msg("gateway starting")

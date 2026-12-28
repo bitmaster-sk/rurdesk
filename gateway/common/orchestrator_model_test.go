@@ -75,7 +75,7 @@ func modelTestOrchestrator(t *testing.T, trackerURL string, maxTurnsLimit int) (
 		MaxTurnsLimit: maxTurnsLimit,
 	}
 	agent := &recordingAgent{}
-	return NewOrchestrator(cfg, agent, NewTrackerClient(cfg), NewState()), agent, repo
+	return NewOrchestrator(cfg, agent, NewTrackerClient(cfg), NewState("")), agent, repo
 }
 
 func TestParseStageExecutePayload_CarriesModelMaxTurnsAndEffort(t *testing.T) {
@@ -297,7 +297,7 @@ func TestRunStage_MasksTheGitTokenInWhatItReportsToTheTracker(t *testing.T) {
 	}
 	cfg := &Config{TrackerAPIUrl: trackerURL, WebhookSecret: testWebhookSecret, WorkspaceBase: workspaceBase, Models: catalog}
 	agent := &failingAgent{detail: "remote: https://x-token:" + repo.Token + "@example.com rejected"}
-	orchestrator := NewOrchestrator(cfg, agent, NewTrackerClient(cfg), NewState())
+	orchestrator := NewOrchestrator(cfg, agent, NewTrackerClient(cfg), NewState(""))
 
 	orchestrator.runStage(Task{RunToken: testRunToken, Repo: repo, IdTask: 1, IdRun: 2, IdUserAgent: 1, IdIssue: 3, Stage: StageDesign})
 

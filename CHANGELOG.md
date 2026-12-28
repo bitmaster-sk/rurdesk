@@ -16,6 +16,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Project settings on a phone** — an overview of sections with a summary each, and every
   section on its own screen and address (`/project/:id/settings/tags`). Tables become lists,
   so editing, deleting and reordering are no longer cut off.
+- **Agent tools and test databases** — declare tools, Debian packages, variables and
+  databases in `agent-environment.toml` in the gateway's state volume. The gateway installs
+  them when it starts, runs the databases during the implementation stage, and the agent
+  finds them ready. A repository can have its own file. Without a file nothing changes.
 
 ### Changed
 

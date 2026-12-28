@@ -214,6 +214,32 @@ contract.
 | `BASH_DEFAULT_TIMEOUT_MS` / `BASH_MAX_TIMEOUT_MS` | `1800000` | claude-code: set in the image (CLI defaults 2 / 10 min are too short for test suites); the default and the ceiling of one `Bash` command, in ms. |
 | `GOOSE_STOP_HOOK_BLOCK_CAP`            | `3`              | How many times the `rurdesk-guard` Stop hook may send the agent back to call `complete_stage`. |
 
+### Agent tools and test databases
+
+Operator guide: [Agent tools and test databases](../site/content/agentic-workflow/gateway.md#agent-tools-and-test-databases).
+`common/environment.go` implements it with [mise](https://mise.jdx.dev), which both images carry.
+
+- **At start** (`EnvironmentManager.Install`, in the background) every `agent-environment*.toml` in
+  `/var/lib/gateway` is copied to `/opt/rurdesk-tools/config/` under the name mise looks for, and its
+  profile is installed: system packages as root, everything else as `node`. The limit is 20 minutes a
+  profile. The tools are in no volume on purpose: recreating the container is the way to a clean install.
+- **In the implementation stage** (`Start`) the databases start, `agent-setup` runs and the agent gets
+  `PATH`, the declared variables and the `## Environment` section of the prompt. When the stage ends,
+  the databases stop and their data is removed. As root the gateway then kills **every** process of
+  the `node` user, so nothing else in the container may run as `node`.
+- **In the planning stages** (`Planned`) the agent gets no tools, only their list in the `## Environment`
+  section of the prompt. They do not wait for the install: until it ends, the section has no list.
+- A failure ends the stage with `environment_failed`. The next implementation stage repeats the whole
+  install once, so a repaired file works without a restart.
+- mise gets an environment built from scratch: `PATH`, `LANG`, the proxy and `SSL_CERT_*` variables,
+  never the gateway's secrets.
+- `RURDESK_TOOL_PATH` repeats the agent's `PATH`; `/etc/profile.d/rurdesk-tools.sh` restores it in
+  login shells.
+
+`MISE_VERSION` with its two checksums is pinned in both Dockerfiles, `pitchforkVersion` (the database
+supervisor) in `common/environment.go`. mise calls its daemons experimental, so try both images with a
+database before a bump.
+
 ### docker-compose snippet
 
 The dev compose ships one per agent: `gateway-agent-007` and `gateway-agent-003`.

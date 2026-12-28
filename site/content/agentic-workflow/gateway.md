@@ -227,6 +227,148 @@ for the worktrees (`/worktrees`) and one for runtime state (`/var/lib/gateway`).
 > Never commit real tokens — fill the `CHANGE ME` values from the admin UI or an
 > `.env` file kept out of version control.
 
+## Agent tools and test databases
+
+The gateway images carry the agent, Git, Node.js and a few utilities. When a
+project needs more to build and test itself, for example Go, Python, a browser
+or PostgreSQL, declare it in one file. The gateway installs it when it starts,
+and the agent finds it ready in the implementation stage. Nothing is added to
+the project's repository. Without the file the gateway works as before.
+
+### The declaration file
+
+Put `agent-environment.toml` into the gateway's state volume, at
+`/var/lib/gateway/agent-environment.toml`. The format is the configuration of
+[mise](https://mise.jdx.dev/configuration.html):
+
+```toml
+[tools]
+go = "1.27.3"
+node = "24.22.2"
+golangci-lint = "2.15.0"
+"npm:playwright" = "1.60.0"
+
+# Debian packages
+[bootstrap.packages]
+"apt:gcc" = "latest"
+"apt:libc6-dev" = "latest"
+# Libraries Chromium needs
+"apt:libasound2" = "latest"
+"apt:libatk1.0-0" = "latest"
+"apt:libatspi2.0-0" = "latest"
+"apt:libdbus-1-3" = "latest"
+"apt:libgbm1" = "latest"
+"apt:libglib2.0-0" = "latest"
+"apt:libnspr4" = "latest"
+"apt:libnss3" = "latest"
+"apt:libxcomposite1" = "latest"
+"apt:libxdamage1" = "latest"
+"apt:libxext6" = "latest"
+"apt:libxfixes3" = "latest"
+"apt:libxkbcommon0" = "latest"
+"apt:libxrandr2" = "latest"
+
+# Variables the agent gets
+[env]
+TEST_DATABASE_HOST = "127.0.0.1"
+PLAYWRIGHT_BROWSERS_PATH = "/opt/rurdesk-tools/playwright"
+
+# Databases, running only during an implementation stage
+[daemons]
+redis = "8"
+
+[daemons.postgres]
+preset = "postgres"
+version = "17"
+options.database = "app_test"
+
+# Optional: runs once after the install
+[tasks.agent-install]
+run = "playwright install chromium"
+
+# Optional: runs in every implementation stage, after the databases start
+[tasks.agent-setup]
+run = "createuser --superuser app"
+```
+
+Copy it in and restart the gateway:
+
+```bash
+docker cp agent-environment.toml gateway-goose:/var/lib/gateway/
+docker restart gateway-goose
+docker logs -f gateway-goose    # wait for "agent environment installed"
+```
+
+You can also bind-mount the file at the same path.
+
+- **Tools** and Debian packages live in the container. A restart keeps them and
+  downloads nothing again; a recreated container, for example after an upgrade,
+  installs them again and needs internet access for it.
+- **Databases** start empty for each implementation stage, listen on
+  `127.0.0.1` and are deleted when it ends. mise has presets for the common
+  ones. Declare any other server under `[daemons]` with its own `run` command.
+- **Variables** never override one the gateway already has. Names starting with
+  `MISE_`, `RURDESK_`, `GATEWAY_`, `TRACKER_`, `ANTHROPIC_`, `CLAUDE_`,
+  `GOOSE_`, `GOOGLE_`, `OPENAI_` or `OLLAMA_` are not passed on.
+- **Tasks** run as the user `node`, not as root. What they should keep has to go
+  under `/opt/rurdesk-tools`.
+- **Planning stages** get neither the tools nor the databases, but the agent is
+  told what the implementation will have, so it can plan the tests. The chat and
+  the release notes get nothing.
+
+> Do not put real secrets into the file: the agent can read it. Use throwaway
+> values for the test databases. The gateway masks the values of `*_PASSWORD`,
+> `*_TOKEN`, `*_KEY` and `*_SECRET` variables of at least 8 characters
+> everywhere in the agent's output, so avoid common words as passwords.
+
+### Different projects on one gateway
+
+`agent-environment.toml` applies to every repository. For a repository that
+needs something else, add `agent-environment.<repository>.toml` next to it, for
+example `agent-environment.flask.toml` for `pallets/flask`. It extends the
+common file and wins where both set the same thing. Without a common file it
+applies alone, and other repositories get no environment.
+
+The name is the last part of the repository path in lower case, with every
+character other than `a`–`z`, `0`–`9`, `_` and `-` replaced by `-`
+(`My.App` becomes `my-app`). Repositories with the same name in different groups
+share the file. A repository named `local` cannot have its own.
+
+### When something goes wrong
+
+A stage that needs an environment waits for the install. If the install or a
+database fails, the stage ends with an error that names the failed step and
+shows its output. Fix the file and press **Continue**. The gateway installs
+again and needs no restart.
+
+- The install may take up to 20 minutes for each file, the start of the
+  databases 5 minutes. The gateway runs one stage at a time, so a slow or
+  repeatedly failing install delays every task of that agent.
+- Packages the agent installs globally, such as `npm install -g`, stay for later
+  stages of every project on the gateway.
+- Damaged tools, or old versions left after you changed the file? Recreate the
+  container while no stage runs. The file stays in the state volume and
+  everything is installed again from scratch:
+
+  ```bash
+  docker compose up -d --no-deps --force-recreate gateway-goose
+  ```
+
+### Your own image
+
+When the file is not enough, or the gateway has no access to the internet, build
+an image on top of the published one:
+
+```dockerfile
+FROM ghcr.io/bitmaster-sk/rurdesk/gateway-goose:latest
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends graphviz \
+ && rm -rf /var/lib/apt/lists/*
+```
+
+You then rebuild it for every gateway release. Such an image has no databases
+that start and stop with the stage; both ways can be combined.
+
 ## Wiring it to the tracker
 
 The tracker side needs the agent's **gateway record** pointing at this container,
