@@ -23,6 +23,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **Failed agent stage** — the banner shows what the error means and what to do about it
+  together with the raw message, not just the message.
 - **New task in a dialog** — a new or cloned task opens in a dialog instead of its own
   page, and you stay where you were after creating it. `/project/:id/issue/0` still works
   and opens the dialog.
