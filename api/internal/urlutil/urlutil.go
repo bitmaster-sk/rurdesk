@@ -1,10 +1,9 @@
 package urlutil
 
 import (
+	"net/url"
 	"strconv"
 	"strings"
-
-	"github.com/gin-gonic/gin"
 )
 
 // ParseInt64Array reads an int64 list query parameter. Accepts both wire forms
@@ -16,8 +15,8 @@ import (
 //
 // Elements are trimmed; empty and unparseable ones are skipped ("1,,2" is two
 // ids). Returns nil when nothing usable was found — callers gate on len() > 0.
-func ParseInt64Array(c *gin.Context, key string) []int64 {
-	values := c.QueryArray(key)
+func ParseInt64Array(query url.Values, key string) []int64 {
+	values := query[key]
 	if len(values) == 0 {
 		return nil
 	}

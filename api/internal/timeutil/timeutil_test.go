@@ -70,3 +70,17 @@ func TestPtrEqual(t *testing.T) {
 		}
 	}
 }
+
+func TestPtrUTC(t *testing.T) {
+	if got := PtrUTC(nil); got != nil {
+		t.Fatalf("PtrUTC(nil): got %v, want nil", got)
+	}
+	at := time.Date(2026, 8, 10, 10, 0, 0, 0, time.FixedZone("UTC+2", 2*60*60))
+	got := PtrUTC(&at)
+	if want := time.Date(2026, 8, 10, 8, 0, 0, 0, time.UTC); *got != want {
+		t.Fatalf("PtrUTC(%v): got %v, want %v", at, got, want)
+	}
+	if at.Hour() != 10 {
+		t.Fatalf("the argument must not change, got %v", at)
+	}
+}

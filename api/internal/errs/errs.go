@@ -11,7 +11,14 @@ type Error struct {
 	Code         string `json:"code"`
 	Message      string `json:"message"`
 	TranslateKey string `json:"translateKey,omitempty"`
-	status       int
+	// Details lists every mistake of a rejected document, each with its place in it.
+	Details []Detail `json:"details,omitempty"`
+	status  int
+}
+
+type Detail struct {
+	Path    string `json:"path"`
+	Message string `json:"message"`
 }
 
 func (e *Error) Error() string { return e.Message }
@@ -29,6 +36,12 @@ func (e *Error) WithTranslateKey(key string) *Error {
 func (e *Error) WithMessage(message string) *Error {
 	cp := *e
 	cp.Message = message
+	return &cp
+}
+
+func (e *Error) WithDetails(details []Detail) *Error {
+	cp := *e
+	cp.Details = details
 	return &cp
 }
 
@@ -186,6 +199,14 @@ var (
 	ErrSavedViewConfigInvalid  = newErr("SAVED_VIEW_CONFIG_INVALID", "saved view config is not a JSON object", "error.saved_view_config_invalid", http.StatusUnprocessableEntity)
 	ErrSavedViewBadSort        = newErr("SAVED_VIEW_BAD_SORT", "saved view config has an unknown orderColumn", "error.saved_view_bad_sort", http.StatusUnprocessableEntity)
 	ErrSavedViewLimit          = newErr("SAVED_VIEW_LIMIT", "too many saved views in this project", "error.saved_view_limit", http.StatusUnprocessableEntity)
+
+	// ── Reports ────────────────────────────────────────────────────────────
+
+	ErrReportDefinitionInvalid  = newErr("REPORT_DEFINITION_INVALID", "the report is invalid", "error.report_definition_invalid", http.StatusBadRequest)
+	ErrReportTimezoneInvalid    = newErr("REPORT_TIMEZONE_INVALID", "tz must be an IANA time zone name", "error.report_timezone_invalid", http.StatusBadRequest)
+	ErrReportTooLarge           = newErr("REPORT_TOO_LARGE", "the report request exceeds 64 kB", "error.report_too_large", http.StatusRequestEntityTooLarge)
+	ErrReportVersionUnsupported = newErr("REPORT_VERSION_UNSUPPORTED", "this version of the report definition is not supported", "error.report_version_unsupported", http.StatusUnprocessableEntity)
+	ErrReportBusy               = newErr("REPORT_BUSY", "too many reports are being computed; try again in a moment", "error.report_busy", http.StatusServiceUnavailable)
 
 	// ── Agent run lifecycle ────────────────────────────────────────────────
 

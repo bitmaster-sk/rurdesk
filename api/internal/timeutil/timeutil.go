@@ -12,3 +12,11 @@ func PtrEqual(a, b *time.Time) bool {
 	}
 	return a.Equal(*b)
 }
+
+func PtrUTC(t *time.Time) *time.Time {
+	if t == nil {
+		return nil
+	}
+	utc := t.UTC()
+	return &utc
+}
