@@ -119,7 +119,7 @@ func (a *GooseAdapter) Run(ctx context.Context, task common.Task) (common.RunSta
 	killLeftovers := common.StopGracefully(cmd, common.ProcessKillGrace, stageTempDir)
 	defer killLeftovers()
 	cmd.Dir = task.WorktreePath
-	cmd.Env = childEnv(a.cfg.Goose, task.Model.Provider, task.Effort, task.AgentGitToken(), task.WorktreePath, stageMarker)
+	cmd.Env = childEnv(a.cfg.Goose, task.Model.Provider, task.Effort, task.AgentGitToken(), task.WorktreePath, stageMarker, task.Environment)
 	cmd.Env = append(cmd.Env, task.GitIdentityEnv()...)
 	cmd.Env = append(cmd.Env, "TMPDIR="+stageTempDir)
 	// The prompt must never be an argument: the agent's own `pkill -f <word>` would match it and kill goose.
@@ -368,8 +368,8 @@ func (a *GooseAdapter) Cancel(_ context.Context, runID common.RunID) error {
 // The tracker MCP URL + bearer are NOT set here — writeGooseConfig writes
 // them literally into config.yaml per run (goose doesn't substitute ${ENV} in
 // the extension uri).
-func childEnv(cfg *common.GooseConfig, provider, effort, gitToken, worktreePath, stageMarker string) []string {
-	out := common.AgentEnv(os.Environ(), gitToken, worktreePath)
+func childEnv(cfg *common.GooseConfig, provider, effort, gitToken, worktreePath, stageMarker string, environment *common.AgentEnvironment) []string {
+	out := common.AgentEnv(os.Environ(), gitToken, worktreePath, environment)
 	out = append(out,
 		"GIT_PAGER=cat",
 		"GOOSE_DISABLE_KEYRING=1",

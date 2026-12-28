@@ -30,7 +30,7 @@ func TestRetention_PrunesIdleWorktreesInEveryClone(t *testing.T) {
 	idleGitlab := worktree(gitlabPath, 2)
 	activeGitlab := worktree(gitlabPath, 3)
 
-	orchestrator := NewOrchestrator(cfg, nil, NewTrackerClient(cfg), NewState())
+	orchestrator := NewOrchestrator(cfg, nil, NewTrackerClient(cfg), NewState(""))
 	orchestrator.activeTasks[30] = &activeTask{task: Task{IdTask: 30, IdRun: 3}}
 	NewRetention(cfg, orchestrator).runOnce()
 
@@ -87,7 +87,7 @@ func TestRetention_PrunesWorktreeIdleLongerThanConfigured(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	NewRetention(cfg, NewOrchestrator(cfg, nil, NewTrackerClient(cfg), NewState())).runOnce()
+	NewRetention(cfg, NewOrchestrator(cfg, nil, NewTrackerClient(cfg), NewState(""))).runOnce()
 
 	if _, err := os.Stat(path); !os.IsNotExist(err) {
 		t.Errorf("worktree idle for 2 days survived a 1-day retention")

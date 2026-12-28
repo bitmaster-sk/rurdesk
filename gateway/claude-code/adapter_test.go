@@ -274,7 +274,7 @@ func TestChildEnvScrubsAPIKeysAndSetsToken(t *testing.T) {
 	t.Setenv("ANTHROPIC_API_KEY", "sk-should-be-removed")
 	t.Setenv("ANTHROPIC_AUTH_TOKEN", "tok-should-be-removed")
 
-	env := childEnv("my-oauth-token", "git-token-of-the-run", "")
+	env := childEnv("my-oauth-token", "git-token-of-the-run", "", nil)
 
 	for _, kv := range env {
 		if strings.HasPrefix(kv, "ANTHROPIC_API_KEY=") {
@@ -296,7 +296,7 @@ func TestChildEnvScrubsAPIKeysAndSetsToken(t *testing.T) {
 }
 
 func TestChildEnvOmitsTokenWhenEmpty(t *testing.T) {
-	env := childEnv("", "", "")
+	env := childEnv("", "", "", nil)
 	for _, kv := range env {
 		if strings.HasPrefix(kv, "CLAUDE_CODE_OAUTH_TOKEN=") {
 			t.Errorf("CLAUDE_CODE_OAUTH_TOKEN should be absent, got %q", kv)
@@ -307,13 +307,13 @@ func TestChildEnvOmitsTokenWhenEmpty(t *testing.T) {
 // The agent must see complete_stage in its first request, so the CLI's MCP
 // tool search stays off even when the gateway's own env turns it on.
 func TestChildEnvTurnsOffToolSearch(t *testing.T) {
-	if env := childEnv("", "", t.TempDir()); !hasEnv(env, "ENABLE_TOOL_SEARCH=false") {
+	if env := childEnv("", "", t.TempDir(), nil); !hasEnv(env, "ENABLE_TOOL_SEARCH=false") {
 		t.Error("ENABLE_TOOL_SEARCH=false not set")
 	}
 
 	t.Setenv("ENABLE_TOOL_SEARCH", "true")
 	var toolSearchEntries []string
-	for _, kv := range childEnv("", "", t.TempDir()) {
+	for _, kv := range childEnv("", "", t.TempDir(), nil) {
 		if strings.HasPrefix(kv, "ENABLE_TOOL_SEARCH=") {
 			toolSearchEntries = append(toolSearchEntries, kv)
 		}
@@ -1400,5 +1400,35 @@ func assertPrivateTempDir(t *testing.T, reportFile string) {
 	}
 	if _, err := os.Stat(dir); !errors.Is(err, os.ErrNotExist) {
 		t.Errorf("TMPDIR %q still exists after the run (err=%v)", dir, err)
+	}
+}
+
+func TestRunHandsThePreparedEnvironmentToTheAgent(t *testing.T) {
+	dir := t.TempDir()
+	envFile := filepath.Join(dir, "env")
+	stub := filepath.Join(dir, "claude-stub.sh")
+	if err := os.WriteFile(stub, []byte("#!/bin/sh\nenv > "+envFile+"\n"), 0o755); err != nil {
+		t.Fatalf("writing stub: %v", err)
+	}
+	t.Setenv("CLAUDE_CODE_BINARY", stub)
+	t.Setenv("HOME", t.TempDir())
+	cfg := &common.Config{TrackerMCPUrl: "http://issue.proxy/mcp/sse", ClaudeCode: &common.ClaudeCodeConfig{}}
+	path := "/prepared/bin:" + os.Getenv("PATH")
+	task := common.Task{
+		IdRun: 8, IdTask: 1, Stage: common.StageImplementation, WorktreePath: t.TempDir(),
+		Environment: &common.AgentEnvironment{Path: path, Vars: []string{"TEST_DATABASE_HOST=127.0.0.1"}},
+	}
+
+	_, _ = NewClaudeCodeAdapter(cfg, common.NewTrackerClient(cfg)).Run(context.Background(), task)
+
+	raw, err := os.ReadFile(envFile)
+	if err != nil {
+		t.Fatalf("the agent did not run: %v", err)
+	}
+	env := strings.Split(string(raw), "\n")
+	for _, want := range []string{"PATH=" + path, "RURDESK_TOOL_PATH=" + path, "TEST_DATABASE_HOST=127.0.0.1"} {
+		if !hasEnv(env, want) {
+			t.Errorf("the agent env has no %q", want)
+		}
 	}
 }

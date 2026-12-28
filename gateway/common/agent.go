@@ -119,6 +119,12 @@ type Task struct {
 	// based on user feedback.
 	AttemptNo int
 
+	// Environment is nil when no environment was prepared for the stage.
+	Environment *AgentEnvironment
+
+	// PlannedEnvironment tells a planning stage what the implementation gets; nil when nothing is declared.
+	PlannedEnvironment *AgentEnvironment
+
 	// MaxTurns is the per-stage hard cap on agent turns/iterations enforced
 	// by the underlying runtime. Zero means "not set".
 	MaxTurns int

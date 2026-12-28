@@ -101,7 +101,7 @@ func resumeTestOrchestrator(t *testing.T, agent Agent) (*Orchestrator, *complete
 		WebhookSecret: testWebhookSecret,
 		WorkspaceBase: workspaceBase,
 	}
-	return NewOrchestrator(cfg, agent, NewTrackerClient(cfg), NewState()), recorder, repo
+	return NewOrchestrator(cfg, agent, NewTrackerClient(cfg), NewState("")), recorder, repo
 }
 
 func resumeTestTask(repo AgentRunGitRepo, idTask int64, attemptNo int) Task {
@@ -171,7 +171,7 @@ func TestRunStage_KeepsWorktreeWhenTrackerDropsTheTask(t *testing.T) {
 	cfg := &Config{TrackerAPIUrl: tracker.URL, WebhookSecret: testWebhookSecret, WorkspaceBase: workspaceBase}
 	agent := &cancellableAgent{entered: make(chan int64, 1), release: make(chan struct{})}
 	t.Cleanup(func() { close(agent.release) })
-	orchestrator := NewOrchestrator(cfg, agent, NewTrackerClient(cfg), NewState())
+	orchestrator := NewOrchestrator(cfg, agent, NewTrackerClient(cfg), NewState(""))
 	orchestrator.heartbeatLoop.interval = 20 * time.Millisecond
 
 	done := make(chan struct{})
@@ -205,7 +205,7 @@ func TestRunStage_ReleaseNotesRemovesScratchDirOnFailure(t *testing.T) {
 	recorder, tracker := newCompleteRecorder(t)
 	cfg := &Config{WebhookSecret: testWebhookSecret, TrackerAPIUrl: tracker.URL, WorkspaceBase: filepath.Join(t.TempDir(), "never-created")}
 	agent := &failingWorkspaceAgent{workspace: make(chan string, 1)}
-	orchestrator := NewOrchestrator(cfg, agent, NewTrackerClient(cfg), NewState())
+	orchestrator := NewOrchestrator(cfg, agent, NewTrackerClient(cfg), NewState(""))
 
 	orchestrator.runStage(Task{RunToken: testRunToken, IdTask: 1, IdRun: 2, Stage: StageReleaseNotes, AttemptNo: 1})
 

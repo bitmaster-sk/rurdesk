@@ -1,9 +1,14 @@
 <div class="recovery-banner">
     <p class="recovery-banner__prompt">{{ 'AGENT.RECOVERY.PROMPT' | translate }}</p>
+    @if (errorKey(); as key) {
+        @let explanation = key | translate;
+        <!-- An agent may report a reason nobody translated: its raw key must not show next to the detail. -->
+        @if (explanation !== key || !errorDetail()) {
+            <p class="recovery-banner__error">{{ explanation }}</p>
+        }
+    }
     @if (errorDetail(); as detail) {
         <p class="recovery-banner__error">{{ detail }}</p>
-    } @else if (errorKey(); as key) {
-        <p class="recovery-banner__error">{{ key | translate }}</p>
     }
     <div class="recovery-banner__actions flex gap-2 mt-2">
         <ui-button

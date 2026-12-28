@@ -32,6 +32,26 @@ RUN case "$(dpkg --print-architecture)" in \
  && rm /tmp/goose.tar.bz2 \
  && goose --version
 
+# mise installs the tools and runs the databases an operator declares in agent-environment.toml.
+# Pinned with its checksums: its daemons are experimental, so re-check them before a bump, together
+# with pitchforkVersion in common/environment.go.
+ARG MISE_VERSION=v2026.12.20
+ARG MISE_SHA256_AMD64=2c3a843e47389f2556cd09751e5f4b863f1e4c8ddfe8b50f83852853cfc6b200
+ARG MISE_SHA256_ARM64=69ce9f96697c82258e71e89d68c0b09a3714d775c94b832e7dd9ddf2225103cc
+RUN case "$(dpkg --print-architecture)" in \
+      amd64) mise_arch=x64; mise_sha256="${MISE_SHA256_AMD64}" ;; \
+      arm64) mise_arch=arm64; mise_sha256="${MISE_SHA256_ARM64}" ;; \
+      *) echo "unsupported architecture: $(dpkg --print-architecture)" >&2; exit 1 ;; \
+    esac \
+ && curl -fsSL -o /tmp/mise.tar.gz "https://github.com/jdx/mise/releases/download/${MISE_VERSION}/mise-${MISE_VERSION}-linux-${mise_arch}.tar.gz" \
+ && echo "${mise_sha256}  /tmp/mise.tar.gz" | sha256sum -c - \
+ && mkdir -p /usr/local/share/rurdesk \
+ && tar -xzf /tmp/mise.tar.gz -C /usr/local/bin --strip-components=2 mise/bin/mise \
+ && tar -xzf /tmp/mise.tar.gz -C /usr/local/share/rurdesk --strip-components=1 --transform='s/LICENSE$/mise-LICENSE/' mise/LICENSE \
+ && rm /tmp/mise.tar.gz \
+ && mise --version
+COPY common/profile.d/rurdesk-tools.sh /etc/profile.d/rurdesk-tools.sh
+
 COPY goose/plugins/rurdesk-guard /root/.agents/plugins/rurdesk-guard
 
 COPY --from=gateway-builder /gateway /usr/local/bin/gateway

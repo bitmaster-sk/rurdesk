@@ -53,7 +53,7 @@ func chatTestOrchestrator(t *testing.T, agent Agent) (*Orchestrator, *chatTracke
 	originPath, seedPath := seedOrigin(t, tmp, "main")
 	tracker, trackerURL := newChatTracker(t)
 	cfg := &Config{TrackerAPIUrl: trackerURL, WebhookSecret: testWebhookSecret, WorkspaceBase: filepath.Join(tmp, "ws")}
-	return NewOrchestrator(cfg, agent, NewTrackerClient(cfg), NewState()), tracker, testRepo(originPath, "example.com", "main"), seedPath
+	return NewOrchestrator(cfg, agent, NewTrackerClient(cfg), NewState("")), tracker, testRepo(originPath, "example.com", "main"), seedPath
 }
 
 func chatTask(repo AgentRunGitRepo, idTask int64) Task {
@@ -159,7 +159,7 @@ func TestRunStage_Chat_NoRepo_UsesScratchDir(t *testing.T) {
 	tracker, trackerURL := newChatTracker(t)
 	cfg := &Config{WebhookSecret: testWebhookSecret, TrackerAPIUrl: trackerURL, WorkspaceBase: filepath.Join(t.TempDir(), "never-created")}
 	agent := &workspaceRecordingAgent{workspace: make(chan string, 1), entries: make(chan int, 1)}
-	orchestrator := NewOrchestrator(cfg, agent, NewTrackerClient(cfg), NewState())
+	orchestrator := NewOrchestrator(cfg, agent, NewTrackerClient(cfg), NewState(""))
 
 	orchestrator.runStage(chatTask(AgentRunGitRepo{}, 100))
 
@@ -190,7 +190,7 @@ func TestRunStage_ChatQueuesBehindStage(t *testing.T) {
 	_, trackerURL := newChatTracker(t)
 	cfg := &Config{WebhookSecret: testWebhookSecret, WorkspaceBase: workspaceBase, TrackerAPIUrl: trackerURL}
 	agent := &blockingAgent{entered: make(chan int64, 2), release: make(chan struct{})}
-	orchestrator := NewOrchestrator(cfg, agent, NewTrackerClient(cfg), NewState())
+	orchestrator := NewOrchestrator(cfg, agent, NewTrackerClient(cfg), NewState(""))
 
 	go orchestrator.runStage(Task{RunToken: testRunToken, Repo: repo, IdTask: 100, IdRun: 200, IdUserAgent: 1, IdIssue: 300, Stage: StageDesign, AttemptNo: 1})
 	select {
@@ -293,7 +293,7 @@ func TestAgentEnv_StripsTrackerAndGitTokens(t *testing.T) {
 		{"the run's worktree is named for the pre-push hook", "run-token", "/worktrees/repo/.agent-runs/7", []string{"PATH=/usr/bin", "HOME=/root", "RURDESK_GIT_TOKEN=run-token", "RURDESK_WORKTREE=/worktrees/repo/.agent-runs/7"}},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
-			env := AgentEnv(base, tt.gitToken, tt.worktreePath)
+			env := AgentEnv(base, tt.gitToken, tt.worktreePath, nil)
 			if strings.Join(env, "\n") != strings.Join(tt.want, "\n") {
 				t.Errorf("AgentEnv = %q, want %q", env, tt.want)
 			}
@@ -374,7 +374,7 @@ func TestChatWorktree_PushFails(t *testing.T) {
 	t.Setenv("GATEWAY_TO_TRACKER_TOKEN", "agent-key")
 	t.Setenv(gitTokenEnvName, testGitToken)
 
-	if err := push(AgentEnv(os.Environ(), "", "")); err == nil {
+	if err := push(AgentEnv(os.Environ(), "", "", nil)); err == nil {
 		t.Fatal("a push from the chat worktree with the chat agent env succeeded")
 	}
 	if out, _ := runGitQuietOutput(originPath, "branch", "--list", "agent/*"); strings.TrimSpace(out) != "" {
@@ -382,7 +382,7 @@ func TestChatWorktree_PushFails(t *testing.T) {
 	}
 	// The same push with the token in the env goes through, so the missing
 	// token is what stopped it.
-	if err := push(AgentEnv(os.Environ(), testGitToken, "")); err != nil {
+	if err := push(AgentEnv(os.Environ(), testGitToken, "", nil)); err != nil {
 		t.Fatalf("control push with the git token failed: %v", err)
 	}
 	assertNoFileHolds(t, filepath.Join(tmp, "ws"), testGitToken)
@@ -704,7 +704,7 @@ func TestRunStage_Chat_EmptyOriginRunsInScratchDirWithoutPush(t *testing.T) {
 	tracker, trackerURL := newChatTracker(t)
 	cfg := &Config{TrackerAPIUrl: trackerURL, WebhookSecret: testWebhookSecret, WorkspaceBase: filepath.Join(tmp, "ws")}
 	agent := &workspaceRecordingAgent{workspace: make(chan string, 1), entries: make(chan int, 1)}
-	orchestrator := NewOrchestrator(cfg, agent, NewTrackerClient(cfg), NewState())
+	orchestrator := NewOrchestrator(cfg, agent, NewTrackerClient(cfg), NewState(""))
 
 	orchestrator.runStage(chatTask(testRepo(originPath, "example.com", "main"), 100))
 

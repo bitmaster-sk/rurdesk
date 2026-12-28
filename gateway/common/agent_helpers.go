@@ -87,17 +87,31 @@ var agentEnvSecrets = []string{"GATEWAY_TO_TRACKER_TOKEN", "TRACKER_TO_GATEWAY_T
 // rejects a push from any other checkout, e.g. the main clone next to it.
 const WorktreeEnvName = "RURDESK_WORKTREE"
 
+// ToolPathEnvName repeats the PATH of the prepared environment for login shells, whose /etc/profile resets PATH.
+const ToolPathEnvName = "RURDESK_TOOL_PATH"
+
 // AgentEnv is the base env of an agent process: base without the gateway
 // secrets, plus the git token of the run when there is one and the run's
-// worktree path. A chat passes no git token, so its agent cannot push.
-func AgentEnv(base []string, gitToken, worktreePath string) []string {
+// worktree path. A chat passes no git token, so its agent cannot push. A prepared environment
+// replaces PATH and adds its variables, but never overrides one the gateway has.
+func AgentEnv(base []string, gitToken, worktreePath string, environment *AgentEnvironment) []string {
 	env := make([]string, 0, len(base)+2)
+	gatewayNames := make(map[string]bool, len(base))
 	for _, entry := range base {
 		name, _, _ := strings.Cut(entry, "=")
-		if slices.Contains(agentEnvSecrets, name) {
+		gatewayNames[name] = true
+		if slices.Contains(agentEnvSecrets, name) || (environment != nil && name == "PATH") {
 			continue
 		}
 		env = append(env, entry)
+	}
+	if environment != nil {
+		env = append(env, "PATH="+environment.Path, ToolPathEnvName+"="+environment.Path)
+		for _, entry := range environment.Vars {
+			if name, _, _ := strings.Cut(entry, "="); !gatewayNames[name] {
+				env = append(env, entry)
+			}
+		}
 	}
 	if gitToken != "" {
 		env = append(env, GitTokenEnv(gitToken))

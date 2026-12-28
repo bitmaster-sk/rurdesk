@@ -3,13 +3,14 @@ package common
 import (
 	"encoding/json"
 	"os"
+	"path/filepath"
 	"sync"
 	"time"
 
 	"github.com/rs/zerolog/log"
 )
 
-const statePath = "/var/lib/gateway/state.json"
+const stateFileName = "state.json"
 
 type stateData struct {
 	RunDurations []time.Duration `json:"runDurations"`
@@ -17,18 +18,22 @@ type stateData struct {
 
 // State persists gateway state across restarts.
 type State struct {
+	dir  string
 	mu   sync.Mutex
 	data stateData
 }
 
-func NewState() *State {
-	s := &State{}
-	s.load()
+// NewState loads the state kept in dir. Without a dir it stays in memory only.
+func NewState(dir string) *State {
+	s := &State{dir: dir}
+	if dir != "" {
+		s.load()
+	}
 	return s
 }
 
 func (s *State) load() {
-	data, err := os.ReadFile(statePath)
+	data, err := os.ReadFile(filepath.Join(s.dir, stateFileName))
 	if err != nil {
 		if !os.IsNotExist(err) {
 			log.Warn().Err(err).Msg("failed to load state")
@@ -41,16 +46,19 @@ func (s *State) load() {
 }
 
 func (s *State) save() {
+	if s.dir == "" {
+		return
+	}
 	data, err := json.Marshal(s.data)
 	if err != nil {
 		log.Error().Err(err).Msg("failed to marshal state")
 		return
 	}
-	if err := os.MkdirAll("/var/lib/gateway", 0o755); err != nil {
+	if err := os.MkdirAll(s.dir, 0o755); err != nil {
 		log.Error().Err(err).Msg("failed to create state dir")
 		return
 	}
-	if err := os.WriteFile(statePath, data, 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(s.dir, stateFileName), data, 0o644); err != nil {
 		log.Error().Err(err).Msg("failed to write state")
 	}
 }

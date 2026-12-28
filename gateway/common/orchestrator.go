@@ -40,6 +40,7 @@ type Orchestrator struct {
 	trackerClient *TrackerClient
 	state         *State
 	heartbeatLoop *HeartbeatLoop
+	environment   *EnvironmentManager
 
 	sem chan struct{} // bounds runStage execution to one at a time
 
@@ -59,9 +60,15 @@ func NewOrchestrator(
 		trackerClient: trackerClient,
 		state:         state,
 		heartbeatLoop: NewHeartbeatLoop(trackerClient),
+		environment:   NewEnvironmentManager(cfg, trackerClient.RedactSecret),
 		sem:           make(chan struct{}, 1),
 		activeTasks:   make(map[int64]*activeTask),
 	}
+}
+
+// InstallEnvironment installs the tools declared for the agents.
+func (o *Orchestrator) InstallEnvironment(ctx context.Context) {
+	o.environment.Install(ctx)
 }
 
 func (o *Orchestrator) HandleEvent(event WebhookEvent) error {
@@ -309,11 +316,42 @@ func (o *Orchestrator) runStage(task Task) {
 		defer cleanup()
 	}
 
+	stopEnvironment, ok := o.prepareEnvironment(ctx, &task)
+	defer stopEnvironment()
+	if !ok {
+		return
+	}
+
 	stats, ok := o.runAgent(ctx, task)
 	if !ok {
 		return
 	}
 	o.reportStats(task, stats)
+}
+
+// prepareEnvironment gives an implementation its tools and databases and tells the planning stages
+// about them. It reports a failure itself; a stage cancelled meanwhile reports nothing.
+func (o *Orchestrator) prepareEnvironment(ctx context.Context, task *Task) (stop func(), ok bool) {
+	switch task.Stage {
+	case StageImplementation:
+	case StageBrainstorming, StageDesign, StageImplementationPlan:
+		task.PlannedEnvironment = o.environment.Planned(task.Repo.RepoPath)
+		return func() {}, true
+	default:
+		return func() {}, true
+	}
+	environment, stop, err := o.environment.Start(ctx, task.Repo.RepoPath)
+	if ctx.Err() != nil {
+		return stop, false
+	}
+	if err != nil {
+		log.Error().Int64("idTask", task.IdTask).Err(err).Msg("preparing the agent environment failed")
+		reason, detail := agentErrorReason(err)
+		o.failTask(*task, reason, detail)
+		return stop, false
+	}
+	task.Environment = environment
+	return stop, true
 }
 
 // validateTask rejects a task the gateway cannot run, applies the stage options and decrypts the

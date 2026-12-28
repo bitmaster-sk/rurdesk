@@ -187,7 +187,7 @@ func TestChildEnvWiresProvider(t *testing.T) {
 		DefaultExtensionTimeoutSeconds: 1800,
 		StopHookBlockCap:               3,
 	}
-	env := childEnv(cfg, "anthropic", "high", "git-token-of-the-run", "", "/tmp/rurdesk-stage-9.submitted")
+	env := childEnv(cfg, "anthropic", "high", "git-token-of-the-run", "", "/tmp/rurdesk-stage-9.submitted", nil)
 
 	mustHave := []string{
 		"GIT_PAGER=cat",
@@ -223,7 +223,7 @@ func TestChildEnvInheritsProcessEnv(t *testing.T) {
 	t.Setenv("OPENAI_HOST", "https://ollama.com")
 	t.Setenv("OPENAI_API_KEY", "sk-passthrough")
 
-	env := childEnv(&common.GooseConfig{}, "openai", "", "", "", "")
+	env := childEnv(&common.GooseConfig{}, "openai", "", "", "", "", nil)
 	for _, want := range []string{"OPENAI_HOST=https://ollama.com", "OPENAI_API_KEY=sk-passthrough"} {
 		if !hasEnv(env, want) {
 			t.Errorf("childEnv did not inherit %q from the process env", want)
@@ -232,7 +232,7 @@ func TestChildEnvInheritsProcessEnv(t *testing.T) {
 }
 
 func TestChildEnvLeavesTheEffortToTheModelWhenNoneIsSet(t *testing.T) {
-	env := childEnv(&common.GooseConfig{}, "ollama", "", "", "", "")
+	env := childEnv(&common.GooseConfig{}, "ollama", "", "", "", "", nil)
 
 	for _, kv := range env {
 		if strings.HasPrefix(kv, "GOOSE_THINKING_EFFORT=") {
@@ -946,5 +946,35 @@ func TestGooseAdapter_StageGetsPrivateTempDir(t *testing.T) {
 	}
 	if _, err := os.Stat(dir); !errors.Is(err, os.ErrNotExist) {
 		t.Errorf("TMPDIR %q still exists after the run (err=%v)", dir, err)
+	}
+}
+
+func TestRunHandsThePreparedEnvironmentToTheAgent(t *testing.T) {
+	dir := t.TempDir()
+	envFile := filepath.Join(dir, "env")
+	stub := filepath.Join(dir, "goose-stub.sh")
+	if err := os.WriteFile(stub, []byte("#!/bin/sh\nenv > "+envFile+"\n"), 0o755); err != nil {
+		t.Fatalf("writing stub: %v", err)
+	}
+	t.Setenv("GOOSE_BINARY", stub)
+	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+	cfg := &common.Config{TrackerMCPUrl: "http://issue.proxy/mcp/sse", Goose: &common.GooseConfig{}}
+	path := "/prepared/bin:" + os.Getenv("PATH")
+	task := common.Task{
+		IdRun: 8, IdTask: 1, Stage: common.StageImplementation, WorktreePath: t.TempDir(),
+		Environment: &common.AgentEnvironment{Path: path, Vars: []string{"TEST_DATABASE_HOST=127.0.0.1"}},
+	}
+
+	_, _ = NewGooseAdapter(cfg, common.NewTrackerClient(cfg)).Run(context.Background(), task)
+
+	raw, err := os.ReadFile(envFile)
+	if err != nil {
+		t.Fatalf("the agent did not run: %v", err)
+	}
+	env := strings.Split(string(raw), "\n")
+	for _, want := range []string{"PATH=" + path, "RURDESK_TOOL_PATH=" + path, "TEST_DATABASE_HOST=127.0.0.1"} {
+		if !hasEnv(env, want) {
+			t.Errorf("the agent env has no %q", want)
+		}
 	}
 }
