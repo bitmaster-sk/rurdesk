@@ -10,7 +10,7 @@ Two adapters exist today:
 | Adapter         | Status            | Auth                                                                    | Docs                          |
 | --------------- | ----------------- | ----------------------------------------------------------------------- | ----------------------------- |
 | **goose**       | Reference adapter | **API key (BYOK)** — Anthropic / Google / Ollama                        | [below](#goose-adapter)       |
-| **claude-code** | Available         | Claude Console account (subscriptions not supported): `CLAUDE_CODE_OAUTH_TOKEN` created in the Console, or a Console `/login` kept in the `/root/.claude` volume | [site docs](../site/content/agentic-workflow/gateway.md#claude-code) |
+| **claude-code** | Available         | `CLAUDE_CODE_OAUTH_TOKEN` with a Claude Console API key, or a Console `/login` kept in the `/root/.claude` volume. An agent used by one person can run on that person's [Claude subscription](../site/content/agentic-workflow/gateway.md#claude-subscription), under Anthropic's terms | [site docs](../site/content/agentic-workflow/gateway.md#claude-code) |
 
 All adapters share the same `common/` runtime (webhook receiver, orchestrator,
 worktree management, prompt rendering, MCP wiring) and differ only in how they
@@ -154,7 +154,7 @@ contract.
 | `TRACKER_URL`              | Base URL of the tracker, e.g. `http://rurdesk.proxy`. The fixed endpoint paths are appended in code: `/mcp/sse` for the agent's MCP client (implement stage; every other stage gets the restricted `/mcp/plan/sse` subset automatically: read tools, `complete_stage` and, as its one write, `upload_attachment`), `/mcp/chat/sse` (and `/mcp/chat/http`) for chat stages, with a read-only run token scoped to the conversation, and `/api/private` for REST calls (status reports, heartbeats, recovery report). |
 | `GATEWAY_TO_TRACKER_TOKEN` | The agent's API token. Sent as Bearer on the gateway's own tracker requests. The agent never gets it: its MCP client authenticates with the attempt's run token (`rdr_…`) from `stage_execute`. Issued in the tracker admin UI (agent credentials).                                                                                                                      |
 | `TRACKER_TO_GATEWAY_TOKEN` | **Hex-encoded** 32-byte HMAC token shared with the tracker. Used to verify the `X-Tracker-Signature` header on incoming `POST /event` calls. Mismatch → 401.                                                                                                                                                                     |
-| `MODELS`                   | Comma-separated models this gateway allows. goose: `provider/model`, split on the first `/` (`ollama/qwen3:8b`). claude-code: bare model names (`sonnet,opus`), always on the Console account. Reported to the tracker in `ReportRecovered`; a `stage_execute` naming another model fails with `model_not_allowed` before the agent starts. |
+| `MODELS`                   | Comma-separated models this gateway allows. goose: `provider/model`, split on the first `/` (`ollama/qwen3:8b`). claude-code: bare model names (`sonnet,opus`). Reported to the tracker in `ReportRecovered`; a `stage_execute` naming another model fails with `model_not_allowed` before the agent starts. |
 
 > **Repositories come from the tracker.** Every `stage_execute` carries `repo`
 > (`cloneUrl`, `host`, `repoPath`, `baseBranch`, `token`) from the project's git

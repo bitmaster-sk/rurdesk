@@ -10,7 +10,7 @@ connecting it to a [gateway](./gateway.md), starting a run on a task, and
 approving stages.
 
 > Prerequisite: a running [gateway](./gateway.md) container (Goose pointed at
-> your chosen provider, or Claude Code on a Claude Console account) that you can reach from the API over the compose network.
+> your chosen provider, or Claude Code on a Claude Console account or your own Claude subscription) that you can reach from the API over the compose network.
 
 ## Concepts
 
@@ -242,7 +242,9 @@ stage waiting for your review and the next stage to start are open from the
 start. A skipped stage is struck through and has nothing to open.
 
 The cost is the price computed from the provider's rate card when the agent
-runs on an API key or a Claude Console account (shown as `$0.42`). When the
+runs on an API key or a Claude Console account (shown as `$0.42`). On a
+[Claude subscription](./gateway.md#claude-subscription) it is the price of the same
+tokens on an API key, not what you pay. When the
 agent runs on a local model (for example Ollama), no price is reported and the
 cost shows as `—` instead of `$0.00`.
 

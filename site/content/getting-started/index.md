@@ -40,7 +40,8 @@ proxy / API / client containers you may see in the repository's
 >   the **gateway**, which drives the **Goose** or **Claude Code** agent. Point Goose at a
 >   **local Ollama** for a zero-key, fully self-hosted setup, or bring your own
 >   key — **Ollama Cloud / Anthropic / Gemini**. Claude Code runs on a **Claude
->   Console account** (Claude subscriptions are not supported).
+>   Console account**, or on your own
+>   [Claude subscription](./gateway.md#claude-subscription) if only you use the agent.
 
 ![Architecture](../../site/assets/img/architecture.svg)
 
@@ -61,4 +62,5 @@ proxy / API / client containers you may see in the repository's
 - One of: an **AI provider key** (Anthropic / OpenAI / Gemini) **or** a local **Ollama** install — for in-API AI features
 - For the agent gateway: with Goose, a **local Ollama** (no key) **or** a provider
   API key — **Ollama Cloud / Anthropic / Gemini**; with Claude Code, a **Claude
-  Console account** (not a Claude subscription)
+  Console account**, or your own
+  [Claude subscription](./gateway.md#claude-subscription) if only you use the agent

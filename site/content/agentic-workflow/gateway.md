@@ -1,6 +1,6 @@
 ---
 title: Agent Gateway
-description: Deploy and configure the agent gateway — Goose (local-first or bring your own key) or Claude Code (Claude Console account).
+description: Deploy and configure the agent gateway — Goose (local-first or bring your own key) or Claude Code (Claude Console account or your own Claude subscription).
 ---
 
 # Agent Gateway
@@ -31,11 +31,12 @@ agent — different agents can use different images.
 | Image                                          | Agent                       | Models and billing                                                           |
 | ---------------------------------------------- | --------------------------- | ---------------------------------------------------------------------------- |
 | `ghcr.io/bitmaster-sk/rurdesk/gateway-goose`  | [Goose](#goose)             | Local Ollama (no key), or your own key for Ollama Cloud / Anthropic / Gemini |
-| `ghcr.io/bitmaster-sk/rurdesk/gateway-claude` | [Claude Code](#claude-code) | Claude models on a Claude Console API key, billed per token                  |
+| `ghcr.io/bitmaster-sk/rurdesk/gateway-claude` | [Claude Code](#claude-code) | Claude models on a Claude Console API key, or on your own Claude subscription |
 
 Pick **Goose** to run everything on your own hardware or to mix providers.
 Pick **Claude Code** for Claude models driven by Anthropic's own coding agent.
-Claude subscriptions (Pro, Max) cannot be used, see [Claude Code](#claude-code).
+A Claude subscription is only for an agent that you alone use, see
+[Claude subscription](#claude-subscription).
 
 ## Required environment variables
 
@@ -49,8 +50,8 @@ The gateway refuses to start without all four:
 | `MODELS`                   | The models this gateway allows, separated by commas. See [Models](#models).                                                                                                                                                                                                            |
 
 The agent also needs its credentials: provider keys for
-[Goose](#connection-options), a Console API key for
-[Claude Code](#claude-code-api-key).
+[Goose](#connection-options), a [Console API key](#claude-code-api-key) or your own
+[Claude subscription](#claude-subscription) for Claude Code.
 
 ## Models
 
@@ -704,15 +705,16 @@ volumes:
 ## Claude Code
 
 The Claude Code gateway drives Anthropic's
-[Claude Code](https://docs.anthropic.com/en/docs/claude-code) CLI. It runs only
-Claude models, on a **Claude Console account** billed per token. The runs count
-against the rate limits of the Console organization; when one is hit, the stage
-fails with `provider_rate_limited`.
+[Claude Code](https://docs.anthropic.com/en/docs/claude-code) CLI, unmodified. It
+runs only Claude models, on one of two accounts:
 
-> **Claude subscriptions are not supported.** Anthropic's terms do not allow a
-> Free, Pro, Max or Ultra subscription to be used by a shared service on behalf
-> of its users, so do not sign the gateway in with one. See
-> [Legal and compliance](https://code.claude.com/docs/en/legal-and-compliance).
+| Account                                                            | Use it for                                    | Billing                          |
+| ------------------------------------------------------------------ | --------------------------------------------- | -------------------------------- |
+| [Claude Console API key](#claude-code-api-key) (recommended)       | Any agent, and every agent that people share  | Per token, to the Console organization |
+| [Your own Claude subscription](#claude-subscription)               | An agent that only you use                    | Counts against your plan's limits |
+
+The runs count against the rate limits of that account; when one is hit, the
+stage fails with `provider_rate_limited`.
 
 The image pins the CLI version, so an upstream release cannot change the
 agent's behaviour under you.
@@ -765,12 +767,60 @@ CLI in the gateway container once and run `/login`:
 docker compose exec -it gateway-claude claude
 ```
 
-Sign in with your Console account, not a subscription. With neither a key nor a
-login, every stage fails with an authentication error. When the key expires,
+Sign in with your Console account. With neither a key nor a login, every stage
+fails with an authentication error. When the key expires,
 the stages fail the same way until you set a new one.
 
 > Treat the key and the volume like a password: whoever has them runs Claude
 > at your Console organization's expense. Revoke a leaked key in the Console.
+
+### Claude subscription
+
+If you alone use the agent, the gateway can run on your own paid Claude
+subscription (Pro, Max or Ultra) instead of an API key.
+
+> **Anthropic's terms apply, and following them is your responsibility.** Your use
+> of a Claude subscription is governed by your agreement with Anthropic, not by
+> RuRdesk. Read these before you set it up, they can change at any time:
+>
+> - [Claude Code: Legal and compliance](https://code.claude.com/docs/en/legal-and-compliance)
+> - [Consumer Terms of Service](https://www.anthropic.com/legal/consumer-terms)
+> - [Usage Policy](https://www.anthropic.com/legal/aup)
+>
+> RuRdesk is not affiliated with Anthropic and this page is not legal advice. The
+> authors of RuRdesk accept no liability for use that breaks Anthropic's terms or
+> for its consequences, such as a suspended account, lost access or charges. If you
+> are not sure that your use is allowed, use a
+> [Console API key](#claude-code-api-key).
+
+**Only for yourself.** Anthropic does not allow requests of other people to run on
+your subscription, nor sharing your account. Everybody who can assign a task to the
+agent, continue its run or chat with it uses your subscription. RuRdesk does not check
+this. As soon as anybody else uses the agent, switch it to a Console API key.
+
+To set it up, create a token on your own computer with Claude Code installed, and
+sign in with your subscription when the browser opens:
+
+```bash
+claude setup-token
+```
+
+Put the token into the gateway's environment and recreate the container
+(`docker compose up -d gateway-claude`; a plain `restart` does not read the new value):
+
+```bash
+CLAUDE_CODE_OAUTH_TOKEN=<token from claude setup-token>
+```
+
+Keep in mind:
+
+- **Limits.** The agent uses the same plan limits as your own work with Claude.
+  Anthropic sets them for ordinary, individual use, so an agent that runs all
+  day may exhaust them.
+- **Cost.** The cost shown in the tracker is the price of the same tokens on an
+  API key, not what you pay for the subscription.
+- **The token.** It is valid for one year and the agent's shell can read it. Treat
+  it like a password and never commit it.
 
 ### Claude Code credentials volume
 
@@ -840,7 +890,7 @@ services:
             LOG_LEVEL: info
             MODELS: sonnet,opus,haiku
             # MAX_TURNS_LIMIT: "1000"
-            CLAUDE_CODE_OAUTH_TOKEN: "" # CHANGE ME (API key from the Claude Console)
+            CLAUDE_CODE_OAUTH_TOKEN: "" # CHANGE ME (Console API key, or your own subscription token)
         volumes:
             - gateway-claude-workspace:/worktrees
             - gateway-claude-state:/var/lib/gateway
@@ -864,6 +914,7 @@ out, see [Claude Code API key](#claude-code-api-key).
 - A stage logs `starting claude code` followed by `agent event` records.
 - An authentication error means the key is missing, expired or revoked. Check
   `CLAUDE_CODE_OAUTH_TOKEN`, or the stored login if you signed in with
-  `/login`; an expired or revoked key needs a new one from the Console.
+  `/login`; an expired or revoked key needs a new one from the Console, a
+  subscription token a new one from `claude setup-token`.
 - `400 This API key is not scoped to a workspace` means the key belongs to no
   workspace; create one in a workspace.
