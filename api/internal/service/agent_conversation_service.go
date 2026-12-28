@@ -368,16 +368,16 @@ func (s *AgentConversationService) attachedProjects(ctx context.Context, convers
 
 // agentStatus tells whether the agent is free, runs a stage, or has this conversation's turn
 // queued. The stage is named only when it belongs to an issue or release run of a project the
-// owner can read; anything else shows as plain busy, and this conversation's own running turn as
-// busy with stage "chat".
+// owner can read; anything else shows as plain working, and this conversation's own running turn as
+// working with stage "chat".
 func (s *AgentConversationService) agentStatus(ctx context.Context, owner *model.User, conversation *model.AgentConversation) (model.AgentStatus, error) {
-	status := model.AgentStatus{State: constants.AgentStatusIdle}
+	status := model.AgentStatus{State: constants.AgentStateIdle}
 	active, err := s.taskRepo.LoadAgentActiveTask(ctx, conversation.IdUserAgent)
 	if err != nil {
 		return status, err
 	}
 	if active != nil {
-		status.State = constants.AgentStatusBusy
+		status.State = constants.AgentStateWorking
 		isOwnTurn := conversation.IdRun != nil && active.IdRun == *conversation.IdRun
 		switch {
 		case isOwnTurn:
@@ -398,7 +398,7 @@ func (s *AgentConversationService) agentStatus(ctx context.Context, owner *model
 		return status, err
 	}
 	if position > 0 {
-		status.State = constants.AgentStatusQueued
+		status.State = constants.AgentStateQueued
 		status.QueuePosition = &position
 	}
 	return status, nil

@@ -2,7 +2,7 @@ import { RunStats } from 'src/app/agent/model/agent-run.model';
 import { User } from 'src/app/auth/model/user.model';
 import { AgentConversationAuthor } from '../constants/agent-conversation-author.enum';
 import { AgentConversationMessageKind } from '../constants/agent-conversation-message-kind.enum';
-import { AgentStatusState } from '../constants/agent-status-state.enum';
+import { AgentState } from 'src/app/agent/constants/agent-state.enum';
 
 export interface AgentConversation {
     idConversation: number;
@@ -56,11 +56,11 @@ export interface AgentConversationProject {
 }
 
 /**
- * `busy` + `stage: "chat"` means the agent is answering this user's own turn;
+ * `working` + `stage: "chat"` means the agent is answering this user's own turn;
  * `idTask` is then that turn's task, and null for any other work.
  */
 export interface AgentStatus {
-    state: AgentStatusState;
+    state: AgentState;
     idIssuePublic: number | null;
     idProject: number | null;
     stage: string | null;

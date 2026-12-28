@@ -72,7 +72,7 @@ import { AgentChatPage } from './agent-chat.page';
 import { UiButtonComponent } from 'src/app/ui/components/button/button.component';
 import { AgentConversationAuthor } from '../../constants/agent-conversation-author.enum';
 import { AgentConversationMessageKind } from '../../constants/agent-conversation-message-kind.enum';
-import { AgentStatusState } from '../../constants/agent-status-state.enum';
+import { AgentState } from 'src/app/agent/constants/agent-state.enum';
 
 @Component({ selector: 'app-message-view', template: '<ng-content />', standalone: true })
 class MessageViewStub {
@@ -226,7 +226,7 @@ function detail(
         projects: [{ idProject: 7, name: 'rurdesk', isMain: true }],
         agent,
         agentStatus: {
-            state: AgentStatusState.Idle,
+            state: AgentState.Idle,
             idIssuePublic: null,
             idProject: null,
             stage: null,
@@ -622,13 +622,13 @@ describe('AgentChatPage (browser)', () => {
 
     it('shows the agent answering once the queued turn starts, before any thinking', () => {
         api['loadOne$'].mockReturnValue(
-            of(detail({}, { state: AgentStatusState.Queued, queuePosition: 1 }))
+            of(detail({}, { state: AgentState.Queued, queuePosition: 1 }))
         );
         render({ idConversation: '4' });
         expect(liveBlock()).toBeNull();
 
         api['loadOne$'].mockReturnValue(
-            of(detail({}, { state: AgentStatusState.Busy, stage: 'chat' }))
+            of(detail({}, { state: AgentState.Working, stage: 'chat' }))
         );
         turnNotices.next({
             subject: NoticeSubject.AgentConversationTurn,
@@ -643,7 +643,7 @@ describe('AgentChatPage (browser)', () => {
 
     it('ignores the turn of another conversation', () => {
         api['loadOne$'].mockReturnValue(
-            of(detail({}, { state: AgentStatusState.Queued, queuePosition: 1 }))
+            of(detail({}, { state: AgentState.Queued, queuePosition: 1 }))
         );
         render({ idConversation: '4' });
         api['loadOne$'].mockClear();
@@ -662,13 +662,13 @@ describe('AgentChatPage (browser)', () => {
     // The first thinking of a turn names its task too, in case it arrives before the turn notice.
     it('starts live thinking from the notice that shows the queued turn began', () => {
         api['loadOne$'].mockReturnValue(
-            of(detail({}, { state: AgentStatusState.Queued, queuePosition: 1 }))
+            of(detail({}, { state: AgentState.Queued, queuePosition: 1 }))
         );
         render({ idConversation: '4' });
         expect(liveBlock()).toBeNull();
 
         api['loadOne$'].mockReturnValue(
-            of(detail({}, { state: AgentStatusState.Busy, stage: 'chat' }))
+            of(detail({}, { state: AgentState.Working, stage: 'chat' }))
         );
         thinkingNotices.next({
             payload: { idRun: 30, idTask: 3, stage: 'chat', seq: 1, events: [], idConversation: 4 }
@@ -682,7 +682,7 @@ describe('AgentChatPage (browser)', () => {
 
     it('rejoins the running turn after a reload', () => {
         api['loadOne$'].mockReturnValue(
-            of(detail({}, { state: AgentStatusState.Busy, stage: 'chat', idTask: 9 }))
+            of(detail({}, { state: AgentState.Working, stage: 'chat', idTask: 9 }))
         );
         render({ idConversation: '4' });
 
@@ -792,7 +792,7 @@ describe('AgentChatPage (browser)', () => {
         expect(api['retry$']).toHaveBeenCalledTimes(1);
 
         api['loadOne$'].mockReturnValue(
-            of(detail({}, { state: AgentStatusState.Queued, queuePosition: 1 }))
+            of(detail({}, { state: AgentState.Queued, queuePosition: 1 }))
         );
         retried.next();
         retried.complete();
@@ -817,14 +817,14 @@ describe('AgentChatPage (browser)', () => {
 
         function renderAnswering(): HTMLElement {
             api['loadOne$'].mockReturnValue(
-                of(detail({}, { state: AgentStatusState.Busy, stage: 'chat', idTask: 9 }))
+                of(detail({}, { state: AgentState.Working, stage: 'chat', idTask: 9 }))
             );
             return render({ idConversation: '4' });
         }
 
         it('offers Stop only while the agent answers', () => {
             api['loadOne$'].mockReturnValue(
-                of(detail({}, { state: AgentStatusState.Queued, queuePosition: 1 }))
+                of(detail({}, { state: AgentState.Queued, queuePosition: 1 }))
             );
             render({ idConversation: '4' });
             expect(stopButton()).toBeNull();
@@ -1070,7 +1070,7 @@ describe('AgentChatPage (browser)', () => {
             of(
                 detail(
                     { taskDraftRequest: 'next_turn' },
-                    { state: AgentStatusState.Queued, queuePosition: 1 }
+                    { state: AgentState.Queued, queuePosition: 1 }
                 )
             )
         );
@@ -1095,10 +1095,10 @@ describe('AgentChatPage (browser)', () => {
     });
 
     it.each([
-        ['a turn is queued', detail({}, { state: AgentStatusState.Queued, queuePosition: 2 })],
+        ['a turn is queued', detail({}, { state: AgentState.Queued, queuePosition: 2 })],
         [
             'the agent is answering',
-            detail({}, { state: AgentStatusState.Busy, stage: 'chat', idTask: 3 })
+            detail({}, { state: AgentState.Working, stage: 'chat', idTask: 3 })
         ],
         ['a draft is already due', detail({ taskDraftRequest: 'after_turn' })],
         [
@@ -1483,7 +1483,7 @@ describe('AgentChatPage (browser)', () => {
 
     it('shows the live thinking as a row of the agent', () => {
         api['loadOne$'].mockReturnValue(
-            of(detail({}, { state: AgentStatusState.Busy, stage: 'chat', idTask: 9 }))
+            of(detail({}, { state: AgentState.Working, stage: 'chat', idTask: 9 }))
         );
         render({ idConversation: '4' });
 
@@ -1537,7 +1537,7 @@ describe('AgentChatPage (browser)', () => {
         // The turn streams while the agent answers, then its reply arrives and the turn ends.
         function finishTurn(live: LiveThinking, answer: AgentConversationMessage): void {
             api['loadOne$'].mockReturnValue(
-                of(detail({}, { state: AgentStatusState.Busy, stage: 'chat', idTask: 3 }))
+                of(detail({}, { state: AgentState.Working, stage: 'chat', idTask: 3 }))
             );
             render({ idConversation: '4' });
             liveBlock()!.thinkingChange.emit(live);
@@ -2294,7 +2294,7 @@ describe('AgentChatPage thinking of answers (browser, real rows)', () => {
 
     function startTurn(): HTMLElement {
         api['loadOne$'].mockReturnValue(
-            of(detail({}, { state: AgentStatusState.Busy, stage: 'chat' }))
+            of(detail({}, { state: AgentState.Working, stage: 'chat' }))
         );
         return render([message({})]);
     }
