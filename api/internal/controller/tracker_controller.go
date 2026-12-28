@@ -14,6 +14,7 @@ import (
 	"github.com/bitmaster-sk/rurdesk/api/internal/notify"
 	"github.com/bitmaster-sk/rurdesk/api/internal/repository"
 	"github.com/bitmaster-sk/rurdesk/api/internal/service"
+	"github.com/bitmaster-sk/rurdesk/api/internal/timeutil"
 	"github.com/gin-gonic/gin"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -52,6 +53,8 @@ func validateTrackTimes(tracked *int64, startAt *time.Time, endAt *time.Time) er
 }
 
 func resolveTrackTimes(t *model.Track, now time.Time) {
+	t.StartAt = timeutil.PtrUTC(t.StartAt)
+	t.EndAt = timeutil.PtrUTC(t.EndAt)
 	if t.Tracked != nil {
 		if t.StartAt != nil {
 			endAt := t.StartAt.Add(time.Duration(*t.Tracked) * time.Second)

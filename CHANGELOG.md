@@ -60,6 +60,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   twice.
 - **Task comments in a direct chat** — a comment of the other person on a task no longer
   shows up in your open direct chat with them.
+- **Time entries with a time zone offset** — an entry added or edited over the API or MCP
+  with an offset such as `+02:00` was stored shifted by that offset. Times are now converted
+  to UTC. Entries stored before the update are not corrected.
 
 ### Security
 
