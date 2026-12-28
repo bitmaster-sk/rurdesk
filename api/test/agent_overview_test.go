@@ -27,7 +27,7 @@ type AgentOverviewSuite struct {
 	IssueB      model.Issue
 }
 
-func emptyStagePlan(t *testing.T) json.RawMessage {
+func emptyStagePlan(t testing.TB) json.RawMessage {
 	t.Helper()
 	plan, err := injector.GetAgentStagePlanService().BuildFromChoices(constants.RunKindIssue, model.RunChoices{})
 	require.NoError(t, err)

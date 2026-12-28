@@ -3,6 +3,8 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { RouterModule } from '@angular/router';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import en from 'src/assets/i18n/en.json';
+import { smallTargets } from 'src/testing/touch';
+import { page } from 'vitest/browser';
 import { AgentModule } from '../../agent.module';
 import { AgentState } from '../../constants/agent-state.enum';
 import { AgentWorkView } from '../../entity/agent-work.entity';
@@ -10,6 +12,8 @@ import 'src/styles.scss';
 
 const START = new Date('2026-12-27T10:00:00Z').getTime();
 const MINUTE = 60_000;
+
+const REASONS = Object.values(en.AGENT.WORK.REASON);
 
 const WORK: AgentWorkView = {
     number: 48,
@@ -69,6 +73,15 @@ describe('AgentWorkComponent (browser)', () => {
         const found: NodeListOf<HTMLElement> =
             fixture.nativeElement.querySelectorAll('.agent-work__part');
         return Array.from(found, item => item.textContent?.trim());
+    }
+
+    function hint(): HTMLButtonElement | null {
+        return fixture.nativeElement.querySelector('button.agent-work__hint');
+    }
+
+    function tooltip(): string | undefined {
+        vi.advanceTimersByTime(200);
+        return document.querySelector('.ui-tooltip')?.textContent?.trim();
     }
 
     function separator(name: string): string {
@@ -140,17 +153,114 @@ describe('AgentWorkComponent (browser)', () => {
         expect(part('time')).toBeNull();
     });
 
-    it('shortens a long title and reason instead of growing over the column', () => {
-        show({
-            title: 'Rewrite the whole notification delivery pipeline',
-            reason: 'Asks which of the three payment providers to keep'
-        });
+    it('shortens a long title instead of growing over the column', () => {
+        show({ title: 'Rewrite the whole notification delivery pipeline' });
         const cell = fixture.nativeElement.querySelector('app-agent-work') as HTMLElement;
+        const title = part('title') as HTMLElement;
         expect(cell.scrollWidth).toBeLessThanOrEqual(220);
-        for (const line of [part('title'), part('reason')] as HTMLElement[]) {
-            expect(line.scrollWidth).toBeGreaterThan(line.clientWidth);
-            expect(getComputedStyle(line).textOverflow).toBe('ellipsis');
+        expect(title.scrollWidth).toBeGreaterThan(title.clientWidth);
+        expect(getComputedStyle(title).textOverflow).toBe('ellipsis');
+    });
+
+    it('shows the whole reason on its own line', () => {
+        show({ project: 'Customer portal of the northern region', stage: 'implementation_plan' });
+        const width = part('stage')?.getBoundingClientRect().width;
+        for (const reason of [...REASONS, 'Asks which of the three payment providers to keep']) {
+            show({
+                project: 'Customer portal of the northern region',
+                stage: 'implementation_plan',
+                reason,
+                hint: 'AGENT.WORK.HINT.ANSWER'
+            });
+            const line = part('reason') as HTMLElement;
+            expect(line.textContent?.trim()).toBe(reason);
+            expect(line.scrollWidth, reason).toBeLessThanOrEqual(line.clientWidth);
+            expect(line.getBoundingClientRect().top).toBeGreaterThanOrEqual(
+                part('meta')!.getBoundingClientRect().bottom
+            );
+            expect(part('stage')?.getBoundingClientRect().width).toBe(width);
         }
+    });
+
+    it('translates the reason', () => {
+        show({ reason: 'AGENT.WORK.REASON.MERGE' });
+        expect(part('reason')?.textContent?.trim()).toBe('Waiting for merge');
+    });
+
+    it('has no hint without one', () => {
+        show({ reason: 'AGENT.WORK.REASON.MERGE' });
+        expect(hint()).toBeNull();
+    });
+
+    it('tells what to do on hover and on focus until Escape', () => {
+        show({
+            reason: 'AGENT.WORK.REASON.ANSWER',
+            hint: 'AGENT.WORK.HINT.ANSWER',
+            agent: 'Coder'
+        });
+        const text = 'Open the task, answer in a comment, then select “Send to Coder”.';
+        const button = hint()!;
+        expect(button.getAttribute('aria-label')).toBe('What to do');
+        expect(tooltip()).toBeUndefined();
+
+        button.dispatchEvent(new MouseEvent('mouseenter'));
+        expect(tooltip()).toBe(text);
+        button.dispatchEvent(new MouseEvent('mouseleave'));
+        expect(tooltip()).toBeUndefined();
+
+        button.dispatchEvent(new FocusEvent('focus'));
+        expect(tooltip()).toBe(text);
+        button.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+        expect(tooltip()).toBeUndefined();
+    });
+
+    it('keeps the hint of a tap open', () => {
+        show({ reason: 'AGENT.WORK.REASON.FAILED', hint: 'AGENT.WORK.HINT.FAILED' });
+        const button = hint()!;
+        button.dispatchEvent(new PointerEvent('pointerdown', { pointerType: 'touch' }));
+        button.dispatchEvent(new MouseEvent('mouseenter'));
+        expect(tooltip()).toBe('Open the task and follow the steps shown with the error.');
+        button.dispatchEvent(new MouseEvent('mouseleave'));
+        expect(tooltip()).toBeDefined();
+        button.dispatchEvent(new FocusEvent('blur'));
+        expect(tooltip()).toBeUndefined();
+    });
+
+    it('calls an agent without a name the agent in the hint', () => {
+        show({ reason: 'AGENT.WORK.REASON.MERGE', hint: 'AGENT.WORK.HINT.MERGE', agent: null });
+        hint()!.dispatchEvent(new FocusEvent('focus'));
+        expect(tooltip()).toContain('“Send to the agent”');
+        hint()!.dispatchEvent(new FocusEvent('blur'));
+    });
+
+    it('is easy to tap on a phone without a higher line', async () => {
+        const tap = { reason: 'AGENT.WORK.REASON.MERGE', hint: 'AGENT.WORK.HINT.MERGE' };
+        show(tap);
+        const height = part('reason')?.getBoundingClientRect().height ?? 0;
+        await page.viewport(390, 800);
+        try {
+            expect(hint()).not.toBeNull();
+            expect(smallTargets(fixture.nativeElement, 44, 'button')).toEqual([]);
+            expect(part('reason')?.getBoundingClientRect().height).toBeCloseTo(height, 0);
+        } finally {
+            await page.viewport(1280, 800);
+        }
+    });
+
+    it('quietly marks running work that does not respond', () => {
+        show({ project: 'Customer portal of the northern region' });
+        expect(part('stale')).toBeNull();
+
+        show({ project: 'Customer portal of the northern region', isStale: true });
+        const stale = part('stale') as HTMLElement;
+        const cell = fixture.nativeElement.querySelector('app-agent-work') as HTMLElement;
+        expect(stale.textContent?.trim()).toBe('Not responding');
+        expect(stale.querySelector('svg')).not.toBeNull();
+        expect(getComputedStyle(stale).color).toBe(getComputedStyle(part('stage')!).color);
+        expect(stale.scrollWidth).toBeLessThanOrEqual(stale.clientWidth + 1);
+        expect(stale.getBoundingClientRect().right).toBeLessThanOrEqual(
+            cell.getBoundingClientRect().right
+        );
     });
 
     it('stays inside a column narrower than its stage line', () => {
@@ -158,14 +268,6 @@ describe('AgentWorkComponent (browser)', () => {
         show({ stage: 'implementation_plan', reason: 'Asks a question' });
         const cell = fixture.nativeElement.querySelector('app-agent-work') as HTMLElement;
         expect(cell.scrollWidth).toBeLessThanOrEqual(110);
-    });
-
-    it('gives up the reason before the stage name', () => {
-        show({ stage: 'implementation' });
-        const width = part('stage')?.getBoundingClientRect().width;
-        show({ stage: 'implementation', reason: 'Asks which of the providers to keep' });
-        expect(part('stage')?.getBoundingClientRect().width).toBe(width);
-        expect(part('reason')?.clientWidth).toBeGreaterThan(0);
     });
 
     it('shows the project before the stage', () => {

@@ -36,34 +36,88 @@ const PROJECTS = [
     { idProject: 2, name: LONG_PROJECT }
 ] as Project[];
 
-function issue(idIssuePublic: number, issueTitle: string, idProject = 1): AgentFleetWork {
-    return { idProject, idIssuePublic, issueTitle, releaseName: null, stage: 'design' };
+function issue(
+    idIssuePublic: number,
+    issueTitle: string,
+    work: Partial<AgentFleetWork> = {}
+): AgentFleetWork {
+    return {
+        idProject: 1,
+        idIssuePublic,
+        issueTitle,
+        idRelease: null,
+        releaseName: null,
+        stage: 'design',
+        elapsedMs: 0,
+        runningSince: null,
+        isStale: false,
+        waitReason: null,
+        ...work
+    };
 }
 
+const APPROVAL = { waitReason: 'approval' };
+const LONG_WORK = { idProject: 2, stage: 'implementation_plan', elapsedMs: 7_500_000 };
+
 function agent(idUserAgent: number, row: Partial<AgentFleetItem> = {}): AgentFleetItem {
-    return { idUserAgent, state: 'idle', isBusy: false, waiting: [], working: null, ...row };
+    return {
+        idUserAgent,
+        state: 'idle',
+        isBusy: false,
+        queueCount: 0,
+        waiting: [],
+        failed: [],
+        working: null,
+        ...row
+    };
 }
 
 const THREE_WAITING = agent(1, {
     state: 'waiting',
     isBusy: true,
-    waiting: [issue(31, 'First'), issue(32, 'Second'), issue(33, 'Third')],
+    waiting: [
+        issue(31, 'First', APPROVAL),
+        issue(32, 'Second', APPROVAL),
+        issue(33, 'Third', APPROVAL)
+    ],
     working: issue(40, 'Running')
 });
 const TWO_WAITING_BUSY = agent(2, {
     state: 'waiting',
     isBusy: true,
-    waiting: [issue(51, 'Plan A'), issue(52, 'Plan B')]
+    waiting: [issue(51, 'Plan A', APPROVAL), issue(52, 'Plan B', APPROVAL)]
 });
 const WORKING = agent(3, { state: 'working', isBusy: true, working: issue(60, 'Build it') });
 const BUSY = agent(4, { state: 'working', isBusy: true });
 const IDLE = agent(5);
+const IDLE_SCOUT = agent(4);
 const LONG = agent(6, {
-    state: 'waiting',
+    state: 'failed',
     isBusy: true,
-    waiting: [issue(1001, LONG_TITLE, 2), issue(1002, LONG_TITLE, 2)],
-    working: issue(1003, LONG_TITLE, 2)
+    queueCount: 12,
+    failed: [issue(1000, LONG_TITLE, LONG_WORK)],
+    waiting: [
+        issue(1001, LONG_TITLE, { ...LONG_WORK, waitReason: 'answer' }),
+        issue(1002, LONG_TITLE, { ...LONG_WORK, waitReason: 'approval' }),
+        issue(1003, LONG_TITLE, { ...LONG_WORK, waitReason: 'pr_closed' }),
+        issue(1004, LONG_TITLE, { ...LONG_WORK, waitReason: 'merge' })
+    ],
+    working: issue(1005, LONG_TITLE, { ...LONG_WORK, isStale: true })
 });
+const FAILED = agent(1, {
+    state: 'failed',
+    isBusy: true,
+    failed: [issue(21, 'Broken'), issue(22, 'Broken too')],
+    waiting: [issue(31, 'First', APPROVAL), issue(32, 'Second', APPROVAL)],
+    working: issue(40, 'Running')
+});
+const MERGING = agent(2, {
+    state: 'working',
+    isBusy: true,
+    waiting: [issue(70, 'Merge me', { waitReason: 'merge' })],
+    working: issue(71, 'Next task')
+});
+const QUEUED = agent(5, { state: 'queued', queueCount: 2 });
 
 describe('AgentsPage (browser)', () => {
     let fixture: ComponentFixture<AgentsPage>;
@@ -116,7 +170,42 @@ describe('AgentsPage (browser)', () => {
 
     /** The link of a shortened title reaches past the title, which hides the rest of it. */
     function overflowingBoxes(root: HTMLElement): string[] {
-        return overflowing(root).filter(name => name !== 'a.');
+        return overflowing(root.querySelector('table')!).filter(name => name !== 'a.');
+    }
+
+    function filterButtons(root: HTMLElement): HTMLButtonElement[] {
+        return Array.from(root.querySelectorAll('[data-testid="agents-filter"] button'));
+    }
+
+    function filterBy(root: HTMLElement, label: string): HTMLButtonElement {
+        const button = filterButtons(root).find(item => item.textContent?.includes(label));
+        click(button ?? null);
+        return button!;
+    }
+
+    function names(root: HTMLElement): (string | undefined)[] {
+        return Array.from(root.querySelectorAll('.agent-cell__name'), name =>
+            name.textContent?.trim()
+        );
+    }
+
+    function reasons(element: HTMLElement): (string | undefined)[] {
+        return Array.from(element.querySelectorAll('.agent-work__reason'), reason =>
+            reason.textContent?.trim()
+        );
+    }
+
+    function summary(root: HTMLElement): HTMLElement | null {
+        return root.querySelector('[data-testid="agents-summary"]');
+    }
+
+    /** Shows the tooltip of a button the way the keyboard does. */
+    async function tooltipOf(button: Element | null): Promise<string | undefined> {
+        button!.dispatchEvent(new FocusEvent('focus'));
+        await expect.poll(() => document.querySelector('.ui-tooltip')).not.toBeNull();
+        const text = document.querySelector('.ui-tooltip')?.textContent?.trim();
+        button!.dispatchEvent(new FocusEvent('blur'));
+        return text;
     }
 
     afterEach(() => page.viewport(1280, 800));
@@ -125,7 +214,7 @@ describe('AgentsPage (browser)', () => {
         const root = await render(of([IDLE, WORKING]));
 
         const headers = Array.from(root.querySelectorAll('th'), th => th.textContent?.trim());
-        expect(headers).toEqual(['Agent', 'State', 'Current work']);
+        expect(headers).toEqual(['Agent', 'State', 'Current work', 'Queued']);
         expect(tableRows(root)).toHaveLength(2);
         const working = row(root, 'Builder');
         expect(working.cells[1].textContent?.trim()).toBe('Working');
@@ -137,12 +226,143 @@ describe('AgentsPage (browser)', () => {
         expect(idle.cells[2].textContent?.trim()).toBe('—');
     });
 
-    it('starts the table right under the heading', async () => {
+    it('sums up the agents, the running ones and the queue', async () => {
+        const root = await render(of([FAILED, MERGING, WORKING, BUSY, QUEUED]));
+
+        expect(summary(root)?.textContent?.trim()).toBe('5 agents · 4 running · 2 queued');
+        filterBy(root, 'Queued');
+        expect(summary(root)?.textContent?.trim()).toBe('5 agents · 4 running · 2 queued');
+    });
+
+    it('counts a single agent in the singular', async () => {
+        const root = await render(of([IDLE]));
+
+        expect(summary(root)?.textContent?.trim()).toBe('1 agent · 0 running · 0 queued');
+    });
+
+    it('filters the agents by state', async () => {
+        const root = await render(of([FAILED, MERGING, WORKING, BUSY, QUEUED]));
+
+        expect(filterButtons(root).map(button => button.innerText.split(/\s+/).join(' '))).toEqual([
+            'All 5',
+            'Failed 1',
+            'Needs you 0',
+            'Working 3',
+            'Queued 1',
+            'Idle 0'
+        ]);
+        expect(filterButtons(root)[0].getAttribute('aria-pressed')).toBe('true');
+
+        const working = filterBy(root, 'Working');
+        expect(working.getAttribute('aria-pressed')).toBe('true');
+        expect(names(root)).toEqual(['Builder', 'Planner', 'Scout']);
+
+        click(working);
+        expect(working.getAttribute('aria-pressed')).toBe('true');
+        expect(names(root)).toEqual(['Builder', 'Planner', 'Scout']);
+
+        filterBy(root, 'Needs you');
+        expect(root.querySelector('table')).toBeNull();
+        expect(root.textContent).toContain('No agents in this state.');
+        expect(filterButtons(root)).toHaveLength(6);
+
+        filterBy(root, 'All');
+        expect(names(root)).toHaveLength(5);
+    });
+
+    it('shows how many runs are queued', async () => {
+        const root = await render(of([QUEUED, WORKING]));
+
+        expect(row(root, 'Tester').cells[1].textContent?.trim()).toBe('Queued');
+        expect(row(root, 'Tester').cells[3].innerText.trim()).toBe('2');
+        expect(row(root, 'Builder').cells[3].innerText.trim()).toBe('—');
+    });
+
+    it('shows failed tasks before the waiting ones and the running one below', async () => {
+        const root = await render(of([FAILED]));
+        const coder = row(root, 'Coder');
+
+        expect(coder.cells[1].textContent?.trim()).toBe('Failed');
+        expect(titles(coder)).toEqual(['#21 Broken', '#31 First', '#40 Running']);
+        expect(coder.querySelector('a')?.getAttribute('href')).toBe('/project/1/issue/21');
+        expect(reasons(coder)).toEqual(['Run failed', 'Waiting for approval']);
+        expect(toggle(coder)?.textContent?.trim()).toBe('+2 more');
+
+        click(toggle(coder));
+        expect(titles(coder)).toEqual([
+            '#21 Broken',
+            '#22 Broken too',
+            '#31 First',
+            '#32 Second',
+            '#40 Running'
+        ]);
+    });
+
+    it.each([1280, 390])(
+        'keeps an open pull request under the running task at %i px',
+        async width => {
+            const root = await render(of([MERGING]), width);
+            const planner = row(root, 'Planner');
+
+            expect(planner.cells[1].textContent?.trim()).toBe('Working');
+            expect(titles(planner)).toEqual(['#71 Next task', '#70 Merge me']);
+            expect(reasons(planner)).toEqual(['Waiting for merge']);
+            expect(isShown(planner.querySelector('.agent-work__reason'))).toBe(true);
+            expect(planner.cells[2].querySelector('app-agent-state')).toBeNull();
+        }
+    );
+
+    it.each([1280, 390])('tells what to do about every waiting task at %i px', async width => {
+        const root = await render(of([THREE_WAITING]), width);
+        const coder = row(root, 'Coder');
+        click(toggle(coder));
+
+        expect(reasons(coder)).toEqual(Array(3).fill('Waiting for approval'));
+        const hints = Array.from(coder.querySelectorAll('.agent-work__hint'));
+        expect(hints.map(isShown)).toEqual([true, true, true]);
+        expect(await tooltipOf(hints[0])).toContain('select “Send to Coder”');
+    });
+
+    it('ticks for the running task only', async () => {
+        const start = Date.now();
+        vi.useFakeTimers({ now: start });
+        try {
+            const root = await render(
+                of([
+                    agent(1, {
+                        state: 'waiting',
+                        isBusy: true,
+                        waiting: [issue(31, 'First', { ...APPROVAL, elapsedMs: 60_000 })],
+                        working: issue(40, 'Running', {
+                            elapsedMs: 60_000,
+                            runningSince: new Date(start).toISOString()
+                        })
+                    })
+                ])
+            );
+            const times = () => {
+                fixture.detectChanges();
+                return Array.from(root.querySelectorAll('.agent-work__time'), time =>
+                    time.textContent?.trim()
+                );
+            };
+
+            expect(times()).toEqual(['1m 00s', '1m 00s']);
+            vi.advanceTimersByTime(5000);
+            expect(times()).toEqual(['1m 00s', '1m 05s']);
+        } finally {
+            vi.useRealTimers();
+        }
+    });
+
+    it('starts the filter and the table right under the heading', async () => {
         const root = await render(of([IDLE]));
 
         const heading = root.querySelector('.page-header')!.getBoundingClientRect();
+        const filter = root.querySelector('.agents__filter')!.getBoundingClientRect();
         const table = root.querySelector('table')!.getBoundingClientRect();
-        expect(table.top - heading.bottom).toBe(0);
+        expect(filter.top - heading.bottom).toBe(0);
+        expect(table.top - filter.bottom).toBe(0);
     });
 
     it('shows the avatar of the agent', async () => {
@@ -169,7 +389,7 @@ describe('AgentsPage (browser)', () => {
 
     it('offers nothing to expand for a single waiting task', async () => {
         const root = await render(
-            of([agent(1, { state: 'waiting', waiting: [issue(31, 'First')] })])
+            of([agent(1, { state: 'waiting', waiting: [issue(31, 'First', APPROVAL)] })])
         );
 
         expect(row(root, 'Coder').cells[1].textContent?.trim()).toBe('Needs you');
@@ -206,16 +426,20 @@ describe('AgentsPage (browser)', () => {
         ]);
     });
 
-    it('says busy where the work is hidden', async () => {
-        const root = await render(of([TWO_WAITING_BUSY, BUSY]));
+    it.each([1280, 390])('says private where the work is hidden at %i px', async width => {
+        const root = await render(of([TWO_WAITING_BUSY, BUSY]), width);
 
         const hidden = row(root, 'Planner').querySelector('[data-testid="agents-hidden-work"]');
         expect(hidden?.querySelector('app-agent-state')?.textContent?.trim()).toBe('Working');
-        expect(hidden?.textContent).toContain('busy');
+        expect(hidden?.querySelector('button')?.textContent?.trim()).toBe('Private work');
         const busy = row(root, 'Scout');
-        expect(busy.cells[1].textContent?.trim()).toBe('busy');
-        expect(busy.cells[1].querySelector('.agent-state--working')).not.toBeNull();
-        expect(busy.cells[2].textContent?.trim()).toBe('—');
+        expect(busy.cells[1].textContent?.trim()).toBe('Working');
+        expect(busy.cells[2].textContent?.trim()).toBe('Private work');
+        expect(isShown(busy.cells[2])).toBe(true);
+        expect(busy.cells[2].querySelector('svg')).not.toBeNull();
+        expect(await tooltipOf(busy.cells[2].querySelector('button'))).toBe(
+            'The agent works in a project you cannot see, or in an agent chat.'
+        );
     });
 
     it('names an agent it does not know by its number', async () => {
@@ -230,6 +454,8 @@ describe('AgentsPage (browser)', () => {
         expect(root.querySelector('.ui-empty__title')?.textContent?.trim()).toBe('No agents yet');
         expect(root.querySelector('.ui-empty__text')?.textContent?.trim()).toBeTruthy();
         expect(root.querySelector('table')).toBeNull();
+        expect(filterButtons(root)).toEqual([]);
+        expect(summary(root)).toBeNull();
     });
 
     it('shows a loader until the data arrives', async () => {
@@ -260,7 +486,10 @@ describe('AgentsPage (browser)', () => {
         expect(overflowingBoxes(root)).toEqual([]);
         const title = long.querySelector<HTMLElement>('.agent-work__title')!;
         expect(title.scrollWidth).toBeGreaterThan(title.clientWidth);
-        expect(isShown(root.querySelector('.page-header'))).toBe(true);
+        expect(isShown(root.querySelector('.page-header h2'))).toBe(true);
+        for (const reason of long.querySelectorAll<HTMLElement>('.agent-work__reason')) {
+            expect(reason.scrollWidth).toBeLessThanOrEqual(reason.clientWidth);
+        }
     });
 
     describe('on a phone', () => {
@@ -273,6 +502,29 @@ describe('AgentsPage (browser)', () => {
             expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(390);
             expect(overflowingBoxes(root)).toEqual([]);
             expect(smallTargets(root, 44, 'button')).toEqual([]);
+            for (const reason of root.querySelectorAll<HTMLElement>('.agent-work__reason')) {
+                expect(isShown(reason)).toBe(true);
+                expect(reason.scrollWidth).toBeLessThanOrEqual(reason.clientWidth);
+            }
+        });
+
+        it('scrolls the filter inside its own strip under the summary', async () => {
+            const root = await render(of([THREE_WAITING, IDLE]), 390);
+            const strip = root.querySelector<HTMLElement>('.agents__filter')!;
+
+            expect(isShown(summary(root))).toBe(true);
+            expect(summary(root)!.getBoundingClientRect().bottom).toBeLessThanOrEqual(
+                strip.getBoundingClientRect().top
+            );
+            expect(strip.scrollWidth).toBeGreaterThan(strip.clientWidth);
+            expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(390);
+        });
+
+        it('names the queue and leaves out an empty one', async () => {
+            const root = await render(of([QUEUED, IDLE_SCOUT]), 390);
+
+            expect(textLines(row(root, 'Tester'))).toEqual(['TE', 'Tester', 'Queued', '2 queued']);
+            expect(textLines(row(root, 'Scout'))).toEqual(['SC', 'Scout', 'Idle']);
         });
 
         it('puts the work under the agent and leaves the title to the top bar', async () => {
@@ -285,14 +537,13 @@ describe('AgentsPage (browser)', () => {
             expect(work.getBoundingClientRect().top).toBeGreaterThanOrEqual(
                 name.getBoundingClientRect().bottom
             );
-            expect(isShown(root.querySelector('.page-header'))).toBe(false);
+            expect(isShown(root.querySelector('.page-header h2'))).toBe(false);
             expect(isShown(root.querySelector('thead'))).toBe(false);
         });
 
         it('leaves out the work of an agent that has none to show', async () => {
-            const root = await render(of([BUSY, IDLE]), 390);
+            const root = await render(of([IDLE]), 390);
 
-            expect(textLines(row(root, 'Scout'))).toEqual(['SC', 'Scout', 'busy']);
             expect(textLines(row(root, 'Tester'))).toEqual(['TE', 'Tester', 'Idle']);
         });
 
@@ -313,8 +564,8 @@ describe('AgentsPage (browser)', () => {
                 root.querySelectorAll('thead[role="rowgroup"], tbody[role="rowgroup"]')
             ).toHaveLength(2);
             expect(root.querySelectorAll('tr[role="row"]')).toHaveLength(2);
-            expect(root.querySelectorAll('td[role="cell"]')).toHaveLength(3);
-            expect(root.querySelectorAll('th[role="columnheader"]')).toHaveLength(3);
+            expect(root.querySelectorAll('td[role="cell"]')).toHaveLength(4);
+            expect(root.querySelectorAll('th[role="columnheader"]')).toHaveLength(4);
         });
     });
 });

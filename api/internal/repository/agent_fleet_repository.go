@@ -50,45 +50,100 @@ func (r *AgentFleetRepository) LoadAgentIds(ctx context.Context, idsProject []in
 	return ids, nil
 }
 
-// LoadRuns returns the runs the agents execute and their runs that wait for a person. It applies
-// no access rules: the caller must filter the runs by what the viewer may see.
+// LoadRuns returns the runs the agents execute and those that are queued, wait for a person or have a
+// failure nobody has dealt with. The caller must filter the runs by what the viewer may see.
 func (r *AgentFleetRepository) LoadRuns(ctx context.Context, idsUserAgent []int64) ([]*model.AgentFleetRun, error) {
 	rows, err := extctx.GetDb(ctx, r.pool).Query(ctx, `
 		WITH fleet_run AS (
-			SELECT t.id_run, t.id_user_agent, t.stage, true AS is_executing
+			SELECT t.id_run, t.id_user_agent, true AS is_executing, t.stage,
+			       coalesce(t.last_heartbeat_at, t.started_at) < now() - $7::interval AS is_stale
 			FROM agent.task t
 			WHERE t.status = $2 AND t.id_user_agent = ANY($1)
 			UNION ALL
-			SELECT r.id_run, r.id_user_agent, coalesce(last_task.stage, ''), false
+			SELECT r.id_run, r.id_user_agent, false, NULL, false
 			FROM agent.run r
-			LEFT JOIN LATERAL (
-				SELECT t.stage FROM agent.task t WHERE t.id_run = r.id_run ORDER BY t.id_task DESC LIMIT 1
-			) last_task ON true
-			WHERE r.id_user_agent = ANY($1) AND r.kind <> $3 AND r.phase IN ($4, $5)
+			WHERE r.id_user_agent = ANY($1) AND r.kind <> $3 AND r.phase = ANY($8)
+			  AND NOT EXISTS (SELECT 1 FROM agent.task t WHERE t.id_run = r.id_run AND t.status = $2)
+			UNION ALL
+			SELECT r.id_run, r.id_user_agent, false, NULL, false
+			FROM agent.run r
+			LEFT JOIN issues.issue i ON i.id_issue = r.id_issue
+			LEFT JOIN issues.state st ON st.id_state = i.id_state
+			LEFT JOIN issues.release rel ON rel.id_release = r.id_release
+			WHERE r.id_user_agent = ANY($1) AND r.kind <> $3 AND r.phase = $4
+			  AND ((i.assigned_to = r.id_user_agent AND NOT coalesce(st.final, false)) OR rel.status = $6)
+			  AND NOT EXISTS (
+				SELECT 1 FROM agent.run newer
+				WHERE newer.id_issue = r.id_issue AND (newer.created_at, newer.id_run) > (r.created_at, r.id_run)
+			  )
+			  AND NOT EXISTS (
+				SELECT 1 FROM agent.run newer
+				WHERE newer.id_release = r.id_release AND (newer.created_at, newer.id_run) > (r.created_at, r.id_run)
+			  )
 		)
-		SELECT fr.id_run, fr.id_user_agent, r.kind, r.id_project, r.phase, fr.is_executing, fr.stage,
+		SELECT fr.id_run, fr.id_user_agent, r.kind, r.id_project, r.phase, fr.is_executing,
+		       coalesce(fr.stage, last_task.stage, ''), coalesce(fr.is_stale, false),
+		       last_failure.from_phase IS NOT DISTINCT FROM $5,
 		       r.id_issue IS NOT NULL, i.id_issue_public, i.title, i.assigned_to, coalesce(st.final, false),
-		       rel.name, conv.id_user
+		       rel.id_release, rel.name, conv.id_user
 		FROM fleet_run fr
 		JOIN agent.run r ON r.id_run = fr.id_run
 		LEFT JOIN issues.issue i ON i.id_issue = r.id_issue
 		LEFT JOIN issues.state st ON st.id_state = i.id_state
 		LEFT JOIN issues.release rel ON rel.id_release = r.id_release
 		LEFT JOIN agent.conversation conv ON conv.id_run = r.id_run
+		LEFT JOIN LATERAL (
+			SELECT t.stage FROM agent.task t WHERE t.id_run = fr.id_run ORDER BY t.id_task DESC LIMIT 1
+		) last_task ON fr.stage IS NULL
+		LEFT JOIN LATERAL (
+			SELECT e.from_phase
+			FROM agent.run_event e
+			WHERE e.id_run = fr.id_run AND e.to_phase = $4
+			ORDER BY e.created_at DESC, e.id_event DESC
+			LIMIT 1
+		) last_failure ON r.phase = $4
 		ORDER BY fr.id_run
-	`, idsUserAgent, constants.TaskStatusActive, constants.RunKindChat, constants.PhaseAwaitingInput, constants.PhaseAwaitingApproval)
+	`, idsUserAgent, constants.TaskStatusActive, constants.RunKindChat, constants.PhaseFailed, constants.PhasePrOpen,
+		constants.ReleaseStatusDraft, constants.StaleHeartbeatAge, []string{
+			constants.PhaseQueued, constants.PhaseInProgress, constants.PhaseAwaitingInput,
+			constants.PhaseAwaitingApproval, constants.PhasePrOpen,
+		})
 	if err != nil {
 		return nil, fmt.Errorf("querying fleet runs: %w", err)
 	}
 	runs, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (*model.AgentFleetRun, error) {
 		run := &model.AgentFleetRun{}
 		err := row.Scan(&run.IdRun, &run.IdUserAgent, &run.Kind, &run.IdProject, &run.Phase, &run.IsExecuting, &run.Stage,
+			&run.IsStale, &run.IsPrClosed,
 			&run.HasIssue, &run.IdIssuePublic, &run.IssueTitle, &run.IdAssignee, &run.IsIssueFinal,
-			&run.ReleaseName, &run.IdOwner)
+			&run.IdRelease, &run.ReleaseName, &run.IdOwner)
 		return run, err
 	})
 	if err != nil {
 		return nil, fmt.Errorf("reading fleet runs: %w", err)
 	}
 	return runs, nil
+}
+
+// LoadAttempts returns the attempts of the runs by run.
+func (r *AgentFleetRepository) LoadAttempts(ctx context.Context, idsRun []int64) (map[int64][]model.TaskAttempt, error) {
+	rows, err := extctx.GetDb(ctx, r.pool).Query(ctx, `
+		SELECT id_run, status, started_at, finished_at
+		FROM agent.task
+		WHERE id_run = ANY($1)
+	`, idsRun)
+	if err != nil {
+		return nil, fmt.Errorf("querying fleet attempts: %w", err)
+	}
+	attempts := map[int64][]model.TaskAttempt{}
+	var idRun int64
+	var attempt model.TaskAttempt
+	_, err = pgx.ForEachRow(rows, []any{&idRun, &attempt.Status, &attempt.StartedAt, &attempt.FinishedAt}, func() error {
+		attempts[idRun] = append(attempts[idRun], attempt)
+		return nil
+	})
+	if err != nil {
+		return nil, fmt.Errorf("reading fleet attempts: %w", err)
+	}
+	return attempts, nil
 }

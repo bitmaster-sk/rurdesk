@@ -1,5 +1,5 @@
 import { ChangeDetectionStrategy, Component, OnInit, inject, signal } from '@angular/core';
-import { AgentState } from 'src/app/agent/constants/agent-state.enum';
+import { AGENT_STATE_LABELS, AgentState } from 'src/app/agent/constants/agent-state.enum';
 import { AgentWorkView } from 'src/app/agent/entity/agent-work.entity';
 import { AgentFleetStatus } from '../../constants/agent-fleet-status.enum';
 import { AgentRosterRow } from '../../entity/agent-roster-row.entity';
@@ -19,23 +19,32 @@ export class AgentsPage implements OnInit {
     protected readonly AgentFleetStatus = AgentFleetStatus;
     protected readonly AgentState = AgentState;
 
-    /** Agents whose waiting tasks are all shown. */
+    /** Agents whose failed and waiting tasks are all shown. */
     private readonly idsExpanded = signal<ReadonlySet<number>>(new Set());
 
     public ngOnInit(): void {
         this.store.load();
     }
 
+    protected filterLabel(state: AgentState | null): string {
+        return state === null ? 'AGENT_OPS.FILTER.ALL' : AGENT_STATE_LABELS[state];
+    }
+
     protected isExpanded(row: AgentRosterRow): boolean {
         return this.idsExpanded().has(row.idUserAgent);
     }
 
-    protected shownWaiting(row: AgentRosterRow): AgentWorkView[] {
-        return this.isExpanded(row) ? row.waiting : row.waiting.slice(0, 1);
+    protected shownExceptions(row: AgentRosterRow): AgentWorkView[] {
+        return this.isExpanded(row) ? row.exceptions : row.mainExceptions;
+    }
+
+    /** Running work comes first unless something else needs a person. */
+    protected isWorkFirst(row: AgentRosterRow): boolean {
+        return row.state === AgentState.Working;
     }
 
     protected hasWork(row: AgentRosterRow): boolean {
-        return row.waiting.length > 0 || row.working !== null;
+        return row.exceptions.length > 0 || row.isBusy;
     }
 
     protected onToggle(row: AgentRosterRow): void {

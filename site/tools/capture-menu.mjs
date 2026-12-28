@@ -246,6 +246,98 @@ async function shootScreens(page, screens, width, name) {
     }
 }
 
+// Answers the requests of the Agents page with demo agents; returns the way back.
+async function mockFleet(page) {
+    const minutesAgo = (minutes) =>
+        new Date(Date.now() - minutes * 60_000).toISOString();
+    const work = (idProject, idIssuePublic, issueTitle, stage, minutes, more) => ({
+        idProject,
+        idIssuePublic,
+        issueTitle,
+        idRelease: null,
+        releaseName: null,
+        stage,
+        elapsedMs: minutes * 60_000,
+        runningSince: null,
+        isStale: false,
+        waitReason: null,
+        ...more,
+    });
+    const demo = [
+        ["Backend agent", "#d74c42", {
+            state: "failed",
+            isBusy: true,
+            queueCount: 2,
+            failed: [work(1, 214, "Import tasks from a CSV file", "implementation", 18.4)],
+            working: work(1, 231, "Rate limit for the public API", "design", 2, {
+                runningSince: minutesAgo(3.2),
+            }),
+        }],
+        ["Frontend agent", "#42bed7", {
+            state: "waiting",
+            queueCount: 0,
+            waiting: [
+                work(2, 58, "Checkout on a phone", "design", 11.7, { waitReason: "approval" }),
+                work(2, 61, "Remember the last used address", "brainstorming", 1.6, { waitReason: "answer" }),
+                work(2, 49, "Product gallery with zoom", "implementation", 41.3, { waitReason: "merge" }),
+            ],
+        }],
+        ["Mobile agent", "#7d42d7", {
+            state: "working",
+            isBusy: true,
+            queueCount: 3,
+            waiting: [
+                work(3, 17, "Dark mode", "implementation", 27.9, { waitReason: "merge" }),
+            ],
+            working: work(3, 22, "Offline list of orders", "implementation", 9, {
+                runningSince: minutesAgo(12.6),
+            }),
+        }],
+        ["Support agent", "#e0a526", { state: "working", isBusy: true }],
+        ["Docs agent", "#8e9af0", { state: "idle" }],
+    ].map(([name, colorAvatarBg, item], index) => ({
+        user: {
+            idUser: 9001 + index,
+            name,
+            email: `agent-${index + 1}@example.com`,
+            colorAvatarBg,
+            isAgent: true,
+            isActive: true,
+        },
+        item: {
+            idUserAgent: 9001 + index,
+            isBusy: false,
+            queueCount: 0,
+            waiting: [],
+            failed: [],
+            working: null,
+            ...item,
+        },
+    }));
+    const projectNames = { 1: "DevToolbox", 2: "Web shop", 3: "Mobile app" };
+    const answers = {
+        "/api/private/agent/fleet": () => demo.map(({ item }) => item),
+        "/api/private/users": (users) => [
+            ...users,
+            ...demo.map(({ user }) => user),
+        ],
+        "/api/private/project": (projects) =>
+            Object.entries(projectNames).map(([id, name]) => ({
+                ...(projects.find((p) => p.idProject === Number(id)) ??
+                    projects[0]),
+                idProject: Number(id),
+                name,
+            })),
+    };
+    const matches = (url) => url.pathname in answers;
+    await page.route(matches, async (route) => {
+        const response = await route.fetch();
+        const answer = answers[new URL(route.request().url()).pathname];
+        await route.fulfill({ response, json: answer(await response.json()) });
+    });
+    return () => page.unroute(matches);
+}
+
 // ── injected, movable cursor (Playwright video omits the OS pointer) ──
 const CURSOR_JS = `(() => {
   if (window.__cur) return;
@@ -1213,6 +1305,30 @@ const SHOTS = [
                 path: path.join(IMG, "assignee-skills-dock.png"),
             });
             await page.keyboard.press("Escape");
+        },
+    },
+
+    {
+        id: "agents-overview",
+        file: "agents-overview.png",
+        kind: "png",
+        desc: "Agents page with agents in different states, menu folded (demo answers, no agent runs)",
+        run: async (page) => {
+            const undo = await mockFleet(page);
+            await page.evaluate(() =>
+                localStorage.setItem("sideMenuCollapsed", "1"),
+            );
+            try {
+                await gotoApp(page, `${BASE}/agents`);
+                await page.waitForSelector('[data-testid="agents-summary"]');
+                await settle(page);
+                await shoot(page, "agents-overview.png");
+            } finally {
+                await page.evaluate(() =>
+                    localStorage.removeItem("sideMenuCollapsed"),
+                );
+                await undo();
+            }
         },
     },
 

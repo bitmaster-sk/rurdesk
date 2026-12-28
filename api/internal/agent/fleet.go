@@ -33,6 +33,9 @@ func (f *FleetReader) Load(ctx context.Context, viewer model.RunViewer) ([]*mode
 		if err != nil {
 			return err
 		}
+		if err := f.loadAttempts(ctx, viewer, runs); err != nil {
+			return err
+		}
 		runsByAgent := make(map[int64][]*model.AgentFleetRun, len(idsAgent))
 		for _, run := range runs {
 			runsByAgent[run.IdUserAgent] = append(runsByAgent[run.IdUserAgent], run)
@@ -48,13 +51,35 @@ func (f *FleetReader) Load(ctx context.Context, viewer model.RunViewer) ([]*mode
 	return fleet, nil
 }
 
+// loadAttempts fills in the attempts of the runs the viewer may see.
+func (f *FleetReader) loadAttempts(ctx context.Context, viewer model.RunViewer, runs []*model.AgentFleetRun) error {
+	idsRun := []int64{}
+	for _, run := range runs {
+		if isVisibleWork(viewer, run) {
+			idsRun = append(idsRun, run.IdRun)
+		}
+	}
+	if len(idsRun) == 0 {
+		return nil
+	}
+	attempts, err := f.repo.LoadAttempts(ctx, idsRun)
+	if err != nil {
+		return err
+	}
+	for _, run := range runs {
+		run.Attempts = attempts[run.IdRun]
+	}
+	return nil
+}
+
 // buildFleetItem derives the state of one agent and the work the viewer may see from the agent's runs.
 func buildFleetItem(viewer model.RunViewer, idUserAgent int64, runs []*model.AgentFleetRun) *model.AgentFleetItem {
 	item := &model.AgentFleetItem{
 		IdUserAgent: idUserAgent,
-		State:       constants.AgentStateIdle,
 		Waiting:     []model.AgentFleetWork{},
+		Failed:      []model.AgentFleetWork{},
 	}
+	merges := []model.AgentFleetWork{}
 
 	sorted := slices.Clone(runs)
 	slices.SortStableFunc(sorted, func(a, b *model.AgentFleetRun) int {
@@ -65,48 +90,105 @@ func buildFleetItem(viewer model.RunViewer, idUserAgent int64, runs []*model.Age
 		if run.IsExecuting {
 			item.IsBusy = true
 		}
-		subject := model.RunSubject{Kind: run.Kind, IdProject: run.IdProject, IdOwner: run.IdOwner}
-		// A private run has no work to show, not even to its owner.
-		if viewer.Access(subject) != model.RunAccessFull || constants.IsPrivateRunKind(run.Kind) {
+		if !isVisibleWork(viewer, run) {
 			continue
 		}
 		if run.IsExecuting {
 			if item.Working == nil {
 				item.Working = fleetWork(run)
+				item.Working.IsStale = run.IsStale
 			}
 			continue
 		}
-		if isWaitingForPerson(run) {
-			item.Waiting = append(item.Waiting, *fleetWork(run))
+		if isParked(run) {
+			continue
+		}
+		if run.Phase == constants.PhaseQueued || run.Phase == constants.PhaseInProgress {
+			item.QueueCount++
+			continue
+		}
+		if run.IsIssueFinal {
+			continue
+		}
+		work := fleetWork(run)
+		work.WaitReason = waitReason(run)
+		switch {
+		case work.WaitReason == nil:
+			if run.Phase == constants.PhaseFailed {
+				item.Failed = append(item.Failed, *work)
+			}
+		case *work.WaitReason == constants.WaitReasonMerge:
+			merges = append(merges, *work)
+		default:
+			item.Waiting = append(item.Waiting, *work)
 		}
 	}
 
-	switch {
-	case len(item.Waiting) > 0:
-		item.State = constants.AgentStateWaiting
-	case item.IsBusy:
-		item.State = constants.AgentStateWorking
-	}
+	item.State = fleetState(item, len(merges) > 0)
+	item.Waiting = append(item.Waiting, merges...)
 	return item
 }
 
-func isWaitingForPerson(run *model.AgentFleetRun) bool {
-	if run.Phase != constants.PhaseAwaitingInput && run.Phase != constants.PhaseAwaitingApproval {
-		return false
+// fleetState expects item.Waiting without the pull requests that wait for a merge.
+func fleetState(item *model.AgentFleetItem, hasMerges bool) string {
+	switch {
+	case len(item.Failed) > 0:
+		return constants.AgentStateFailed
+	case len(item.Waiting) > 0:
+		return constants.AgentStateWaiting
+	case item.IsBusy:
+		return constants.AgentStateWorking
+	case item.QueueCount > 0:
+		return constants.AgentStateQueued
+	case hasMerges:
+		return constants.AgentStateWaiting
+	default:
+		return constants.AgentStateIdle
 	}
-	if run.IsIssueFinal {
-		return false
+}
+
+// isVisibleWork is false for every private run: it has no work to show, not even to its owner.
+func isVisibleWork(viewer model.RunViewer, run *model.AgentFleetRun) bool {
+	subject := model.RunSubject{Kind: run.Kind, IdProject: run.IdProject, IdOwner: run.IdOwner}
+	return viewer.Access(subject) == model.RunAccessFull && !constants.IsPrivateRunKind(run.Kind)
+}
+
+// isParked tells whether the issue of the run is no longer assigned to the agent.
+func isParked(run *model.AgentFleetRun) bool {
+	return run.HasIssue && (run.IdAssignee == nil || *run.IdAssignee != run.IdUserAgent)
+}
+
+// waitReason returns nil for a run that does not wait for a person.
+func waitReason(run *model.AgentFleetRun) *string {
+	var reason string
+	switch run.Phase {
+	case constants.PhaseAwaitingInput:
+		reason = constants.WaitReasonAnswer
+	case constants.PhaseAwaitingApproval:
+		reason = constants.WaitReasonApproval
+	case constants.PhasePrOpen:
+		reason = constants.WaitReasonMerge
+	case constants.PhaseFailed:
+		if !run.IsPrClosed {
+			return nil
+		}
+		reason = constants.WaitReasonPrClosed
+	default:
+		return nil
 	}
-	isParked := run.HasIssue && (run.IdAssignee == nil || *run.IdAssignee != run.IdUserAgent)
-	return !isParked
+	return &reason
 }
 
 func fleetWork(run *model.AgentFleetRun) *model.AgentFleetWork {
+	elapsedMs, runningSince := RunTime(run.Attempts)
 	return &model.AgentFleetWork{
 		IdProject:     *run.IdProject,
 		IdIssuePublic: run.IdIssuePublic,
 		IssueTitle:    run.IssueTitle,
+		IdRelease:     run.IdRelease,
 		ReleaseName:   run.ReleaseName,
 		Stage:         run.Stage,
+		ElapsedMs:     elapsedMs,
+		RunningSince:  runningSince,
 	}
 }

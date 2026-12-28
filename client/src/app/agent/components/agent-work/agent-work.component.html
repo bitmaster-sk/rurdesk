@@ -29,10 +29,35 @@
         @if (elapsed(); as time) {
             <span class="agent-work__part agent-work__time">{{ time }}</span>
         }
-        @if (item.reason) {
-            <span class="agent-work__part agent-work__reason">{{ item.reason }}</span>
+        @if (item.isStale) {
+            <span class="agent-work__part agent-work__stale">
+                <tabler-icon icon="alert-triangle" [size]="14" aria-hidden="true" />
+                {{ 'AGENT.WORK.NOT_RESPONDING' | translate }}
+            </span>
         }
     </div>
+    @if (item.reason) {
+        <div class="agent-work__reason">
+            <span>{{ item.reason | translate }}</span>
+            @if (item.hint) {
+                <button
+                    type="button"
+                    class="agent-work__hint"
+                    [uiTooltip]="
+                        item.hint
+                            | translate
+                                : {
+                                      agent:
+                                          item.agent ?? ('AGENT.FEEDBACK_BAR.THE_AGENT' | translate)
+                                  }
+                    "
+                    [attr.aria-label]="'AGENT.WORK.WHAT_TO_DO' | translate"
+                >
+                    <tabler-icon icon="info-circle" [size]="16" aria-hidden="true" />
+                </button>
+            }
+        </div>
+    }
 } @else {
     <span class="agent-work__none">—</span>
 }

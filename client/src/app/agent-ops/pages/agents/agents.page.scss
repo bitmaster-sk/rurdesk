@@ -1,3 +1,19 @@
+.agents__summary {
+    color: var(--ui-color-text-muted);
+    font-size: var(--font-size-s);
+}
+
+.agents__filter {
+    flex-shrink: 0;
+    padding: var(--ui-space) var(--ui-space-l);
+    overflow-x: auto;
+    white-space: nowrap;
+}
+
+.agents__count {
+    font-variant-numeric: tabular-nums;
+}
+
 .agents__work {
     display: flex;
     flex-direction: column;
@@ -28,6 +44,18 @@
     font-size: var(--font-size-s);
 }
 
+.agents__private {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: inherit;
+    font: inherit;
+    cursor: help;
+}
+
 @media (min-width: 769px) {
     // Without fixed columns a long title widens the table instead of being shortened.
     .agents {
@@ -50,20 +78,39 @@
     .agents__state {
         width: 9rem;
     }
+
+    .agents__queue {
+        width: 6rem;
+    }
 }
 
 @media (max-width: 768px) {
     // The top bar of the phone names the page.
     .page-header {
-        display: none;
+        margin-top: 0;
+
+        h2 {
+            display: none;
+        }
+
+        &:not(:has(.agents__summary)) {
+            display: none;
+        }
     }
 
-    .agents__no-work {
+    .agents__filter ::ng-deep .ui-button {
+        min-height: 44px;
+    }
+
+    .agents__no-work,
+    .agents__no-queue,
+    .agents__queue-count {
         display: none;
     }
 
     // The touch area reaches into the gaps around the text.
-    .agents__toggle {
+    .agents__toggle,
+    .agents__private {
         min-height: 44px;
         margin-block: calc(-1 * var(--ui-space));
     }

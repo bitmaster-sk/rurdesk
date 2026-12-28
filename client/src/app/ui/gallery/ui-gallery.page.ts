@@ -99,7 +99,6 @@ export class UiGalleryPage {
     protected readonly agentRows: {
         name: string;
         state: AgentState;
-        label?: string;
         work: AgentWorkView | null;
     }[] = [
         {
@@ -113,6 +112,7 @@ export class UiGalleryPage {
                 stage: 'implementation',
                 elapsedMs: 12 * 60_000,
                 runningSince: new Date().toISOString(),
+                isStale: true,
                 reason: null
             }
         },
@@ -127,7 +127,9 @@ export class UiGalleryPage {
                 stage: 'implementation_plan',
                 elapsedMs: 2 * 3_600_000 + 5 * 60_000,
                 runningSince: null,
-                reason: 'Asks which of the three payment providers to keep'
+                reason: 'AGENT.WORK.REASON.ANSWER',
+                hint: 'AGENT.WORK.HINT.ANSWER',
+                agent: 'Ada'
             }
         },
         {
@@ -146,7 +148,7 @@ export class UiGalleryPage {
                 reason: null
             }
         },
-        { name: 'Private agent', state: AgentState.Working, label: 'busy', work: null }
+        { name: 'Idle agent', state: AgentState.Idle, work: null }
     ];
 
     // select / multiselect / listbox demo data

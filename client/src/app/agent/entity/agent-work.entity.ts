@@ -15,5 +15,12 @@ export interface AgentWorkView {
     elapsedMs: number | null;
     /** Start of the stretch that runs now, not of the whole run. */
     runningSince: string | null;
+    /** The running work has not reported for a while. */
+    isStale?: boolean;
+    /** Text or translation key. */
     reason: string | null;
+    /** Translation key of what a person should do about the reason. */
+    hint?: string | null;
+    /** Name of the agent for the hint. */
+    agent?: string | null;
 }

@@ -5,8 +5,7 @@
 
 .agent-work__title,
 .agent-work__project,
-.agent-work__stage,
-.agent-work__reason {
+.agent-work__stage {
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
@@ -46,12 +45,47 @@
     font-variant-numeric: tabular-nums;
 }
 
-// Takes only the space that is left, so it is cut before the stage name.
+.agent-work__stale {
+    flex-shrink: 0;
+}
+
+.agent-work__stale tabler-icon {
+    vertical-align: text-bottom;
+}
+
 .agent-work__reason {
-    flex: 1 1 0;
-    min-width: 0;
+    display: flex;
+    align-items: center;
+    gap: 0.25rem;
+    font-size: var(--font-size-s);
+    overflow-wrap: anywhere;
+}
+
+.agent-work__hint {
+    display: inline-flex;
+    flex-shrink: 0;
+    align-items: center;
+    justify-content: center;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--ui-color-text-muted);
+    cursor: help;
+
+    &:hover {
+        color: var(--ui-color-primary);
+    }
 }
 
 .agent-work__none {
     color: var(--ui-color-text-muted);
+}
+
+@media (max-width: 768px) {
+    // The touch area reaches over the line without making it higher.
+    .agent-work__hint {
+        width: 44px;
+        height: 44px;
+        margin: calc((16px - 44px) / 2);
+    }
 }

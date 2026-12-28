@@ -29,8 +29,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   them when it starts, runs the databases during the implementation stage, and the agent
   finds them ready. A repository can have its own file. Without a file nothing changes.
 - **Agents page** — Agents in the menu lists the agents of all your projects with their
-  state (Needs you, Working, Idle) and current work. An agent with more tasks waiting for
-  a person shows them behind "+n more". Work you may not see is only marked as busy.
+  state (Failed, Needs you, Working, Queued, Idle), current work with its run time, and the
+  number of queued runs. Failed and waiting tasks tell the reason and what to do about it;
+  more of them are behind "+n more". The list can be filtered by state. Work you may not
+  see is only marked as private.
 
 ### Changed
 

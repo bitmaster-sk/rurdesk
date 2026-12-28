@@ -106,15 +106,16 @@ func (s *AgentFleetSuite) newIssue(idProject, idAssignee int64, title string) mo
 	s.Require().Equal(http.StatusOK, res.StatusCode)
 	var created model.Issue
 	s.Require().NoError(json.NewDecoder(res.Body).Decode(&created))
-	s.exec("UPDATE issues.issue SET assigned_to = $1 WHERE id_issue = $2", idAssignee, created.IdIssue)
+	s.assign(created, idAssignee)
 	return created
 }
 
-func (s *AgentFleetSuite) newTask(idRun, idAgent int64, stage, status string) {
+func (s *AgentFleetSuite) newTask(idRun, idAgent int64, stage, status string) int64 {
 	s.T().Helper()
 	task, err := injector.GetAgentTaskRepository().Insert(context.Background(), idRun, idAgent, stage, 1)
 	s.Require().NoError(err)
 	s.exec("UPDATE agent.task SET status = $2, started_at = now() WHERE id_task = $1", task.IdTask, status)
+	return task.IdTask
 }
 
 func (s *AgentFleetSuite) newIssueRun(idAgent int64, iss model.Issue, phase string) int64 {
@@ -143,6 +144,48 @@ func (s *AgentFleetSuite) awaitingApproval(idAgent, idProject int64, title strin
 	s.newTask(idRun, idAgent, "brainstorming", "completed")
 	s.newTask(idRun, idAgent, "design", "completed")
 	return iss
+}
+
+// failing gives the agent a new issue whose design failed.
+func (s *AgentFleetSuite) failing(idAgent, idProject int64, title string) (model.Issue, int64) {
+	s.T().Helper()
+	iss := s.newIssue(idProject, idAgent, title)
+	idRun := s.newIssueRun(idAgent, iss, "in_progress")
+	s.newTask(idRun, idAgent, "design", "failed")
+	s.transition(idRun, "in_progress", "failed")
+	return iss, idRun
+}
+
+func (s *AgentFleetSuite) transition(idRun int64, from, to string) {
+	s.T().Helper()
+	_, err := injector.GetAgentRunRepository().TransitionPhase(context.Background(), idRun, from, to, "system", nil, "")
+	s.Require().NoError(err)
+}
+
+func (s *AgentFleetSuite) assign(iss model.Issue, idUser int64) {
+	s.T().Helper()
+	s.exec("UPDATE issues.issue SET assigned_to = $1 WHERE id_issue = $2", idUser, iss.IdIssue)
+}
+
+func (s *AgentFleetSuite) closeIssue(iss model.Issue) {
+	s.T().Helper()
+	s.exec("UPDATE issues.issue SET id_state = (SELECT id_state FROM issues.state WHERE final ORDER BY id_state LIMIT 1) WHERE id_issue = $1", iss.IdIssue)
+}
+
+func (s *AgentFleetSuite) newRelease(name string) int64 {
+	s.T().Helper()
+	var idRelease int64
+	s.Require().NoError(s.App.Pool.QueryRow(context.Background(),
+		"INSERT INTO issues.release (id_project, name) VALUES ($1, $2) RETURNING id_release", s.IdProjectA, name).Scan(&idRelease))
+	return idRelease
+}
+
+func (s *AgentFleetSuite) newReleaseRun(idAgent, idRelease int64, phase string) int64 {
+	s.T().Helper()
+	run, err := injector.GetAgentRunRepository().InsertForRelease(context.Background(), idRelease, idAgent, s.IdProjectA, emptyStagePlan(s.T()))
+	s.Require().NoError(err)
+	s.exec("UPDATE agent.run SET phase = $2 WHERE id_run = $1", run.IdRun, phase)
+	return run.IdRun
 }
 
 // newChat creates a conversation of MemberA with a chat run in the given phase.
@@ -174,7 +217,18 @@ func (s *AgentFleetSuite) hasAgent(token string, idAgent int64) bool {
 	return slices.ContainsFunc(s.fleet(token), func(item model.AgentFleetItem) bool { return item.IdUserAgent == idAgent })
 }
 
+// item leaves out the start of the running attempt, which differs with every test run.
 func (s *AgentFleetSuite) item(token string, idAgent int64) model.AgentFleetItem {
+	s.T().Helper()
+	item := s.itemWithTimes(token, idAgent)
+	if item.Working != nil {
+		s.NotNil(item.Working.RunningSince)
+		item.Working.RunningSince = nil
+	}
+	return item
+}
+
+func (s *AgentFleetSuite) itemWithTimes(token string, idAgent int64) model.AgentFleetItem {
 	s.T().Helper()
 	for _, item := range s.fleet(token) {
 		if item.IdUserAgent == idAgent {
@@ -194,12 +248,18 @@ func issueWork(iss model.Issue, stage string) model.AgentFleetWork {
 	}
 }
 
+func waitingWork(iss model.Issue, stage, reason string) model.AgentFleetWork {
+	work := issueWork(iss, stage)
+	work.WaitReason = &reason
+	return work
+}
+
 func idleItem(idAgent int64) model.AgentFleetItem {
-	return model.AgentFleetItem{IdUserAgent: idAgent, State: "idle", Waiting: []model.AgentFleetWork{}}
+	return model.AgentFleetItem{IdUserAgent: idAgent, State: "idle", Waiting: []model.AgentFleetWork{}, Failed: []model.AgentFleetWork{}}
 }
 
 func hiddenWorkItem(idAgent int64) model.AgentFleetItem {
-	return model.AgentFleetItem{IdUserAgent: idAgent, State: "working", IsBusy: true, Waiting: []model.AgentFleetWork{}}
+	return model.AgentFleetItem{IdUserAgent: idAgent, State: "working", IsBusy: true, Waiting: []model.AgentFleetWork{}, Failed: []model.AgentFleetWork{}}
 }
 
 func (s *AgentFleetSuite) TestMemberSeesOnlyAgentsOfOwnProjects() {
@@ -234,6 +294,7 @@ func (s *AgentFleetSuite) TestRunOfAnotherProjectIsWorkingWithoutDetail() {
 		State:       "working",
 		IsBusy:      true,
 		Waiting:     []model.AgentFleetWork{},
+		Failed:      []model.AgentFleetWork{},
 		Working:     ptr(issueWork(iss, "implementation")),
 	}, s.item(s.TokenA, idAgent))
 	s.Equal(hiddenWorkItem(idAgent), s.item(s.TokenB, idAgent))
@@ -271,7 +332,8 @@ func (s *AgentFleetSuite) TestAwaitingIssueWinsOverARunningOne() {
 		IdUserAgent: idAgent,
 		State:       "waiting",
 		IsBusy:      true,
-		Waiting:     []model.AgentFleetWork{issueWork(waiting, "design")},
+		Waiting:     []model.AgentFleetWork{waitingWork(waiting, "design", "approval")},
+		Failed:      []model.AgentFleetWork{},
 		Working:     ptr(issueWork(working, "implementation")),
 	}, s.item(s.TokenA, idAgent))
 }
@@ -285,8 +347,8 @@ func (s *AgentFleetSuite) TestWaitingListsOnlyIssuesOfVisibleProjects() {
 	itemA := s.item(s.TokenA, idAgent)
 	s.Equal("waiting", itemA.State)
 	s.False(itemA.IsBusy)
-	s.Equal([]model.AgentFleetWork{issueWork(second, "design"), issueWork(first, "design")}, itemA.Waiting)
-	s.Equal([]model.AgentFleetWork{issueWork(foreign, "design")}, s.item(s.TokenB, idAgent).Waiting)
+	s.Equal([]model.AgentFleetWork{waitingWork(second, "design", "approval"), waitingWork(first, "design", "approval")}, itemA.Waiting)
+	s.Equal([]model.AgentFleetWork{waitingWork(foreign, "design", "approval")}, s.item(s.TokenB, idAgent).Waiting)
 }
 
 func (s *AgentFleetSuite) TestQuestionWaitsForAPerson() {
@@ -294,7 +356,7 @@ func (s *AgentFleetSuite) TestQuestionWaitsForAPerson() {
 	iss := s.newIssue(s.IdProjectA, idAgent, "fleet question")
 	s.newTask(s.newIssueRun(idAgent, iss, "awaiting_input"), idAgent, "brainstorming", "completed")
 
-	s.Equal([]model.AgentFleetWork{issueWork(iss, "brainstorming")}, s.item(s.TokenA, idAgent).Waiting)
+	s.Equal([]model.AgentFleetWork{waitingWork(iss, "brainstorming", "answer")}, s.item(s.TokenA, idAgent).Waiting)
 }
 
 func (s *AgentFleetSuite) TestAwaitingRunWithoutATaskHasNoStage() {
@@ -302,13 +364,13 @@ func (s *AgentFleetSuite) TestAwaitingRunWithoutATaskHasNoStage() {
 	iss := s.newIssue(s.IdProjectA, idAgent, "fleet no task")
 	s.newIssueRun(idAgent, iss, "awaiting_input")
 
-	s.Equal([]model.AgentFleetWork{issueWork(iss, "")}, s.item(s.TokenA, idAgent).Waiting)
+	s.Equal([]model.AgentFleetWork{waitingWork(iss, "", "answer")}, s.item(s.TokenA, idAgent).Waiting)
 }
 
 func (s *AgentFleetSuite) TestAwaitingRunOfAClosedIssueIsIdle() {
 	idAgent := s.newAgent("fleet closed", s.IdProjectA)
 	iss := s.awaitingApproval(idAgent, s.IdProjectA, "fleet closed")
-	s.exec("UPDATE issues.issue SET id_state = (SELECT id_state FROM issues.state WHERE final ORDER BY id_state LIMIT 1) WHERE id_issue = $1", iss.IdIssue)
+	s.closeIssue(iss)
 
 	s.Equal(idleItem(idAgent), s.item(s.TokenA, idAgent))
 }
@@ -318,13 +380,13 @@ func (s *AgentFleetSuite) TestAwaitingRunOfAnIssueWithoutAStateWaits() {
 	iss := s.awaitingApproval(idAgent, s.IdProjectA, "fleet stateless")
 	s.exec("UPDATE issues.issue SET id_state = NULL WHERE id_issue = $1", iss.IdIssue)
 
-	s.Equal([]model.AgentFleetWork{issueWork(iss, "design")}, s.item(s.TokenA, idAgent).Waiting)
+	s.Equal([]model.AgentFleetWork{waitingWork(iss, "design", "approval")}, s.item(s.TokenA, idAgent).Waiting)
 }
 
 func (s *AgentFleetSuite) TestParkedAwaitingRunIsIdle() {
 	idAgent := s.newAgent("fleet parked", s.IdProjectA)
 	iss := s.awaitingApproval(idAgent, s.IdProjectA, "fleet parked")
-	s.exec("UPDATE issues.issue SET assigned_to = $1 WHERE id_issue = $2", s.MemberA.IdUser, iss.IdIssue)
+	s.assign(iss, s.MemberA.IdUser)
 
 	s.Equal(idleItem(idAgent), s.item(s.TokenA, idAgent))
 }
@@ -340,24 +402,26 @@ func (s *AgentFleetSuite) TestReassignedRunKeepsTheAgentOfTheActiveTaskBusy() {
 
 	s.Equal(ptr(issueWork(iss, "implementation")), s.item(s.TokenA, original).Working)
 	s.Equal(idleItem(successor), s.item(s.TokenA, successor))
+
+	s.newIssueRun(successor, s.newIssue(s.IdProjectA, successor, "fleet behind reassigned"), "queued")
+	queued := s.item(s.TokenA, successor)
+	s.Equal("queued", queued.State)
+	s.Equal(1, queued.QueueCount)
+	s.Equal("working", s.item(s.TokenA, original).State)
 }
 
 func (s *AgentFleetSuite) TestReleaseNotesRunNamesTheRelease() {
 	idAgent := s.newAgent("fleet release", s.IdProjectA)
-	var idRelease int64
-	s.Require().NoError(s.App.Pool.QueryRow(context.Background(),
-		"INSERT INTO issues.release (id_project, name) VALUES ($1, 'fleet 1.4.0') RETURNING id_release", s.IdProjectA).Scan(&idRelease))
-	run, err := injector.GetAgentRunRepository().InsertForRelease(context.Background(), idRelease, idAgent, s.IdProjectA, emptyStagePlan(s.T()))
-	s.Require().NoError(err)
-	s.exec("UPDATE agent.run SET phase = 'in_progress' WHERE id_run = $1", run.IdRun)
-	s.newTask(run.IdRun, idAgent, "release_notes", "active")
+	idRelease := s.newRelease("fleet 1.4.0")
+	s.newTask(s.newReleaseRun(idAgent, idRelease, "in_progress"), idAgent, "release_notes", "active")
 
 	s.Equal(model.AgentFleetItem{
 		IdUserAgent: idAgent,
 		State:       "working",
 		IsBusy:      true,
 		Waiting:     []model.AgentFleetWork{},
-		Working:     &model.AgentFleetWork{IdProject: s.IdProjectA, ReleaseName: ptr("fleet 1.4.0"), Stage: "release_notes"},
+		Failed:      []model.AgentFleetWork{},
+		Working:     &model.AgentFleetWork{IdProject: s.IdProjectA, IdRelease: &idRelease, ReleaseName: ptr("fleet 1.4.0"), Stage: "release_notes"},
 	}, s.item(s.TokenA, idAgent))
 }
 
@@ -376,7 +440,7 @@ func (s *AgentFleetSuite) TestInstanceAdminSeesProjectsWithoutMembership() {
 	idAdmin := idOfUser(s.T(), s.App, s.AdminToken, "test@test.sk")
 	s.exec("DELETE FROM projects.project_user WHERE id_project = $1 AND id_user = $2", idProject, idAdmin)
 
-	s.Equal([]model.AgentFleetWork{issueWork(iss, "design")}, s.item(s.AdminToken, idAgent).Waiting)
+	s.Equal([]model.AgentFleetWork{waitingWork(iss, "design", "approval")}, s.item(s.AdminToken, idAgent).Waiting)
 	s.exec("DELETE FROM agent.task WHERE id_user_agent = $1", idAgent)
 }
 
@@ -438,9 +502,196 @@ func (s *AgentFleetSuite) TestJsonContract() {
 	}
 
 	s.JSONEq(fmt.Sprintf(`{
-		"idUserAgent": %d, "state": "waiting", "isBusy": false,
-		"waiting": [{"idProject": %d, "idIssuePublic": %d, "issueTitle": "fleet contract", "releaseName": null, "stage": "design"}],
-		"working": null
+		"idUserAgent": %d, "state": "waiting", "isBusy": false, "queueCount": 0,
+		"waiting": [{
+			"idProject": %d, "idIssuePublic": %d, "issueTitle": "fleet contract", "idRelease": null, "releaseName": null,
+			"stage": "design", "elapsedMs": 0, "runningSince": null, "isStale": false, "waitReason": "approval"
+		}],
+		"failed": [], "working": null
 	}`, idAgent, s.IdProjectA, waiting.IdIssuePublic), rawOf(idAgent))
-	s.JSONEq(fmt.Sprintf(`{"idUserAgent": %d, "state": "idle", "isBusy": false, "waiting": [], "working": null}`, idIdle), rawOf(idIdle))
+	s.JSONEq(fmt.Sprintf(`{
+		"idUserAgent": %d, "state": "idle", "isBusy": false, "queueCount": 0, "waiting": [], "failed": [], "working": null
+	}`, idIdle), rawOf(idIdle))
+}
+
+func (s *AgentFleetSuite) TestFailedRunCountsUntilANewerRunOfTheIssue() {
+	idAgent := s.newAgent("fleet failed", s.IdProjectA)
+	iss, _ := s.failing(idAgent, s.IdProjectA, "fleet failed")
+
+	failed := s.item(s.TokenA, idAgent)
+	s.Equal("failed", failed.State)
+	s.Equal([]model.AgentFleetWork{issueWork(iss, "design")}, failed.Failed)
+
+	idRun := s.newIssueRun(idAgent, iss, "queued")
+	queued := s.item(s.TokenA, idAgent)
+	s.Equal("queued", queued.State)
+	s.Empty(queued.Failed)
+
+	s.transition(idRun, "queued", "failed")
+	s.Len(s.item(s.TokenA, idAgent).Failed, 1, "only the latest run of the issue")
+}
+
+func (s *AgentFleetSuite) TestFailedIssueThatMovedOnIsIdle() {
+	unassigned := s.newAgent("fleet failed unassigned", s.IdProjectA)
+	iss, _ := s.failing(unassigned, s.IdProjectA, "fleet failed unassigned")
+	s.assign(iss, s.MemberA.IdUser)
+	closed := s.newAgent("fleet failed closed", s.IdProjectA)
+	iss, _ = s.failing(closed, s.IdProjectA, "fleet failed closed")
+	s.closeIssue(iss)
+
+	s.Equal(idleItem(unassigned), s.item(s.TokenA, unassigned))
+	s.Equal(idleItem(closed), s.item(s.TokenA, closed))
+}
+
+func (s *AgentFleetSuite) TestFailedRunOfAnIssueWithoutAStateIsFailed() {
+	idAgent := s.newAgent("fleet failed stateless", s.IdProjectA)
+	iss, _ := s.failing(idAgent, s.IdProjectA, "fleet failed stateless")
+	s.exec("UPDATE issues.issue SET id_state = NULL WHERE id_issue = $1", iss.IdIssue)
+
+	s.Equal("failed", s.item(s.TokenA, idAgent).State)
+}
+
+func (s *AgentFleetSuite) TestFailedReleaseNotesCountWhileTheReleaseIsADraft() {
+	idAgent := s.newAgent("fleet failed notes", s.IdProjectA)
+	idRelease := s.newRelease("fleet failed notes")
+	s.newReleaseRun(idAgent, idRelease, "failed")
+
+	failed := s.item(s.TokenA, idAgent)
+	s.Equal("failed", failed.State)
+	s.Equal([]model.AgentFleetWork{{IdProject: s.IdProjectA, IdRelease: &idRelease, ReleaseName: ptr("fleet failed notes")}}, failed.Failed)
+
+	idRetry := s.newReleaseRun(idAgent, idRelease, "queued")
+	s.Equal("queued", s.item(s.TokenA, idAgent).State)
+
+	s.transition(idRetry, "queued", "failed")
+	s.Len(s.item(s.TokenA, idAgent).Failed, 1)
+	s.exec("UPDATE issues.release SET status = 'released' WHERE id_release = $1", idRelease)
+	s.Equal(idleItem(idAgent), s.item(s.TokenA, idAgent))
+}
+
+func (s *AgentFleetSuite) TestQueueCountsOnlyRunsOfVisibleProjects() {
+	idAgent := s.newAgent("fleet queue", s.IdProjectA, s.IdProjectB)
+	s.executing(idAgent, s.IdProjectA, "fleet runs")
+	s.newIssueRun(idAgent, s.newIssue(s.IdProjectA, idAgent, "fleet queued"), "queued")
+	parked := s.newIssue(s.IdProjectA, idAgent, "fleet queued parked")
+	s.newIssueRun(idAgent, parked, "queued")
+	s.assign(parked, s.MemberA.IdUser)
+
+	itemA := s.item(s.TokenA, idAgent)
+	s.Equal("working", itemA.State)
+	s.Equal(1, itemA.QueueCount)
+	s.Equal(0, s.item(s.TokenB, idAgent).QueueCount)
+}
+
+func (s *AgentFleetSuite) TestRunBetweenTwoStagesIsQueued() {
+	idAgent := s.newAgent("fleet between stages", s.IdProjectA)
+	idRun := s.newIssueRun(idAgent, s.newIssue(s.IdProjectA, idAgent, "fleet between stages"), "in_progress")
+	s.newTask(idRun, idAgent, "design", "completed")
+
+	item := s.item(s.TokenA, idAgent)
+	s.Equal("queued", item.State)
+	s.Equal(1, item.QueueCount)
+}
+
+func (s *AgentFleetSuite) TestTimeAddsUpEveryFinishedAttempt() {
+	idAgent := s.newAgent("fleet time", s.IdProjectA)
+	idRun := s.newIssueRun(idAgent, s.newIssue(s.IdProjectA, idAgent, "fleet time"), "in_progress")
+	start := time.Date(2026, 12, 28, 10, 0, 0, 0, time.UTC)
+	for i, status := range []string{"failed", "cancelled", "completed"} {
+		idTask := s.newTask(idRun, idAgent, []string{"brainstorming", "design", "implementation_plan"}[i], status)
+		startedAt := start.Add(time.Duration(i) * time.Hour)
+		s.exec("UPDATE agent.task SET started_at = $2, finished_at = $3 WHERE id_task = $1", idTask, startedAt, startedAt.Add(time.Minute))
+	}
+	idActive := s.newTask(idRun, idAgent, "implementation", "active")
+	runningSince := start.Add(5 * time.Hour)
+	s.exec("UPDATE agent.task SET started_at = $2 WHERE id_task = $1", idActive, runningSince)
+
+	working := s.itemWithTimes(s.TokenA, idAgent).Working
+	s.Require().NotNil(working)
+	s.Equal(int64(3*60_000), working.ElapsedMs)
+	s.Require().NotNil(working.RunningSince)
+	s.True(runningSince.Equal(*working.RunningSince))
+}
+
+func (s *AgentFleetSuite) TestSilentRunIsStale() {
+	idAgent := s.newAgent("fleet stale", s.IdProjectA)
+	s.executing(idAgent, s.IdProjectA, "fleet stale")
+	isStale := func(startedAgo string, heartbeatAgo *string) bool {
+		s.exec(`UPDATE agent.task SET started_at = now() - $2::interval, last_heartbeat_at = now() - $3::interval
+			WHERE id_user_agent = $1 AND status = 'active'`, idAgent, startedAgo, heartbeatAgo)
+		return s.item(s.TokenA, idAgent).Working.IsStale
+	}
+
+	s.True(isStale("1 hour", ptr("6 minutes")))
+	s.False(isStale("1 hour", ptr("4 minutes")))
+	s.True(isStale("6 minutes", nil))
+	s.False(isStale("4 minutes", nil))
+}
+
+func (s *AgentFleetSuite) TestOpenPullRequestNeedsAPersonOnlyWhenTheAgentHasNothingElse() {
+	idAgent := s.newAgent("fleet pull request", s.IdProjectA)
+	iss := s.newIssue(s.IdProjectA, idAgent, "fleet pull request")
+	s.newTask(s.newIssueRun(idAgent, iss, "pr_open"), idAgent, "implementation", "completed")
+	merge := []model.AgentFleetWork{waitingWork(iss, "implementation", "merge")}
+
+	waiting := s.item(s.TokenA, idAgent)
+	s.Equal("waiting", waiting.State)
+	s.Equal(merge, waiting.Waiting)
+
+	s.executing(idAgent, s.IdProjectA, "fleet next task")
+	working := s.item(s.TokenA, idAgent)
+	s.Equal("working", working.State)
+	s.Equal(merge, working.Waiting)
+}
+
+func (s *AgentFleetSuite) TestOpenPullRequestOfAnIssueThatMovedOnIsIdle() {
+	idAgent := s.newAgent("fleet pull request moved on", s.IdProjectA)
+	parked := s.newIssue(s.IdProjectA, idAgent, "fleet pull request parked")
+	s.newIssueRun(idAgent, parked, "pr_open")
+	s.assign(parked, s.MemberA.IdUser)
+	closed := s.newIssue(s.IdProjectA, idAgent, "fleet pull request closed issue")
+	s.newIssueRun(idAgent, closed, "pr_open")
+	s.closeIssue(closed)
+
+	s.Equal(idleItem(idAgent), s.item(s.TokenA, idAgent))
+}
+
+func (s *AgentFleetSuite) TestPullRequestClosedWithoutAMergeNeedsAPerson() {
+	idAgent := s.newAgent("fleet closed pull request", s.IdProjectA)
+	iss, idRun := s.failing(idAgent, s.IdProjectA, "fleet closed pull request")
+	s.transition(idRun, "failed", "pr_open")
+	s.transition(idRun, "pr_open", "failed")
+	closed := []model.AgentFleetWork{waitingWork(iss, "design", "pr_closed")}
+
+	item := s.item(s.TokenA, idAgent)
+	s.Equal("waiting", item.State)
+	s.Equal(closed, item.Waiting)
+	s.Empty(item.Failed)
+
+	// Continue opens the run again and the poller closes it again.
+	s.transition(idRun, "failed", "pr_open")
+	s.transition(idRun, "pr_open", "failed")
+	s.Equal(closed, s.item(s.TokenA, idAgent).Waiting)
+
+	s.closeIssue(iss)
+	s.Equal(idleItem(idAgent), s.item(s.TokenA, idAgent))
+}
+
+func (s *AgentFleetSuite) TestClosedPullRequestOfAnUnassignedIssueIsIdle() {
+	idAgent := s.newAgent("fleet closed pull request parked", s.IdProjectA)
+	iss := s.newIssue(s.IdProjectA, idAgent, "fleet closed pull request parked")
+	s.transition(s.newIssueRun(idAgent, iss, "pr_open"), "pr_open", "failed")
+	s.assign(iss, s.MemberA.IdUser)
+
+	s.Equal(idleItem(idAgent), s.item(s.TokenA, idAgent))
+}
+
+func (s *AgentFleetSuite) TestClosedPullRequestHidesAnOlderFailedRun() {
+	idAgent := s.newAgent("fleet older failed", s.IdProjectA)
+	iss, _ := s.failing(idAgent, s.IdProjectA, "fleet older failed")
+	s.transition(s.newIssueRun(idAgent, iss, "pr_open"), "pr_open", "failed")
+
+	item := s.item(s.TokenA, idAgent)
+	s.Equal("waiting", item.State)
+	s.Empty(item.Failed)
 }
