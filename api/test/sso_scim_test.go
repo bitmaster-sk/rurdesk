@@ -15,6 +15,7 @@ import (
 	"github.com/bitmaster-sk/rurdesk/api/internal/injector"
 	"github.com/bitmaster-sk/rurdesk/api/internal/license"
 	"github.com/bitmaster-sk/rurdesk/api/internal/model"
+	"github.com/bitmaster-sk/rurdesk/api/internal/service"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -362,9 +363,9 @@ func TestSsoSession_StaysLongOnlyWithScim(t *testing.T) {
 	claims := ssoClaims("sub-"+address, address)
 
 	long := f.signIn(t, "?extended=true", claims)
-	assert.Greater(t, cache.TTL(context.Background(), long.Token).Val(), 25*time.Hour)
+	assert.Greater(t, cache.TTL(context.Background(), service.SessionKey(long.Token)).Val(), 25*time.Hour)
 
 	require.Equal(t, http.StatusOK, f.admin(t, "DELETE", "/scim/token", "").StatusCode)
 	short := f.signIn(t, "?extended=true", claims)
-	assert.LessOrEqual(t, cache.TTL(context.Background(), short.Token).Val(), 24*time.Hour)
+	assert.LessOrEqual(t, cache.TTL(context.Background(), service.SessionKey(short.Token)).Val(), 24*time.Hour)
 }

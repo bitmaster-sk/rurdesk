@@ -98,8 +98,9 @@ docker exec \
 ```
 
 > **There is no auth signing secret to configure.** Sessions are opaque random
-> tokens held in Redis and looked up per request — not signed JWTs — so there is
-> no equivalent of a `JWT_SECRET` to set or rotate. Signing out or flushing the
+> tokens (`rat_…`) looked up in Redis per request — not signed JWTs — so there is
+> no equivalent of a `JWT_SECRET` to set or rotate. Redis holds only a hash of the
+> token. Signing out or flushing the
 > session cache invalidates tokens immediately. The only auth-adjacent variables
 > are `ALLOWED_WS_ORIGINS` (above) and `GIT_INTEGRATION_ENCRYPTION_KEY`.
 

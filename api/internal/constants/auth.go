@@ -7,4 +7,7 @@ const (
 	SessionLifetimeExtended = 30 * 24 * time.Hour
 )
 
-const SessionIndexPrefix = "sessions:user:"
+const (
+	SessionKeyPrefix   = "session:"
+	SessionIndexPrefix = "sessions:user:"
+)

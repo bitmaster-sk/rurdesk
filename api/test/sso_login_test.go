@@ -12,6 +12,7 @@ import (
 	"github.com/bitmaster-sk/rurdesk/api/internal/injector"
 	"github.com/bitmaster-sk/rurdesk/api/internal/license"
 	"github.com/bitmaster-sk/rurdesk/api/internal/publicurl"
+	"github.com/bitmaster-sk/rurdesk/api/internal/service"
 	"github.com/spf13/viper"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -37,7 +38,7 @@ func TestSsoLogin_CreatesAnAccountAndA24HourSession(t *testing.T) {
 
 	cache, err := injector.GetCache()
 	require.NoError(t, err)
-	ttl := cache.TTL(context.Background(), session.Token).Val()
+	ttl := cache.TTL(context.Background(), service.SessionKey(session.Token)).Val()
 	assert.Greater(t, ttl, 23*time.Hour)
 	assert.LessOrEqual(t, ttl, 24*time.Hour)
 }

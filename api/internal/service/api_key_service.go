@@ -2,9 +2,6 @@ package service
 
 import (
 	"context"
-	"crypto/rand"
-	"crypto/sha256"
-	"encoding/hex"
 	"errors"
 	"fmt"
 	"time"
@@ -73,16 +70,11 @@ func (s *ApiKeyService) Shutdown() {
 // HashApiKey returns the hex-encoded SHA-256 hash of a raw API key.
 // Used by both the service and the auth middleware.
 func HashApiKey(rawKey string) string {
-	sum := sha256.Sum256([]byte(rawKey))
-	return hex.EncodeToString(sum[:])
+	return hashToken(rawKey)
 }
 
 func generateRawKey() (string, error) {
-	buf := make([]byte, 32)
-	if _, err := rand.Read(buf); err != nil {
-		return "", err
-	}
-	return hex.EncodeToString(buf), nil
+	return newToken(extctx.ApiKeyPrefix)
 }
 
 func (s *ApiKeyService) CreateAgentApiKey(ctx context.Context, idUser int64, req *model.CreateAgentApiKeyReq) (*model.CreateApiKeyRes, error) {

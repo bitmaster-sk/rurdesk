@@ -10,6 +10,30 @@ Most releases need nothing beyond pulling the new images, see
 more. Go through every section between your current version and the one you
 move to, oldest first.
 
+## Upgrading to 1.10.0
+
+This release closes a security hole present in all versions up to 1.9.0: without an
+account it was possible to list the names and e-mail addresses of all users.
+Session tokens and API keys have a new format and the old ones stop working.
+Everybody signs in again, and every gateway and MCP client needs a new key.
+
+1. Let running agent work finish, or cancel it, and stop every gateway. Unlike in
+   other releases, a run in progress does not survive this tracker update: the
+   gateway could not hand over its result with the old token.
+2. Update the tracker.
+3. Recommended: before anybody signs in, empty the tracker's Redis database with
+   `FLUSHDB`, run only against the database set in `CACHE_DB`. It holds only
+   short-lived data (sessions, caches, rate limits, sign-ins in progress), and older
+   versions could leave raw tokens there without an expiry.
+4. For every agent, open its credentials in **Admin → Users**, click **Regenerate
+   token**, set the new value as the gateway's `GATEWAY_TO_TRACKER_TOKEN` and start
+   the gateway.
+5. Every user clicks **Regenerate** on their [API keys](../using-the-tracker/api-keys.md)
+   in **User settings** and puts the new values into their MCP clients.
+
+New API keys start with `rak_`. A client that still gets `401` after the update has
+a key without that prefix.
+
 ## Upgrading to 1.9.0
 
 The agent's MCP client no longer signs in with the agent's API token. The tracker

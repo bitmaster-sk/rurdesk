@@ -10,7 +10,6 @@ import (
 	"github.com/bitmaster-sk/rurdesk/api/internal/extctx"
 	"github.com/bitmaster-sk/rurdesk/api/internal/model"
 	"github.com/gin-gonic/gin"
-	"github.com/go-redis/redis/v8"
 	"github.com/stretchr/testify/assert"
 )
 
@@ -43,7 +42,8 @@ func performChatRequest(t *testing.T, runTokenAuth RunTokenAuthenticator, apiKey
 	router := gin.New()
 	router.Use(ErrorRenderer())
 	var seen *extctx.RunScope
-	router.Handle(method, route, Auth(&fakeSessionCache{err: errors.New("session cache must not be read")}, apiKeyAuth, runTokenAuth), func(c *gin.Context) {
+	sessionAuth := &fakeSessionAuth{}
+	router.Handle(method, route, Auth(sessionAuth, apiKeyAuth, runTokenAuth), func(c *gin.Context) {
 		if scope, ok := extctx.GetRunScope(c.Request.Context()); ok {
 			seen = &scope
 		}
@@ -54,6 +54,7 @@ func performChatRequest(t *testing.T, runTokenAuth RunTokenAuthenticator, apiKey
 	req.Header.Set("Authorization", "Bearer "+chatBearer)
 	recorder := httptest.NewRecorder()
 	router.ServeHTTP(recorder, req)
+	assert.False(t, sessionAuth.isCalled, "a run token must not be looked up as a session")
 	return recorder, seen
 }
 
@@ -157,7 +158,7 @@ func TestAuthApiKeyRequestHasNoRunScope(t *testing.T) {
 	apiKeyAuth := &fakeApiKeyAuth{session: &model.ApiKeySession{IdApiKey: 7, User: model.User{IdUser: 5, IsActive: true}}}
 	runTokenAuth := &fakeRunTokenAuth{}
 	hasScope := true
-	router.POST("/api/private/project/:idProject/issue", Auth(&fakeSessionCache{err: redis.Nil}, apiKeyAuth, runTokenAuth), func(c *gin.Context) {
+	router.POST("/api/private/project/:idProject/issue", Auth(&fakeSessionAuth{}, apiKeyAuth, runTokenAuth), func(c *gin.Context) {
 		_, hasScope = extctx.GetRunScope(c.Request.Context())
 		c.Status(http.StatusOK)
 	})
@@ -193,7 +194,8 @@ func TestAuthRunTokenWithAgentAccessSkipsTheRouteAllowlist(t *testing.T) {
 			gin.SetMode(gin.TestMode)
 			router := gin.New()
 			isApiKeyAuth := false
-			auth := Auth(&fakeSessionCache{err: errors.New("session cache must not be read")}, &fakeApiKeyAuth{}, agentAccessRunTokenAuth())
+			sessionAuth := &fakeSessionAuth{}
+			auth := Auth(sessionAuth, &fakeApiKeyAuth{}, agentAccessRunTokenAuth())
 			router.Handle(tc.method, tc.route, auth, func(c *gin.Context) {
 				isApiKeyAuth = extctx.IsApiKeyAuth(c.Request.Context())
 				c.Status(http.StatusOK)
@@ -204,6 +206,7 @@ func TestAuthRunTokenWithAgentAccessSkipsTheRouteAllowlist(t *testing.T) {
 			router.ServeHTTP(recorder, req)
 
 			assert.Equal(t, http.StatusOK, recorder.Code)
+			assert.False(t, sessionAuth.isCalled)
 			assert.True(t, isApiKeyAuth, "a run token must not manage API keys")
 		})
 	}

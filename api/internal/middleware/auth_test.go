@@ -2,7 +2,6 @@ package middleware
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"net/http"
 	"net/http/httptest"
@@ -11,18 +10,18 @@ import (
 
 	"github.com/bitmaster-sk/rurdesk/api/internal/model"
 	"github.com/gin-gonic/gin"
-	"github.com/go-redis/redis/v8"
 	"github.com/stretchr/testify/assert"
-	"github.com/stretchr/testify/require"
 )
 
-type fakeSessionCache struct {
-	value string
-	err   error
+type fakeSessionAuth struct {
+	user     *model.User
+	err      error
+	isCalled bool
 }
 
-func (f *fakeSessionCache) Get(_ context.Context, _ string) *redis.StringCmd {
-	return redis.NewStringResult(f.value, f.err)
+func (f *fakeSessionAuth) LookupUserSession(_ context.Context, _ string) (*model.User, error) {
+	f.isCalled = true
+	return f.user, f.err
 }
 
 type fakeApiKeyAuth struct {
@@ -41,19 +40,19 @@ func (f *fakeApiKeyAuth) CheckRateLimit(_ context.Context, _ int64, _ int) error
 	return f.rateLimitErr
 }
 
-func performAuthRequest(t *testing.T, cache SessionCache, apiKeyAuth ApiKeyAuthenticator, token string) *httptest.ResponseRecorder {
+func performAuthRequest(t *testing.T, sessionAuth SessionAuthenticator, apiKeyAuth ApiKeyAuthenticator, token string) *httptest.ResponseRecorder {
 	t.Helper()
 	if token == "" {
-		return performAuthHeaderRequest(t, cache, apiKeyAuth, "")
+		return performAuthHeaderRequest(t, sessionAuth, apiKeyAuth, "")
 	}
-	return performAuthHeaderRequest(t, cache, apiKeyAuth, "Bearer "+token)
+	return performAuthHeaderRequest(t, sessionAuth, apiKeyAuth, "Bearer "+token)
 }
 
-func performAuthHeaderRequest(t *testing.T, cache SessionCache, apiKeyAuth ApiKeyAuthenticator, header string) *httptest.ResponseRecorder {
+func performAuthHeaderRequest(t *testing.T, sessionAuth SessionAuthenticator, apiKeyAuth ApiKeyAuthenticator, header string) *httptest.ResponseRecorder {
 	t.Helper()
 	gin.SetMode(gin.TestMode)
 	router := gin.New()
-	router.GET("/protected", Auth(cache, apiKeyAuth, &fakeRunTokenAuth{}), func(c *gin.Context) {
+	router.GET("/protected", Auth(sessionAuth, apiKeyAuth, &fakeRunTokenAuth{}), func(c *gin.Context) {
 		c.Status(http.StatusOK)
 	})
 
@@ -66,26 +65,25 @@ func performAuthHeaderRequest(t *testing.T, cache SessionCache, apiKeyAuth ApiKe
 	return recorder
 }
 
-func sessionJSON(t *testing.T) string {
-	t.Helper()
-	payload, err := json.Marshal(model.User{IdUser: 1, Name: "John Snow", IsActive: true})
-	require.NoError(t, err)
-	return string(payload)
+func validSessionAuth() *fakeSessionAuth {
+	return &fakeSessionAuth{user: &model.User{IdUser: 1, Name: "John Snow", IsActive: true}}
 }
 
-const rawApiKeyBearer = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+const sessionBearer = "rat_0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+
+const rawApiKeyBearer = "rak_0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
 
 func TestAuthMissingBearerIsUnauthorized(t *testing.T) {
 	apiKeyAuth := &fakeApiKeyAuth{}
-	recorder := performAuthRequest(t, &fakeSessionCache{err: redis.Nil}, apiKeyAuth, "")
+	recorder := performAuthRequest(t, &fakeSessionAuth{}, apiKeyAuth, "")
 
 	assert.Equal(t, http.StatusUnauthorized, recorder.Code)
 	assert.False(t, apiKeyAuth.lookupCalled)
 }
 
 func TestAuthValidSessionPasses(t *testing.T) {
-	cache := &fakeSessionCache{value: sessionJSON(t)}
-	recorder := performAuthRequest(t, cache, &fakeApiKeyAuth{}, "some-session-token")
+	sessionAuth := validSessionAuth()
+	recorder := performAuthRequest(t, sessionAuth, &fakeApiKeyAuth{}, sessionBearer)
 
 	assert.Equal(t, http.StatusOK, recorder.Code)
 }
@@ -95,47 +93,76 @@ func TestAuthValidSessionPasses(t *testing.T) {
 // would log every existing user out. Disabling a user is enforced by session
 // invalidation (and Login refusing disabled accounts), not by this middleware.
 func TestAuthLegacySessionSnapshotWithoutIsActivePasses(t *testing.T) {
-	payload, err := json.Marshal(model.User{IdUser: 1, Name: "John Snow", IsActive: false})
-	require.NoError(t, err)
-	cache := &fakeSessionCache{value: string(payload)}
-	recorder := performAuthRequest(t, cache, &fakeApiKeyAuth{}, "some-session-token")
+	sessionAuth := &fakeSessionAuth{user: &model.User{IdUser: 1, Name: "John Snow", IsActive: false}}
+	recorder := performAuthRequest(t, sessionAuth, &fakeApiKeyAuth{}, sessionBearer)
 
 	assert.Equal(t, http.StatusOK, recorder.Code)
 }
 
 func TestAuthUnknownTokenIsUnauthorized(t *testing.T) {
 	apiKeyAuth := &fakeApiKeyAuth{}
-	recorder := performAuthRequest(t, &fakeSessionCache{err: redis.Nil}, apiKeyAuth, "expired-session-token")
+	recorder := performAuthRequest(t, &fakeSessionAuth{}, apiKeyAuth, sessionBearer)
 
 	assert.Equal(t, http.StatusUnauthorized, recorder.Code)
-	assert.True(t, apiKeyAuth.lookupCalled)
+	assert.False(t, apiKeyAuth.lookupCalled, "an unknown session must not fall through to the api-key path")
+}
+
+func TestAuthTokenWithoutKnownPrefixIsNeverLookedUp(t *testing.T) {
+	for name, token := range map[string]string{
+		"plain":            "some-session-token",
+		"uuid":             "7b0c4f0e-6f0e-4b52-9d0c-0f6f3c1f7a11",
+		"64 hex":           strings.Repeat("0123456789abcdef", 4),
+		"redis key":        "auth:apikey:" + strings.Repeat("0", 64),
+		"session key":      "session:" + strings.Repeat("0", 64),
+		"uppercase prefix": strings.ToUpper(sessionBearer),
+	} {
+		t.Run(name, func(t *testing.T) {
+			sessionAuth := validSessionAuth()
+			apiKeyAuth := &fakeApiKeyAuth{session: &model.ApiKeySession{IdApiKey: 7, User: model.User{IdUser: 2, IsActive: true}}}
+			runTokenAuth := validRunTokenAuth()
+			gin.SetMode(gin.TestMode)
+			router := gin.New()
+			router.GET("/protected", Auth(sessionAuth, apiKeyAuth, runTokenAuth), func(c *gin.Context) {
+				c.Status(http.StatusOK)
+			})
+			req := httptest.NewRequest(http.MethodGet, "/protected", nil)
+			req.Header.Set("Authorization", "Bearer "+token)
+			recorder := httptest.NewRecorder()
+			router.ServeHTTP(recorder, req)
+
+			assert.Equal(t, http.StatusUnauthorized, recorder.Code)
+			assert.False(t, sessionAuth.isCalled)
+			assert.False(t, apiKeyAuth.lookupCalled)
+			assert.False(t, runTokenAuth.lookupCalled)
+		})
+	}
 }
 
 func TestAuthBareSessionTokenIsUnauthorized(t *testing.T) {
-	cache := &fakeSessionCache{value: sessionJSON(t)}
-	recorder := performAuthHeaderRequest(t, cache, &fakeApiKeyAuth{}, "some-session-token")
+	sessionAuth := validSessionAuth()
+	recorder := performAuthHeaderRequest(t, sessionAuth, &fakeApiKeyAuth{}, sessionBearer)
 
 	assert.Equal(t, http.StatusUnauthorized, recorder.Code)
 }
 
 func TestAuthBareApiKeyIsUnauthorized(t *testing.T) {
 	apiKeyAuth := &fakeApiKeyAuth{session: &model.ApiKeySession{IdApiKey: 7, User: model.User{IdUser: 2, IsActive: true}}}
-	recorder := performAuthHeaderRequest(t, &fakeSessionCache{err: redis.Nil}, apiKeyAuth, rawApiKeyBearer)
+	recorder := performAuthHeaderRequest(t, &fakeSessionAuth{}, apiKeyAuth, rawApiKeyBearer)
 
 	assert.Equal(t, http.StatusUnauthorized, recorder.Code)
 	assert.False(t, apiKeyAuth.lookupCalled)
 }
 
 func TestAuthBearerSchemeIsCaseInsensitive(t *testing.T) {
-	cache := &fakeSessionCache{value: sessionJSON(t)}
-	recorder := performAuthHeaderRequest(t, cache, &fakeApiKeyAuth{}, "bearer some-session-token")
+	sessionAuth := validSessionAuth()
+	recorder := performAuthHeaderRequest(t, sessionAuth, &fakeApiKeyAuth{}, "bearer "+sessionBearer)
 
 	assert.Equal(t, http.StatusOK, recorder.Code)
 }
 
 func TestAuthBearerWithoutTokenIsUnauthorized(t *testing.T) {
 	apiKeyAuth := &fakeApiKeyAuth{}
-	recorder := performAuthHeaderRequest(t, &fakeSessionCache{value: sessionJSON(t)}, apiKeyAuth, "Bearer ")
+	recorder := performAuthHeaderRequest(t, validSessionAuth(), apiKeyAuth, "Bearer ")
 
 	assert.Equal(t, http.StatusUnauthorized, recorder.Code)
 	assert.False(t, apiKeyAuth.lookupCalled)
@@ -143,8 +170,8 @@ func TestAuthBearerWithoutTokenIsUnauthorized(t *testing.T) {
 
 func TestAuthCacheInfraErrorIsServiceUnavailable(t *testing.T) {
 	apiKeyAuth := &fakeApiKeyAuth{}
-	cache := &fakeSessionCache{err: errors.New("dial tcp: connection refused")}
-	recorder := performAuthRequest(t, cache, apiKeyAuth, "some-session-token")
+	sessionAuth := &fakeSessionAuth{err: errors.New("dial tcp: connection refused")}
+	recorder := performAuthRequest(t, sessionAuth, apiKeyAuth, sessionBearer)
 
 	assert.Equal(t, http.StatusServiceUnavailable, recorder.Code)
 	assert.False(t, apiKeyAuth.lookupCalled, "infra error must not fall through to the api-key path")
@@ -152,14 +179,14 @@ func TestAuthCacheInfraErrorIsServiceUnavailable(t *testing.T) {
 
 func TestAuthApiKeyLookupInfraErrorIsServiceUnavailable(t *testing.T) {
 	apiKeyAuth := &fakeApiKeyAuth{lookupErr: errors.New("looking up api key: db down")}
-	recorder := performAuthRequest(t, &fakeSessionCache{err: redis.Nil}, apiKeyAuth, rawApiKeyBearer)
+	recorder := performAuthRequest(t, &fakeSessionAuth{}, apiKeyAuth, rawApiKeyBearer)
 
 	assert.Equal(t, http.StatusServiceUnavailable, recorder.Code)
 }
 
 func TestAuthUnknownApiKeyIsUnauthorized(t *testing.T) {
 	apiKeyAuth := &fakeApiKeyAuth{}
-	recorder := performAuthRequest(t, &fakeSessionCache{err: redis.Nil}, apiKeyAuth, rawApiKeyBearer)
+	recorder := performAuthRequest(t, &fakeSessionAuth{}, apiKeyAuth, rawApiKeyBearer)
 
 	assert.Equal(t, http.StatusUnauthorized, recorder.Code)
 }
@@ -171,7 +198,7 @@ func TestAuthDisabledApiKeyUserIsUnauthorized(t *testing.T) {
 		IdApiKey: 7,
 		User:     model.User{IdUser: 2, Name: "Agent", IsActive: false},
 	}}
-	recorder := performAuthRequest(t, &fakeSessionCache{err: redis.Nil}, apiKeyAuth, rawApiKeyBearer)
+	recorder := performAuthRequest(t, &fakeSessionAuth{}, apiKeyAuth, rawApiKeyBearer)
 
 	assert.Equal(t, http.StatusUnauthorized, recorder.Code)
 }
@@ -181,7 +208,7 @@ func TestAuthValidApiKeyPasses(t *testing.T) {
 		IdApiKey: 7,
 		User:     model.User{IdUser: 2, Name: "Agent", IsActive: true},
 	}}
-	recorder := performAuthRequest(t, &fakeSessionCache{err: redis.Nil}, apiKeyAuth, rawApiKeyBearer)
+	recorder := performAuthRequest(t, &fakeSessionAuth{}, apiKeyAuth, rawApiKeyBearer)
 
 	assert.Equal(t, http.StatusOK, recorder.Code)
 }
@@ -191,32 +218,31 @@ func TestAuthRateLimitedApiKeyIsTooManyRequests(t *testing.T) {
 		session:      &model.ApiKeySession{IdApiKey: 7, User: model.User{IdUser: 2, IsActive: true}},
 		rateLimitErr: errors.New("rate limited"),
 	}
-	recorder := performAuthRequest(t, &fakeSessionCache{err: redis.Nil}, apiKeyAuth, rawApiKeyBearer)
+	recorder := performAuthRequest(t, &fakeSessionAuth{}, apiKeyAuth, rawApiKeyBearer)
 
 	assert.Equal(t, http.StatusTooManyRequests, recorder.Code)
 }
 
-// The api-key fast path skips the session-cache lookup entirely, so a cache
-// outage must not block api-key authentication.
-func TestAuthApiKeyBearerSkipsSessionCache(t *testing.T) {
+func TestAuthApiKeyBearerNeverReadsSessions(t *testing.T) {
 	apiKeyAuth := &fakeApiKeyAuth{session: &model.ApiKeySession{
 		IdApiKey: 7,
 		User:     model.User{IdUser: 2, IsActive: true},
 	}}
-	cache := &fakeSessionCache{err: errors.New("dial tcp: connection refused")}
-	recorder := performAuthRequest(t, cache, apiKeyAuth, rawApiKeyBearer)
+	sessionAuth := &fakeSessionAuth{err: errors.New("dial tcp: connection refused")}
+	recorder := performAuthRequest(t, sessionAuth, apiKeyAuth, rawApiKeyBearer)
 
 	assert.Equal(t, http.StatusOK, recorder.Code)
+	assert.False(t, sessionAuth.isCalled)
 }
 
 // performSubprotocolRequest issues a request authenticated the way the browser
 // authenticates a WebSocket handshake: the token rides in Sec-WebSocket-Protocol,
 // because the WebSocket API cannot set an Authorization header.
-func performSubprotocolRequest(t *testing.T, cache SessionCache, protocols string) *httptest.ResponseRecorder {
+func performSubprotocolRequest(t *testing.T, sessionAuth SessionAuthenticator, protocols string) *httptest.ResponseRecorder {
 	t.Helper()
 	gin.SetMode(gin.TestMode)
 	router := gin.New()
-	router.GET("/protected", Auth(cache, &fakeApiKeyAuth{}, &fakeRunTokenAuth{}), func(c *gin.Context) {
+	router.GET("/protected", Auth(sessionAuth, &fakeApiKeyAuth{}, &fakeRunTokenAuth{}), func(c *gin.Context) {
 		c.Status(http.StatusOK)
 	})
 
@@ -228,14 +254,14 @@ func performSubprotocolRequest(t *testing.T, cache SessionCache, protocols strin
 }
 
 func TestAuthAcceptsTokenFromWebsocketSubprotocol(t *testing.T) {
-	cache := &fakeSessionCache{value: sessionJSON(t)}
-	recorder := performSubprotocolRequest(t, cache, "Authorization, some-session-token")
+	sessionAuth := validSessionAuth()
+	recorder := performSubprotocolRequest(t, sessionAuth, "Authorization, "+sessionBearer)
 
 	assert.Equal(t, http.StatusOK, recorder.Code)
 }
 
 func TestAuthUnknownSubprotocolTokenIsUnauthorized(t *testing.T) {
-	recorder := performSubprotocolRequest(t, &fakeSessionCache{err: redis.Nil}, "Authorization, expired-session-token")
+	recorder := performSubprotocolRequest(t, &fakeSessionAuth{}, "Authorization, "+sessionBearer)
 
 	assert.Equal(t, http.StatusUnauthorized, recorder.Code)
 }
@@ -243,15 +269,15 @@ func TestAuthUnknownSubprotocolTokenIsUnauthorized(t *testing.T) {
 // Only the "Authorization" marker carries a token. A handshake offering some
 // other subprotocol must not be treated as authenticated.
 func TestAuthIgnoresUnrelatedSubprotocol(t *testing.T) {
-	cache := &fakeSessionCache{value: sessionJSON(t)}
-	recorder := performSubprotocolRequest(t, cache, "graphql-ws")
+	sessionAuth := validSessionAuth()
+	recorder := performSubprotocolRequest(t, sessionAuth, "graphql-ws")
 
 	assert.Equal(t, http.StatusUnauthorized, recorder.Code)
 }
 
 func TestAuthMarkerWithoutTokenIsUnauthorized(t *testing.T) {
-	cache := &fakeSessionCache{value: sessionJSON(t)}
-	recorder := performSubprotocolRequest(t, cache, "Authorization")
+	sessionAuth := validSessionAuth()
+	recorder := performSubprotocolRequest(t, sessionAuth, "Authorization")
 
 	assert.Equal(t, http.StatusUnauthorized, recorder.Code)
 }
@@ -263,12 +289,12 @@ func TestAuthMarkerWithoutTokenIsUnauthorized(t *testing.T) {
 func TestAuthCookieIsNotAnAuthSource(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 	router := gin.New()
-	router.GET("/protected", Auth(&fakeSessionCache{value: sessionJSON(t)}, &fakeApiKeyAuth{}, &fakeRunTokenAuth{}), func(c *gin.Context) {
+	router.GET("/protected", Auth(validSessionAuth(), &fakeApiKeyAuth{}, &fakeRunTokenAuth{}), func(c *gin.Context) {
 		c.Status(http.StatusOK)
 	})
 
 	req := httptest.NewRequest(http.MethodGet, "/protected", nil)
-	req.AddCookie(&http.Cookie{Name: "Authorization", Value: strings.Repeat("a", 36)})
+	req.AddCookie(&http.Cookie{Name: "Authorization", Value: sessionBearer})
 	recorder := httptest.NewRecorder()
 	router.ServeHTTP(recorder, req)
 

@@ -114,7 +114,7 @@ API tokens are **agent-only**. The admin user list has a credentials dialog per
 agent (Gateway → Tracker tokens and the Tracker → Gateway token):
 
 - **List** keys (name, created date — never the raw key)
-- **Create** additional named keys — raw value shown once
+- **Create** a named key when the agent has none — raw value shown once
 - **Revoke** keys immediately
 
 Both directions are **shown once, at creation time only** — the Gateway →
@@ -124,8 +124,9 @@ later; a lost value must be regenerated, which invalidates the old one.
 
 Rotation:
 
-- **Gateway → Tracker** (no downtime): create the new token → switch the
-  gateway's `GATEWAY_TO_TRACKER_TOKEN` → revoke the old token.
+- **Gateway → Tracker**: an agent has one token, and regenerating it ends the old
+  one immediately. Let running work finish, click **Regenerate token**, set the new
+  value as the gateway's `GATEWAY_TO_TRACKER_TOKEN` and restart the gateway.
 - **Tracker → Gateway**: regenerating replaces the token immediately, so update
   the gateway's `TRACKER_TO_GATEWAY_TOKEN` and restart it right after —
   webhook calls fail signature verification in between.

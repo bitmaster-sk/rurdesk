@@ -793,7 +793,7 @@ func (f *wikiFixture) agentUser(t *testing.T, email, role string) string {
 	idUser := idOfUser(t, f.app, f.adminToken, email)
 	_, err := f.app.Pool.Exec(context.Background(), "UPDATE users.user SET is_agent = TRUE WHERE id_user = $1", idUser)
 	require.Nil(t, err)
-	f.app.Cache.Del(context.Background(), token)
+	f.app.Cache.Del(context.Background(), service.SessionKey(token))
 	res := Request(t, f.app, "POST", "/api/public/login", `{"email":"`+email+`","password":"kreslo"}`, "")
 	require.Equal(t, http.StatusOK, res.StatusCode)
 	var login struct {

@@ -6,7 +6,6 @@ import (
 	"github.com/bitmaster-sk/rurdesk/api/internal/controller"
 	"github.com/bitmaster-sk/rurdesk/api/internal/middleware"
 	"github.com/gin-gonic/gin"
-	"github.com/go-redis/redis/v8"
 	"github.com/rs/zerolog"
 	"github.com/spf13/viper"
 )
@@ -18,7 +17,7 @@ type Router struct {
 func New(
 	engine *gin.Engine,
 	baseLogger zerolog.Logger,
-	cache *redis.Client,
+	sessionAuth middleware.SessionAuthenticator,
 	apiKeyAuth middleware.ApiKeyAuthenticator,
 	runTokenAuth middleware.RunTokenAuthenticator,
 	userCtrl *controller.UserController,
@@ -96,7 +95,7 @@ func New(
 	pub.PUT("/attachment-temp-link/:token", attachmentTempLinkCtrl.RedeemUpload)
 	pub.GET("/auth/methods", authMethodsCtrl.Get)
 
-	auth := middleware.Auth(cache, apiKeyAuth, runTokenAuth)
+	auth := middleware.Auth(sessionAuth, apiKeyAuth, runTokenAuth)
 	pri := api.Group("/private", auth)
 	// Requests that control an agent run belong here, not in pri: an agent must not approve its own work.
 	human := pri.Group("", middleware.HumanOnly())
