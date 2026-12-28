@@ -832,7 +832,9 @@ field.
   schedule — including Gantt drag/resize cascades), and deleting a task propagates
   live to every connected client, and so do added and removed relations: every open view (table, Kanban, Calendar,
   Gantt) reloads and marks the changed task with a short **pulse**; a Kanban
-  card that changed column glides there in real time. Comment
+  card that changed column glides there in real time. A new comment shows at once in
+  the open task of every project member, also your own from another device or over
+  MCP. Comment
   notifications go only to task participants (see
   [Participants & notifications](#participants--notifications)); participant
   list changes also broadcast over WebSocket so the UI updates without a reload

@@ -5,7 +5,7 @@ import { By } from '@angular/platform-browser';
 import { Component, input, output, signal } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
 import { RouterTestingModule } from '@angular/router/testing';
-import { BehaviorSubject, NEVER, Observable, Subject, of, throwError } from 'rxjs';
+import { BehaviorSubject, Observable, Subject, of, throwError } from 'rxjs';
 import { filter } from 'rxjs/operators';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 
@@ -19,6 +19,9 @@ import { ProjectApi } from 'src/app/project/api/project.api.service';
 import { TeamApi } from 'src/app/team/api/team.api.service';
 import { UserApi } from 'src/app/user/api/user.api.service';
 import { AuthStore } from 'src/app/auth/store/auth.store';
+import { NoticeAction } from 'src/app/shared/notice/constant/notice-action.enum';
+import { NoticeSubject } from 'src/app/shared/notice/constant/notice-subject.enum';
+import { Notice } from 'src/app/shared/notice/model/notice.model';
 import { NoticeService } from 'src/app/shared/notice/notice.service';
 import { LinkScope } from 'src/app/link/service/link-scope.service';
 import { IconMessages, IconUser, IconUsers, provideTablerIcons } from '@tabler/icons-angular';
@@ -89,11 +92,13 @@ describe('MessagePage mentionCandidates', () => {
     let projects: Project[];
     let loadMessages: (idRecipient: number, idType: number) => Observable<Message[]>;
     let teams$: Observable<Team[]>;
+    let messageNotices: Subject<Notice<Message>>;
 
     beforeEach(async () => {
         loadMessages = () => of([]);
         markRead$ = () => of(null);
         teams$ = of([]);
+        messageNotices = new Subject();
         teamUsersSubject = new BehaviorSubject<User[] | null>(null);
         projectUsersSubject = new BehaviorSubject<User[] | null>(null);
         paramMapSubject = new BehaviorSubject(makeParamMap(0, 0));
@@ -175,7 +180,7 @@ describe('MessagePage mentionCandidates', () => {
                 },
                 {
                     provide: NoticeService,
-                    useValue: { Message: NEVER }
+                    useValue: { Message: messageNotices }
                 },
                 { provide: TeamMemberStore, useValue: teamMemberStoreStub },
                 { provide: ProjectMemberStore, useValue: projectMemberStoreStub }
@@ -499,6 +504,51 @@ describe('MessagePage mentionCandidates', () => {
         expect(getComputedStyle(element.querySelector('.message-editor')!).paddingRight).toBe(
             `${inset}px`
         );
+    });
+
+    describe('a direct chat', () => {
+        afterEach(() => vi.useRealTimers());
+
+        function noticeFromAlice(
+            idMessage: number,
+            idMessageRecipientType: MessageRecipientType
+        ): Notice<Message> {
+            return {
+                subject: NoticeSubject.Message,
+                action: NoticeAction.Create,
+                payload: { ...unreadMessage(idMessage), creator: alice, idMessageRecipientType }
+            };
+        }
+
+        it('takes live direct messages of the peer but not their task comments', async () => {
+            vi.useFakeTimers({
+                toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'Date']
+            });
+            const markRead = vi.fn(() => of(null));
+            markRead$ = markRead;
+            paramMapSubject.next(makeParamMap(alice.idUser, MessageRecipientType.user));
+            const fixture = TestBed.createComponent(MessagePage);
+            const shownIds = (): number[] => {
+                fixture.detectChanges();
+                return fixture.debugElement
+                    .queryAll(By.directive(MessageViewStub))
+                    .map(view => view.componentInstance.message().idMessage);
+            };
+            fixture.detectChanges();
+            // Opening the chat marks it read on its own.
+            await vi.advanceTimersByTimeAsync(2000);
+            markRead.mockClear();
+
+            messageNotices.next(noticeFromAlice(1, MessageRecipientType.issue));
+            await vi.advanceTimersByTimeAsync(2000);
+            expect(shownIds()).toEqual([]);
+            expect(markRead).not.toHaveBeenCalled();
+
+            messageNotices.next(noticeFromAlice(2, MessageRecipientType.user));
+            await vi.advanceTimersByTimeAsync(2000);
+            expect(shownIds()).toEqual([2]);
+            expect(markRead).toHaveBeenCalledOnce();
+        });
     });
 
     describe('on a phone', () => {

@@ -54,6 +54,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   the page. It now stays empty next to the error message.
 - **Going from task to task** — the activity feed and the quality panel kept the content of
   the previous task when a link led from one task to another in the same project.
+- **Own comments from elsewhere** — a comment you add to a task over MCP, on another device
+  or in another tab shows in the open task at once, and so does the comment left by
+  rejecting a wiki proposal. A comment that arrives while the task loads no longer shows
+  twice.
+- **Task comments in a direct chat** — a comment of the other person on a task no longer
+  shows up in your open direct chat with them.
 
 ### Security
 

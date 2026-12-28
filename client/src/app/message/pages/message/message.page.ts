@@ -460,7 +460,10 @@ export class MessagePage implements OnInit, OnDestroy {
         const idRecipient = this.idActiveRecipient();
         const idMessageRecipientType = this.idActiveRecipientType();
         if (idMessageRecipientType === MessageRecipientType.user) {
-            return notice.payload.creator.idUser === idRecipient;
+            return (
+                notice.payload.idMessageRecipientType === MessageRecipientType.user &&
+                notice.payload.creator.idUser === idRecipient
+            );
         }
         return (
             notice.payload.idRecipient === idRecipient &&
