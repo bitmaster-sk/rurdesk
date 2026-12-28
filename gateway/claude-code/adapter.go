@@ -38,12 +38,11 @@ const chatDisallowedTools = "Write,Edit,NotebookEdit,Task"
 const noAttributionSettings = `{"attribution":{"commit":"","pr":""}}`
 
 // ClaudeCodeAdapter implements common.Agent by driving the official Claude
-// Code CLI (`claude`, installed via npm) headlessly. It authenticates against
-// a Claude Console account, billed per token, via CLAUDE_CODE_OAUTH_TOKEN or a
-// Console `/login` kept in the mounted $HOME/.claude volume. Claude
-// subscriptions are not supported: Anthropic's terms forbid routing them
-// through a shared service. ANTHROPIC_API_KEY and ANTHROPIC_AUTH_TOKEN are
-// scrubbed from the child env so a stray key cannot switch the billed account.
+// Code CLI (`claude`, installed via npm) headlessly. It authenticates
+// with CLAUDE_CODE_OAUTH_TOKEN (a Console API key or a subscription token) or a
+// `/login` kept in the mounted $HOME/.claude volume. ANTHROPIC_API_KEY and
+// ANTHROPIC_AUTH_TOKEN are scrubbed from the child env so a stray key cannot
+// switch the billed account.
 type ClaudeCodeAdapter struct {
 	cfg            *common.Config
 	thinkingSender common.ThinkingSender

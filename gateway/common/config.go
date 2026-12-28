@@ -52,14 +52,12 @@ type Config struct {
 }
 
 // ClaudeCodeConfig configures the Claude Code CLI adapter, which authenticates
-// against a Claude Console account billed per token. Claude subscriptions are
-// not supported. An optional CLAUDE_CODE_OAUTH_TOKEN (a token created in the
-// Console) overrides a Console `/login` stored in the mounted ~/.claude volume.
-// ANTHROPIC_API_KEY is deliberately not read here and is scrubbed from the
-// child env by the adapter — if set it would take precedence over both and
-// silently switch the billed account.
+// with an optional CLAUDE_CODE_OAUTH_TOKEN or a `/login` stored in the mounted
+// ~/.claude volume. ANTHROPIC_API_KEY is deliberately not read here and is
+// scrubbed from the child env by the adapter — if set it would take precedence
+// over both and silently switch the billed account.
 type ClaudeCodeConfig struct {
-	// OAuthToken is an optional token created in the Claude Console.
+	// OAuthToken is an optional Console API key or subscription token.
 	// Empty means rely on the mounted login creds.
 	OAuthToken string
 	// ThinkingDisplay is passed as --thinking-display (summarized | omitted);
@@ -183,7 +181,7 @@ func LoadConfig(adapterType string) (*Config, error) {
 
 	switch adapterType {
 	case "claude-code":
-		// Console account auth: mounted ~/.claude creds, optionally overridden
+		// Mounted ~/.claude creds, optionally overridden
 		// by CLAUDE_CODE_OAUTH_TOKEN. No API key is read or required — the CLI
 		// fails hard at first invocation if no usable credential is present.
 		thinkingDisplay, err := claudeThinkingDisplay()

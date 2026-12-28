@@ -34,6 +34,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **Claude subscription in the Claude Code gateway** — the documentation describes how to run
+  an agent that only you use on your own Claude subscription, and which Anthropic terms
+  apply. Agents that people share still need a Claude Console API key.
 - **Failed agent stage** — the banner shows what the error means and what to do about it
   together with the raw message, not just the message.
 - **New task in a dialog** — a new or cloned task opens in a dialog instead of its own
