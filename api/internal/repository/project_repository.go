@@ -102,6 +102,14 @@ func (r *ProjectRepository) LoadAllProjects(ctx context.Context) ([]*model.Proje
 	return projects, nil
 }
 
+func (r *ProjectRepository) CountProjects(ctx context.Context) (int, error) {
+	var total int
+	if err := extctx.GetDb(ctx, r.pool).QueryRow(ctx, "SELECT count(*) FROM projects.project").Scan(&total); err != nil {
+		return 0, fmt.Errorf("counting projects: %w", err)
+	}
+	return total, nil
+}
+
 func (r *ProjectRepository) LoadProjectsIds(ctx context.Context, idUser int64) ([]int64, error) {
 	projects, err := r.LoadProjects(ctx, idUser)
 	if err != nil {

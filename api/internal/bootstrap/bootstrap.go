@@ -2,6 +2,8 @@ package bootstrap
 
 import (
 	"context"
+	// The production image has no time zone data.
+	_ "time/tzdata"
 
 	"github.com/bitmaster-sk/rurdesk/api/internal/constants"
 	"github.com/bitmaster-sk/rurdesk/api/internal/injector"

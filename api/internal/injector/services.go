@@ -16,6 +16,7 @@ import (
 	"github.com/bitmaster-sk/rurdesk/api/internal/mcp"
 	"github.com/bitmaster-sk/rurdesk/api/internal/notify"
 	"github.com/bitmaster-sk/rurdesk/api/internal/publicurl"
+	"github.com/bitmaster-sk/rurdesk/api/internal/report"
 	"github.com/bitmaster-sk/rurdesk/api/internal/repository"
 	"github.com/bitmaster-sk/rurdesk/api/internal/router"
 	"github.com/bitmaster-sk/rurdesk/api/internal/scheduler"
@@ -483,6 +484,21 @@ func GetSavedViewController() *controller.SavedViewController {
 		return controller.NewSavedViewController(GetSavedViewRepository(), GetAclService()), nil
 	})
 	return instance.(*controller.SavedViewController)
+}
+
+func GetReportService() *report.Service {
+	instance, _ := di.GetWithNew("report-service", func() (any, error) {
+		pool := mustDb()
+		return report.NewService(pool, repository.NewReportQueryRepository(pool), GetProjectRepository(), GetAclService(), report.DefaultLimits(pool)), nil
+	})
+	return instance.(*report.Service)
+}
+
+func GetReportController() *controller.ReportController {
+	instance, _ := di.GetWithNew("report-controller", func() (any, error) {
+		return controller.NewReportController(GetReportService()), nil
+	})
+	return instance.(*controller.ReportController)
 }
 
 func GetAclRepository() *repository.AclRepository {
@@ -1718,6 +1734,7 @@ func GetRouter() (*router.Router, error) {
 			GetStateController(),
 			sprintController,
 			GetSavedViewController(),
+			GetReportController(),
 			GetTrackerController(),
 			GetPinController(),
 			GetIssueRelationController(),

@@ -107,9 +107,14 @@ func RunInTx(ctx context.Context, pool *pgxpool.Pool, fn func(context.Context) e
 	return nil
 }
 
+// TxBeginner is satisfied by both *pgxpool.Pool and *pgxpool.Conn.
+type TxBeginner interface {
+	BeginTx(ctx context.Context, options pgx.TxOptions) (pgx.Tx, error)
+}
+
 // RunInReadTx runs fn on one consistent snapshot; the database rejects any write in it.
-func RunInReadTx(ctx context.Context, pool *pgxpool.Pool, fn func(context.Context) error) error {
-	tx, err := pool.BeginTx(ctx, pgx.TxOptions{IsoLevel: pgx.RepeatableRead, AccessMode: pgx.ReadOnly})
+func RunInReadTx(ctx context.Context, db TxBeginner, fn func(context.Context) error) error {
+	tx, err := db.BeginTx(ctx, pgx.TxOptions{IsoLevel: pgx.RepeatableRead, AccessMode: pgx.ReadOnly})
 	if err != nil {
 		return fmt.Errorf("beginning read transaction: %w", err)
 	}

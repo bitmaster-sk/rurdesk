@@ -40,6 +40,7 @@ func New(
 	stateCtrl *controller.StateController,
 	sprintCtrl *controller.SprintController,
 	savedViewCtrl *controller.SavedViewController,
+	reportCtrl *controller.ReportController,
 	trackerCtrl *controller.TrackerController,
 	pinCtrl *controller.PinController,
 	irc *controller.IssueRelationController,
@@ -215,6 +216,9 @@ func New(
 	pri.POST("/project/:idProject/saved-view", savedViewCtrl.Create)
 	pri.PATCH("/saved-view/:idSavedView", savedViewCtrl.Edit)
 	pri.DELETE("/saved-view/:idSavedView", savedViewCtrl.Delete)
+
+	pri.GET("/report/catalog", reportCtrl.Catalog)
+	pri.POST("/report/query", reportCtrl.Query)
 
 	// Project builder
 	pri.POST("/project/:idProject/project-builder/generate", pbCtrl.Generate)
