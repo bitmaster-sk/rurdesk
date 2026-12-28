@@ -20,28 +20,47 @@ const ISSUE: AgentFleetWork = {
     idProject: 1,
     idIssuePublic: 319,
     issueTitle: 'Agents roster',
+    idRelease: null,
     releaseName: null,
-    stage: 'design'
+    stage: 'design',
+    elapsedMs: 60_000,
+    runningSince: null,
+    isStale: false,
+    waitReason: null
 };
 
 const OTHER_ISSUE: AgentFleetWork = {
+    ...ISSUE,
     idProject: 2,
     idIssuePublic: 41,
     issueTitle: 'Export invoices',
-    releaseName: null,
     stage: 'implementation'
 };
 
 const RELEASE: AgentFleetWork = {
+    ...ISSUE,
     idProject: 2,
     idIssuePublic: null,
     issueTitle: null,
+    idRelease: 14,
     releaseName: '1.4.0',
     stage: 'release_notes'
 };
 
+const QUESTION: AgentFleetWork = { ...ISSUE, waitReason: 'answer' };
+const MERGE: AgentFleetWork = { ...ISSUE, idIssuePublic: 7, waitReason: 'merge' };
+
 function fleetRow(row: Partial<AgentFleetItem>): AgentFleetItem {
-    return { idUserAgent: 5, state: 'idle', isBusy: false, waiting: [], working: null, ...row };
+    return {
+        idUserAgent: 5,
+        state: 'idle',
+        isBusy: false,
+        queueCount: 0,
+        waiting: [],
+        failed: [],
+        working: null,
+        ...row
+    };
 }
 
 function toRow(row: Partial<AgentFleetItem>) {
@@ -54,17 +73,21 @@ describe('AgentRosterConverter', () => {
             [
                 fleetRow({ idUserAgent: 8 }),
                 fleetRow({ idUserAgent: 7 }),
-                fleetRow({ idUserAgent: 6, state: 'working', isBusy: true }),
-                fleetRow({ idUserAgent: 5, state: 'waiting', waiting: [ISSUE] })
+                fleetRow({ idUserAgent: 6, state: 'queued', queueCount: 1 }),
+                fleetRow({ idUserAgent: 5, state: 'working', isBusy: true }),
+                fleetRow({ idUserAgent: 4, state: 'waiting', waiting: [QUESTION] }),
+                fleetRow({ idUserAgent: 3, state: 'failed', failed: [ISSUE] })
             ],
             USERS,
             PROJECTS
         );
 
-        expect(rows.map(row => row.name)).toEqual(['Coder', 'Builder', 'Ada', 'Tester']);
+        expect(rows.map(row => row.idUserAgent)).toEqual([3, 4, 5, 6, 7, 8]);
         expect(rows.map(row => row.state)).toEqual([
+            AgentState.Failed,
             AgentState.Waiting,
             AgentState.Working,
+            AgentState.Queued,
             AgentState.Idle,
             AgentState.Idle
         ]);
@@ -77,10 +100,10 @@ describe('AgentRosterConverter', () => {
         expect(row.avatarInitials).toBe('CX');
     });
 
-    it('shows the task that waits with its project, link and state', () => {
-        const row = toRow({ state: 'waiting', waiting: [ISSUE] });
+    it('shows the task that waits with its project, link, state and reason', () => {
+        const row = toRow({ state: 'waiting', waiting: [QUESTION] });
 
-        expect(row.waiting).toEqual([
+        expect(row.exceptions).toEqual([
             {
                 number: 319,
                 title: 'Agents roster',
@@ -89,29 +112,84 @@ describe('AgentRosterConverter', () => {
                 state: AgentState.Waiting,
                 stages: [],
                 stage: 'design',
-                elapsedMs: null,
+                elapsedMs: 60_000,
                 runningSince: null,
-                reason: null
+                isStale: false,
+                reason: 'AGENT.WORK.REASON.ANSWER',
+                hint: 'AGENT.WORK.HINT.ANSWER',
+                agent: 'Coder'
             }
         ]);
         expect(row.working).toBeNull();
         expect(row.isHiddenWork).toBe(false);
     });
 
-    it('keeps the order of the waiting tasks', () => {
-        const third = { ...ISSUE, idIssuePublic: 7 };
-        const row = toRow({ state: 'waiting', waiting: [OTHER_ISSUE, ISSUE, third] });
+    it.each([
+        ['answer', 'ANSWER'],
+        ['approval', 'APPROVAL'],
+        ['merge', 'MERGE'],
+        ['pr_closed', 'PR_CLOSED']
+    ])('tells why the work waits and what to do: %s', (waitReason, key) => {
+        const row = toRow({ state: 'waiting', waiting: [{ ...ISSUE, waitReason }] });
 
-        expect(row.waiting.map(work => work.number)).toEqual([41, 319, 7]);
+        expect(row.exceptions[0]).toMatchObject({
+            reason: `AGENT.WORK.REASON.${key}`,
+            hint: `AGENT.WORK.HINT.${key}`
+        });
     });
 
-    it('shows the running task of an agent that also waits', () => {
+    it('gives no reason it does not know', () => {
+        const row = toRow({ state: 'waiting', waiting: [{ ...ISSUE, waitReason: 'budget' }] });
+
+        expect(row.exceptions[0]).toMatchObject({ number: 319, reason: null, hint: null });
+    });
+
+    it('tells what to do about a failed task and failed release notes', () => {
+        const row = toRow({ state: 'failed', failed: [ISSUE, RELEASE] });
+
+        expect(row.exceptions).toMatchObject([
+            {
+                state: AgentState.Failed,
+                reason: 'AGENT.WORK.REASON.FAILED',
+                hint: 'AGENT.WORK.HINT.FAILED'
+            },
+            {
+                state: AgentState.Failed,
+                reason: 'AGENT.WORK.REASON.FAILED',
+                hint: 'AGENT.WORK.HINT.FAILED_RELEASE'
+            }
+        ]);
+    });
+
+    it('lists failed tasks before the waiting ones and keeps their order', () => {
         const row = toRow({
-            state: 'waiting',
-            isBusy: true,
-            waiting: [ISSUE],
-            working: OTHER_ISSUE
+            state: 'failed',
+            failed: [OTHER_ISSUE, { ...ISSUE, idIssuePublic: 8 }],
+            waiting: [QUESTION, MERGE]
         });
+
+        expect(row.exceptions.map(work => work.number)).toEqual([41, 8, 319, 7]);
+        expect(row.mainExceptions.map(work => [work.number, work.state])).toEqual([
+            [41, AgentState.Failed],
+            [319, AgentState.Waiting]
+        ]);
+    });
+
+    it('calls an open pull request a need for a person only when the agent needs one', () => {
+        const stateOf = (item: Partial<AgentFleetItem>) =>
+            toRow({ waiting: [MERGE], ...item }).exceptions.at(-1)?.state;
+
+        expect(stateOf({ state: 'waiting' })).toBe(AgentState.Waiting);
+        expect(stateOf({ state: 'failed', failed: [ISSUE] })).toBeNull();
+        expect(stateOf({ state: 'working', isBusy: true, working: ISSUE })).toBeNull();
+        expect(stateOf({ state: 'queued', queueCount: 1 })).toBeNull();
+    });
+
+    it.each([
+        ['waiting', { waiting: [QUESTION] }],
+        ['failed', { failed: [ISSUE] }]
+    ])('marks the running task of an agent that is %s', (state, item) => {
+        const row = toRow({ state, isBusy: true, working: OTHER_ISSUE, ...item });
 
         expect(row.working).toMatchObject({
             number: 41,
@@ -123,51 +201,50 @@ describe('AgentRosterConverter', () => {
         expect(row.isHiddenWork).toBe(false);
     });
 
-    it('shows release notes written by an agent that also waits', () => {
-        const row = toRow({ state: 'waiting', isBusy: true, waiting: [ISSUE], working: RELEASE });
+    it('leaves the state of the work to the agent when it only works', () => {
+        const row = toRow({ state: 'working', isBusy: true, working: ISSUE });
+
+        expect(row.exceptions).toEqual([]);
+        expect(row.working).toMatchObject({ number: 319, state: null, reason: null, hint: null });
+    });
+
+    it('passes the time, the silence of the work and the queue on', () => {
+        const runningSince = '2026-12-28T10:00:00Z';
+        const row = toRow({
+            state: 'working',
+            isBusy: true,
+            queueCount: 3,
+            working: { ...ISSUE, runningSince, isStale: true }
+        });
+
+        expect(row.working).toMatchObject({ elapsedMs: 60_000, runningSince, isStale: true });
+        expect(row.queueCount).toBe(3);
+        expect(row.isBusy).toBe(true);
+    });
+
+    it.each(['working', 'waiting', 'failed'])(
+        'tells about work it may not show of an agent that is %s',
+        state => {
+            const row = toRow({ state, isBusy: true });
+
+            expect(row.isHiddenWork).toBe(true);
+            expect(row.working).toBeNull();
+        }
+    );
+
+    it('names and links the release instead of a task', () => {
+        const row = toRow({ state: 'working', isBusy: true, working: RELEASE });
 
         expect(row.working).toMatchObject({
             number: null,
             title: '1.4.0',
-            link: null,
-            project: 'Web shop',
-            state: AgentState.Working
+            link: '/project/2/release/14',
+            project: 'Web shop'
         });
     });
 
-    it('tells that an agent that waits also does work it may not show', () => {
-        const row = toRow({ state: 'waiting', isBusy: true, waiting: [ISSUE] });
-
-        expect(row.isHiddenWork).toBe(true);
-        expect(row.working).toBeNull();
-    });
-
-    it('leaves the state of the work to the agent when nothing waits', () => {
-        const row = toRow({ state: 'working', isBusy: true, working: ISSUE });
-
-        expect(row.state).toBe(AgentState.Working);
-        expect(row.stateLabel).toBeNull();
-        expect(row.waiting).toEqual([]);
-        expect(row.working).toMatchObject({ number: 319, state: null });
-    });
-
-    it('calls an agent with hidden work busy', () => {
-        const row = toRow({ state: 'working', isBusy: true });
-
-        expect(row.state).toBe(AgentState.Working);
-        expect(row.stateLabel).toBe('AGENT_OPS.BUSY');
-        expect(row.working).toBeNull();
-        expect(row.isHiddenWork).toBe(false);
-    });
-
-    it('names the release instead of a task', () => {
-        const row = toRow({ state: 'working', isBusy: true, working: RELEASE });
-
-        expect(row.working).toMatchObject({ number: null, title: '1.4.0', link: null });
-    });
-
     it('takes a state it does not know for idle', () => {
-        expect(toRow({ state: 'queued' }).state).toBe(AgentState.Idle);
+        expect(toRow({ state: 'paused' }).state).toBe(AgentState.Idle);
     });
 
     it('has no name for an agent that is not among the users', () => {

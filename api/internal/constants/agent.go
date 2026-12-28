@@ -201,11 +201,23 @@ const AgentRunHeader = "X-Rurdesk-Run"
 // RunTokenLifetime bounds a run token even when its attempt never ends cleanly.
 const RunTokenLifetime = 24 * time.Hour
 
-// States of an agent. Waiting means waiting for a person; Queued means that the
-// viewer's own chat turn waits for the agent.
+// StaleHeartbeatAge is the silence after which a running attempt counts as not responding.
+const StaleHeartbeatAge = 5 * time.Minute
+
+// States of an agent. Waiting means waiting for a person; Queued means that work
+// waits for the agent.
 const (
 	AgentStateIdle    = "idle"
 	AgentStateWorking = "working"
 	AgentStateWaiting = "waiting"
 	AgentStateQueued  = "queued"
+	AgentStateFailed  = "failed"
+)
+
+// Reasons why a run waits for a person.
+const (
+	WaitReasonAnswer   = "answer"
+	WaitReasonApproval = "approval"
+	WaitReasonMerge    = "merge"
+	WaitReasonPrClosed = "pr_closed"
 )

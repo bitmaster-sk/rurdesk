@@ -173,6 +173,25 @@
             "OFFLINE": "Offline",
             "DONE": "Done"
         },
+        "WORK": {
+            "NOT_RESPONDING": "Not responding",
+            "WHAT_TO_DO": "What to do",
+            "REASON": {
+                "ANSWER": "Waiting for your answer",
+                "APPROVAL": "Waiting for approval",
+                "MERGE": "Waiting for merge",
+                "PR_CLOSED": "PR closed without merge",
+                "FAILED": "Run failed"
+            },
+            "HINT": {
+                "ANSWER": "Open the task, answer in a comment, then select “Send to {{agent}}”.",
+                "APPROVAL": "Open the task and approve the result or choose a mockup, or write a comment and select “Send to {{agent}}”.",
+                "MERGE": "Review the pull request and merge it, or write a comment in the task and select “Send to {{agent}}”.",
+                "PR_CLOSED": "Close the task or unassign the agent. To go on with the same pull request, reopen it and select Continue in the task.",
+                "FAILED": "Open the task and follow the steps shown with the error.",
+                "FAILED_RELEASE": "Open the release and start the agent again."
+            }
+        },
         "RUN_KIND": {
             "ISSUE": "Development",
             "RELEASE_NOTES": "Release notes"
@@ -2010,9 +2029,22 @@
         "COLUMN": {
             "AGENT": "Agent",
             "STATE": "State",
-            "WORK": "Current work"
+            "WORK": "Current work",
+            "QUEUED": "Queued"
         },
-        "BUSY": "busy",
+        "SUMMARY": {
+            "AGENTS": "{{count}} agents",
+            "AGENTS_ONE": "{{count}} agent",
+            "RUNNING": "{{count}} running",
+            "QUEUED": "{{count}} queued"
+        },
+        "FILTER": {
+            "LABEL": "Filter by state",
+            "ALL": "All",
+            "EMPTY": "No agents in this state."
+        },
+        "PRIVATE_WORK": "Private work",
+        "PRIVATE_WORK_HINT": "The agent works in a project you cannot see, or in an agent chat.",
         "MORE": "+{{count}} more",
         "LESS": "Show less",
         "UNKNOWN_AGENT": "Agent {{id}}",

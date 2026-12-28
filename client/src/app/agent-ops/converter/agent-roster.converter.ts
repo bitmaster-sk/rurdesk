@@ -6,7 +6,27 @@ import { AgentRosterRow } from '../entity/agent-roster-row.entity';
 import { AgentFleetItem, AgentFleetWork } from '../model/agent-fleet.model';
 
 /** The states of the roster in the order of its rows. */
-const STATE_ORDER = [AgentState.Waiting, AgentState.Working, AgentState.Idle];
+export const STATE_ORDER = [
+    AgentState.Failed,
+    AgentState.Waiting,
+    AgentState.Working,
+    AgentState.Queued,
+    AgentState.Idle
+];
+
+/** Translation keys of a reason and of what a person should do about it. */
+type WorkReason = Pick<AgentWorkView, 'reason' | 'hint'>;
+
+const MERGE = 'merge';
+
+const WAIT_REASONS = new Map<string | null, WorkReason>([
+    ['answer', { reason: 'AGENT.WORK.REASON.ANSWER', hint: 'AGENT.WORK.HINT.ANSWER' }],
+    ['approval', { reason: 'AGENT.WORK.REASON.APPROVAL', hint: 'AGENT.WORK.HINT.APPROVAL' }],
+    [MERGE, { reason: 'AGENT.WORK.REASON.MERGE', hint: 'AGENT.WORK.HINT.MERGE' }],
+    ['pr_closed', { reason: 'AGENT.WORK.REASON.PR_CLOSED', hint: 'AGENT.WORK.HINT.PR_CLOSED' }]
+]);
+
+const NO_REASON: WorkReason = { reason: null, hint: null };
 
 export abstract class AgentRosterConverter {
     public static toRows(
@@ -27,43 +47,81 @@ export abstract class AgentRosterConverter {
         projectNames: Map<number, string>
     ): AgentRosterRow {
         const state = STATE_ORDER.find((known: string) => known === row.state) ?? AgentState.Idle;
-        const isWaiting = state === AgentState.Waiting;
-        const isHidden = row.isBusy && !row.working;
+        const name = user?.name ?? null;
+        const toView = (
+            work: AgentFleetWork,
+            workState: AgentState | null,
+            reason: WorkReason
+        ): AgentWorkView => ({
+            ...this.toWork(work, projectNames),
+            ...reason,
+            state: workState,
+            agent: name
+        });
+        const failed = row.failed.map(work =>
+            toView(work, AgentState.Failed, {
+                reason: 'AGENT.WORK.REASON.FAILED',
+                hint:
+                    work.idRelease === null
+                        ? 'AGENT.WORK.HINT.FAILED'
+                        : 'AGENT.WORK.HINT.FAILED_RELEASE'
+            })
+        );
+        // An open pull request alone does not make a busy agent need a person.
+        const waiting = row.waiting.map(work =>
+            toView(
+                work,
+                work.waitReason !== MERGE || state === AgentState.Waiting
+                    ? AgentState.Waiting
+                    : null,
+                WAIT_REASONS.get(work.waitReason) ?? NO_REASON
+            )
+        );
         return {
             idUserAgent: row.idUserAgent,
-            name: user?.name ?? null,
+            name,
             avatarColor: user?.colorAvatarBg ?? '',
             avatarInitials: user?.avatarInitials ?? null,
             state,
-            stateLabel: state === AgentState.Working && isHidden ? 'AGENT_OPS.BUSY' : null,
-            waiting: row.waiting.map(work => this.toWork(work, AgentState.Waiting, projectNames)),
+            isBusy: row.isBusy,
+            queueCount: row.queueCount,
+            exceptions: [...failed, ...waiting],
+            mainExceptions: [...failed.slice(0, 1), ...waiting.slice(0, 1)],
             working:
                 row.working &&
-                this.toWork(row.working, isWaiting ? AgentState.Working : null, projectNames),
-            isHiddenWork: isWaiting && isHidden
+                toView(
+                    row.working,
+                    state === AgentState.Working ? null : AgentState.Working,
+                    NO_REASON
+                ),
+            isHiddenWork: row.isBusy && !row.working
         };
     }
 
     private static toWork(
         work: AgentFleetWork,
-        state: AgentState | null,
         projectNames: Map<number, string>
-    ): AgentWorkView {
+    ): Omit<AgentWorkView, 'reason'> {
         return {
             number: work.idIssuePublic,
             title: work.issueTitle ?? work.releaseName ?? '',
-            link:
-                work.idIssuePublic === null
-                    ? null
-                    : `/project/${work.idProject}/issue/${work.idIssuePublic}`,
+            link: this.toLink(work),
             project: projectNames.get(work.idProject) ?? null,
-            state,
             stages: [],
             stage: work.stage,
-            elapsedMs: null,
-            runningSince: null,
-            reason: null
+            elapsedMs: work.elapsedMs,
+            runningSince: work.runningSince,
+            isStale: work.isStale
         };
+    }
+
+    private static toLink(work: AgentFleetWork): string | null {
+        if (work.idIssuePublic !== null) {
+            return `/project/${work.idProject}/issue/${work.idIssuePublic}`;
+        }
+        return work.idRelease === null
+            ? null
+            : `/project/${work.idProject}/release/${work.idRelease}`;
     }
 
     /** Agents without a name go last within their state. */

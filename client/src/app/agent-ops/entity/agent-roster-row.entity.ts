@@ -8,10 +8,14 @@ export interface AgentRosterRow {
     avatarColor: string;
     avatarInitials: string | null;
     state: AgentState;
-    /** Translation key that replaces the text of the state. */
-    stateLabel: string | null;
-    waiting: AgentWorkView[];
+    /** The agent runs something right now, whatever its state is. */
+    isBusy: boolean;
+    queueCount: number;
+    /** Failed work and then work that waits for a person. */
+    exceptions: AgentWorkView[];
+    /** The first failed and the first waiting one of the exceptions. */
+    mainExceptions: AgentWorkView[];
     working: AgentWorkView | null;
-    /** An agent that waits also works on something the user may not see. */
+    /** The agent works on something the user may not see. */
     isHiddenWork: boolean;
 }

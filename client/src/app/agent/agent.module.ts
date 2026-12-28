@@ -28,7 +28,9 @@ import {
     IconLock,
     IconAdjustmentsHorizontal,
     IconBook2,
-    IconHelpCircle
+    IconHelpCircle,
+    IconInfoCircle,
+    IconAlertTriangle
 } from '@tabler/icons-angular';
 import { AgentRunCardComponent } from './components/agent-run-card/agent-run-card.component';
 import { RunRecoveryBannerComponent } from './components/run-recovery-banner/run-recovery-banner.component';
@@ -100,7 +102,9 @@ import { AgentWorkComponent } from './components/agent-work/agent-work.component
             IconLock,
             IconAdjustmentsHorizontal,
             IconBook2,
-            IconHelpCircle
+            IconHelpCircle,
+            IconInfoCircle,
+            IconAlertTriangle
         })
     ],
     exports: [

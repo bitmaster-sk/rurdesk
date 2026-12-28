@@ -88,8 +88,8 @@ removes it for good; an answer in progress is cancelled.
 
 - Your conversations, their thinking and their cost are visible to **you only**,
   not to project members and not to administrators.
-- Chats do not appear in a project's run lists. Other users see the agent only
-  as "busy".
+- Chats do not appear in a project's run lists. On the
+  [Agents](./agents-overview.md) page they show only as **Private work**.
 - Tokens spent in chats still count in the agent's 7-day total.
 
 ## For administrators

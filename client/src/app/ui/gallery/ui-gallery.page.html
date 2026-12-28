@@ -1505,7 +1505,6 @@
             @for (state of agentStates; track state) {
             <app-agent-state [state]="state" />
             }
-            <app-agent-state [state]="AgentState.Working" label="busy" />
         </div>
 
         <h3>app-agent-stages-bar</h3>
@@ -1538,7 +1537,7 @@
                             claude-opus · RuRdesk
                         </app-agent-cell>
                     </td>
-                    <td><app-agent-state [state]="row.state" [label]="row.label" /></td>
+                    <td><app-agent-state [state]="row.state" /></td>
                     <td><app-agent-work [work]="row.work" /></td>
                 </tr>
                 }

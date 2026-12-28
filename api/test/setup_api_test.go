@@ -223,7 +223,7 @@ func requireTestDatabaseEnv() {
 	}
 }
 
-func Setup(t *testing.T) *issue.Application {
+func Setup(t testing.TB) *issue.Application {
 	injector.ClearAll()
 
 	// TEST_DATABASE_HOST / TEST_DATABASE_NAME are guaranteed non-empty by
@@ -274,7 +274,7 @@ func Setup(t *testing.T) *issue.Application {
 	return app
 }
 
-func Request(_ *testing.T, app *issue.Application, method, url, body, token string) *http.Response {
+func Request(_ testing.TB, app *issue.Application, method, url, body, token string) *http.Response {
 	req := httptest.NewRequest(method, url, strings.NewReader(body))
 	req.Header.Set("Content-Type", "application/json")
 	if token != "" {
@@ -296,7 +296,7 @@ func RequestWithHeaders(_ *testing.T, app *issue.Application, method, url, body 
 	return w.Result()
 }
 
-func Token(t *testing.T, app *issue.Application) string {
+func Token(t testing.TB, app *issue.Application) string {
 	rb := `{"email":"test@test.sk","password":"kreslo"}`
 	res := Request(t, app, "POST", "/api/public/login", rb, "")
 	assert.Equal(t, http.StatusOK, res.StatusCode)
@@ -309,7 +309,7 @@ func Token(t *testing.T, app *issue.Application) string {
 	return tk.Token
 }
 
-func seedUser(t *testing.T, app *issue.Application) {
+func seedUser(t testing.TB, app *issue.Application) {
 	rb := `{"name":"tester","email":"test@test.sk","password":"kreslo"}`
 	res := Request(t, app, "POST", "/api/public/register", rb, "")
 	// 200 = bootstrapped this run; 409 = already exists (older behavior);
@@ -363,7 +363,7 @@ func idOfUser(t *testing.T, app *issue.Application, adminToken, email string) in
 }
 
 // createProject creates a project owned by the token's user and returns its id.
-func createProject(t *testing.T, app *issue.Application, token, name string) int64 {
+func createProject(t testing.TB, app *issue.Application, token, name string) int64 {
 	res := Request(t, app, "POST", "/api/private/project",
 		`{"name":"`+name+`","color":"#123456"}`, token)
 	require.Equal(t, http.StatusOK, res.StatusCode)
