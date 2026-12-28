@@ -6,7 +6,7 @@
 </ng-template>
 
 @if (work(); as item) {
-    <div class="agent-work__title">
+    <div class="agent-work__title" [title]="item.title">
         @if (item.link) {
             <a [routerLink]="item.link">
                 <ng-container *ngTemplateOutlet="heading; context: { $implicit: item }" />
@@ -17,7 +17,15 @@
     </div>
     <div class="agent-work__meta">
         <app-agent-stages-bar [stages]="item.stages" />
-        <span class="agent-work__part agent-work__stage">{{ stageLabel() | translate }}</span>
+        @if (item.state) {
+            <app-agent-state class="agent-work__part agent-work__state" [state]="item.state" />
+        }
+        @if (item.project) {
+            <span class="agent-work__part agent-work__project">{{ item.project }}</span>
+        }
+        @if (stageLabel(); as label) {
+            <span class="agent-work__part agent-work__stage">{{ label | translate }}</span>
+        }
         @if (elapsed(); as time) {
             <span class="agent-work__part agent-work__time">{{ time }}</span>
         }

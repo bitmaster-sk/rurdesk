@@ -4,6 +4,7 @@
 }
 
 .agent-work__title,
+.agent-work__project,
 .agent-work__stage,
 .agent-work__reason {
     overflow: hidden;
@@ -24,6 +25,16 @@
 .agent-work__part + .agent-work__part::before {
     content: '·';
     margin-right: 0.5rem;
+}
+
+.agent-work__state {
+    flex-shrink: 0;
+}
+
+// Shrinks long before the stage name does.
+.agent-work__project {
+    flex-shrink: 1000;
+    min-width: 0;
 }
 
 .agent-work__stage {

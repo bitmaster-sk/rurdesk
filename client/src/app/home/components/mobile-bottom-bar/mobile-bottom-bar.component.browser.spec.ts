@@ -115,6 +115,13 @@ describe('MobileBottomBarComponent', () => {
         expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(390);
     });
 
+    it('shows Agent chat with the icon it has in the menu', async () => {
+        const element = await render('/project/4/view');
+
+        const icon = element.querySelector('[data-testid="tab-agent-chat"] tabler-icon');
+        expect(icon?.getAttribute('icon')).toBe('message-chatbot');
+    });
+
     it('fits a 320 px phone', async () => {
         await page.viewport(320, 640);
         const element = await render('/project/4/view', { messages: '99+', agentChat: '99+' });

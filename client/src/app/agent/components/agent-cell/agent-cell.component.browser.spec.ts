@@ -5,13 +5,16 @@ import { TranslateModule } from '@ngx-translate/core';
 import { AgentModule } from '../../agent.module';
 import 'src/styles.scss';
 
-const SURFACE_200 = 'rgb(237, 232, 227)';
-
 @Component({
     standalone: false,
     template: `
         <div style="width: 160px">
-            <app-agent-cell class="with-meta" [name]="name()" [initials]="initials()">
+            <app-agent-cell
+                class="with-meta"
+                [name]="name()"
+                [color]="color()"
+                [initials]="initials()"
+            >
                 {{ meta() }}
             </app-agent-cell>
             <app-agent-cell class="without-meta" name="Ada" />
@@ -20,7 +23,8 @@ const SURFACE_200 = 'rgb(237, 232, 227)';
 })
 class HostComponent {
     public readonly name = signal('Release Bot');
-    public readonly initials = signal<string | undefined>(undefined);
+    public readonly color = signal('#112233');
+    public readonly initials = signal<string | null>(null);
     public readonly meta = signal('claude-opus · RuRdesk');
 }
 
@@ -40,7 +44,7 @@ describe('AgentCellComponent (browser)', () => {
             fixture.nativeElement.querySelector(selector) as HTMLElement;
         return {
             cell: part('.with-meta'),
-            square: part('.with-meta .agent-cell__square'),
+            avatar: part('.with-meta .initials-avatar'),
             name: part('.with-meta .agent-cell__name'),
             meta: part('.with-meta .agent-cell__meta'),
             emptyMeta: part('.without-meta .agent-cell__meta')
@@ -48,22 +52,21 @@ describe('AgentCellComponent (browser)', () => {
     }
 
     it('shows the initials of the name, the name and the meta line', () => {
-        const { square, name, meta } = render();
-        expect(square.textContent?.trim()).toBe('RB');
-        expect(square.getAttribute('aria-hidden')).toBe('true');
+        const { avatar, name, meta } = render();
+        expect(avatar.textContent?.trim()).toBe('RB');
+        expect(avatar.closest('[aria-hidden="true"]')).not.toBeNull();
         expect(name.textContent).toBe('Release Bot');
         expect(meta.textContent?.trim()).toBe('claude-opus · RuRdesk');
     });
 
     it('prefers the given initials', () => {
-        const { square } = render(host => host.initials.set('RX'));
-        expect(square.textContent?.trim()).toBe('RX');
+        const { avatar } = render(host => host.initials.set('RX'));
+        expect(avatar.textContent?.trim()).toBe('RX');
     });
 
-    it('has a neutral square', () => {
-        const { square } = render();
-        expect(getComputedStyle(square).backgroundColor).toBe(SURFACE_200);
-        expect(square.offsetWidth).toBe(28);
+    it('has the avatar in the colour of the agent', () => {
+        const { avatar } = render();
+        expect(getComputedStyle(avatar).backgroundColor).toBe('rgb(17, 34, 51)');
     });
 
     it('shortens a long name and meta instead of growing over the column', () => {

@@ -2,6 +2,7 @@ package extctx
 
 import (
 	"context"
+	"fmt"
 	"sync"
 
 	"github.com/jackc/pgx/v5"
@@ -104,6 +105,16 @@ func RunInTx(ctx context.Context, pool *pgxpool.Pool, fn func(context.Context) e
 	}
 	hooks.run(detach(ctx))
 	return nil
+}
+
+// RunInReadTx runs fn on one consistent snapshot; the database rejects any write in it.
+func RunInReadTx(ctx context.Context, pool *pgxpool.Pool, fn func(context.Context) error) error {
+	tx, err := pool.BeginTx(ctx, pgx.TxOptions{IsoLevel: pgx.RepeatableRead, AccessMode: pgx.ReadOnly})
+	if err != nil {
+		return fmt.Errorf("beginning read transaction: %w", err)
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+	return fn(WithTx(ctx, tx))
 }
 
 func JoinTx(ctx context.Context, pool *pgxpool.Pool, fn func(context.Context) error) error {

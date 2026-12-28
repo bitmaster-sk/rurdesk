@@ -1,4 +1,13 @@
-<span class="agent-cell__square" aria-hidden="true">{{ shownInitials() }}</span>
+<div aria-hidden="true">
+    <app-avatar
+        [name]="name()"
+        [bgColor]="color()"
+        [manualInitials]="initials()"
+        [height]="1.75"
+        [width]="1.75"
+        [radius]="0.875"
+    />
+</div>
 <div class="agent-cell__lines">
     <div class="agent-cell__name">{{ name() }}</div>
     <div class="agent-cell__meta"><ng-content /></div>

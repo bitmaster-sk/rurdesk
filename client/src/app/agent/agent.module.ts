@@ -3,6 +3,7 @@ import { CommonModule } from '@angular/common';
 import { RouterModule } from '@angular/router';
 import { FormsModule, ReactiveFormsModule } from '@angular/forms';
 import { TranslateModule } from '@ngx-translate/core';
+import { AvatarModule } from '../shared/avatar/avatar.module';
 import { UiModule } from '../ui/ui.module';
 import {
     TablerIconComponent,
@@ -74,6 +75,7 @@ import { AgentWorkComponent } from './components/agent-work/agent-work.component
         ReactiveFormsModule,
         TranslateModule,
         UiModule,
+        AvatarModule,
         TablerIconComponent
     ],
     providers: [

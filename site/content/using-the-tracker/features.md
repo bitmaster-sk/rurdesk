@@ -13,7 +13,7 @@ How to use the platform day to day. For the agent workflow see
 Every page shares one menu on the left. There is no top bar. Phones and tablets
 have [their own navigation](#on-a-phone).
 
-![The left menu: project picker and project links on top, the timer, then Notifications, Messages, Agent chat and the user at the bottom](../../site/assets/img/navigation.png)
+![The left menu: project picker and project links on top, the timer, then the global pages and the user at the bottom](../../site/assets/img/navigation.png)
 
 From top to bottom:
 
@@ -24,14 +24,15 @@ From top to bottom:
 - The **project links**: Overview, Project settings (project owners only), Wiki,
   Releases and the task views Table, Board, Calendar and Gantt.
 - The **running timer**, while one runs (see [The running timer](#the-running-timer)).
-- **Notifications**, **Messages** and **Agent chat**, each with its unread
-  count. They do not depend on the current project.
+- **Notifications**, **Messages**, [**Agents**](../agentic-workflow/agents-overview.md)
+  and **Agent chat**. They do not depend on the current project. All but Agents
+  show an unread count.
 - **You**: your name opens a menu with My page, User settings, Keyboard
   shortcuts, the Administration group (administrators only) and Log out.
 
 Picking another project keeps you in the same section: from the Board of one
-project you land on the Board of the next one. Anywhere else, Messages and
-Agent chat included, you land on the project's Overview.
+project you land on the Board of the next one. Anywhere else, Messages,
+Agents and Agent chat included, you land on the project's Overview.
 
 **Collapse menu** in the menu header, or <kbd>[</kbd>, folds the menu into a
 rail of icons for more room. Each icon names itself in a tooltip on hover and

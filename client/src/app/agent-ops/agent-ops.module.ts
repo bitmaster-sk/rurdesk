@@ -1,0 +1,15 @@
+import { CommonModule } from '@angular/common';
+import { NgModule } from '@angular/core';
+import { TranslateModule } from '@ngx-translate/core';
+import { IconRobot, provideTablerIcons } from '@tabler/icons-angular';
+import { AgentModule } from '../agent/agent.module';
+import { UiModule } from '../ui/ui.module';
+import { AgentOpsRoutingModule } from './agent-ops-routing.module';
+import { AgentsPage } from './pages/agents/agents.page';
+
+@NgModule({
+    declarations: [AgentsPage],
+    imports: [CommonModule, TranslateModule, UiModule, AgentModule, AgentOpsRoutingModule],
+    providers: [provideTablerIcons({ IconRobot })]
+})
+export class AgentOpsModule {}
