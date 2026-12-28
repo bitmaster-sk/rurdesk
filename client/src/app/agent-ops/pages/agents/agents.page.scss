@@ -1,0 +1,70 @@
+.agents__work {
+    display: flex;
+    flex-direction: column;
+    gap: var(--ui-space);
+    min-width: 0;
+}
+
+.agents__toggle {
+    align-self: flex-start;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--ui-color-primary);
+    font: inherit;
+    font-size: var(--font-size-s);
+    cursor: pointer;
+
+    &:hover {
+        text-decoration: underline;
+    }
+}
+
+.agents__hidden-work {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    color: var(--ui-color-text-muted);
+    font-size: var(--font-size-s);
+}
+
+@media (min-width: 769px) {
+    // Without fixed columns a long title widens the table instead of being shortened.
+    .agents {
+        table-layout: fixed;
+
+        td {
+            vertical-align: top;
+        }
+    }
+
+    // The avatar is higher than a line; the name stays level with the first task.
+    .agents__cell {
+        margin-block: calc((1lh - 1.75rem) / 2);
+    }
+
+    .agents__agent {
+        width: 12rem;
+    }
+
+    .agents__state {
+        width: 9rem;
+    }
+}
+
+@media (max-width: 768px) {
+    // The top bar of the phone names the page.
+    .page-header {
+        display: none;
+    }
+
+    .agents__no-work {
+        display: none;
+    }
+
+    // The touch area reaches into the gaps around the text.
+    .agents__toggle {
+        min-height: 44px;
+        margin-block: calc(-1 * var(--ui-space));
+    }
+}

@@ -1,12 +1,12 @@
 import { AgentStage } from 'src/app/agent/model/agent-stage.enum';
 import { AgentChatState } from '../constants/agent-chat-state.enum';
-import { AgentStatusState } from '../constants/agent-status-state.enum';
+import { AgentState } from 'src/app/agent/constants/agent-state.enum';
 import { AgentStatus } from '../model/agent-conversation.model';
 import { AgentChatStatus } from './agent-chat-status.entity';
 
 export abstract class AgentChatStatusConverter {
     // The ids are set only when the owner can read the project the agent works
-    // in; the owner's own turn is busy too and only its stage tells it apart.
+    // in; the owner's own turn is working too and only its stage tells it apart.
     public static toStatus(status: AgentStatus): AgentChatStatus {
         const isIssueReadable = status.idProject !== null && status.idIssuePublic !== null;
         const issue = {
@@ -17,7 +17,7 @@ export abstract class AgentChatStatusConverter {
         };
         const none = { params: {}, idIssuePublic: null, issueLink: null };
         switch (status.state) {
-            case AgentStatusState.Busy:
+            case AgentState.Working:
                 if (status.stage === AgentStage.Chat) {
                     return {
                         state: AgentChatState.Answering,
@@ -33,7 +33,7 @@ export abstract class AgentChatStatusConverter {
                     params: {},
                     ...issue
                 };
-            case AgentStatusState.Queued:
+            case AgentState.Queued:
                 return {
                     state: AgentChatState.Queued,
                     key: isIssueReadable

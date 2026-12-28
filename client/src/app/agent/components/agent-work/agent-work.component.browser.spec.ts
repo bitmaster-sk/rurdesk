@@ -4,6 +4,7 @@ import { RouterModule } from '@angular/router';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import en from 'src/assets/i18n/en.json';
 import { AgentModule } from '../../agent.module';
+import { AgentState } from '../../constants/agent-state.enum';
 import { AgentWorkView } from '../../entity/agent-work.entity';
 import 'src/styles.scss';
 
@@ -62,6 +63,16 @@ describe('AgentWorkComponent (browser)', () => {
 
     function part(name: string): HTMLElement | null {
         return fixture.nativeElement.querySelector(`.agent-work__${name}`);
+    }
+
+    function parts(): (string | undefined)[] {
+        const found: NodeListOf<HTMLElement> =
+            fixture.nativeElement.querySelectorAll('.agent-work__part');
+        return Array.from(found, item => item.textContent?.trim());
+    }
+
+    function separator(name: string): string {
+        return getComputedStyle(part(name) as HTMLElement, '::before').content;
     }
 
     function time(): string | undefined {
@@ -155,6 +166,53 @@ describe('AgentWorkComponent (browser)', () => {
         show({ stage: 'implementation', reason: 'Asks which of the providers to keep' });
         expect(part('stage')?.getBoundingClientRect().width).toBe(width);
         expect(part('reason')?.clientWidth).toBeGreaterThan(0);
+    });
+
+    it('shows the project before the stage', () => {
+        show({ project: 'Web shop' });
+        expect(parts()).toEqual(['Web shop', 'Implementation', '12m 00s']);
+        expect(separator('stage')).toBe('"·"');
+        expect(separator('project')).toBe('none');
+    });
+
+    it('starts the line under the title with the state of the work', () => {
+        show({ project: 'Web shop', state: AgentState.Waiting });
+        expect(parts()).toEqual(['Needs you', 'Web shop', 'Implementation', '12m 00s']);
+        const state = fixture.nativeElement.querySelector('app-agent-state') as HTMLElement;
+        expect(state.classList).toContain('agent-state--waiting');
+        expect(separator('project')).toBe('"·"');
+    });
+
+    it('leaves out the project, state and stage it does not know', () => {
+        show({ project: null, state: null, stage: '', elapsedMs: null });
+        expect(parts()).toEqual([]);
+    });
+
+    it('shortens a long project and keeps the state and the stage whole', () => {
+        show({ stage: 'design', state: AgentState.Waiting, elapsedMs: null });
+        const stage = part('stage')?.getBoundingClientRect().width;
+        show({
+            stage: 'design',
+            state: AgentState.Waiting,
+            elapsedMs: null,
+            project: 'Customer portal of the northern region'
+        });
+        const project = part('project') as HTMLElement;
+        const cell = fixture.nativeElement.querySelector('app-agent-work') as HTMLElement;
+        const state = cell.querySelector('app-agent-state') as HTMLElement;
+        expect(cell.scrollWidth).toBeLessThanOrEqual(220);
+        expect(project.clientWidth).toBeGreaterThan(0);
+        expect(project.scrollWidth).toBeGreaterThan(project.clientWidth);
+        expect(getComputedStyle(project).textOverflow).toBe('ellipsis');
+        expect(part('stage')?.getBoundingClientRect().width).toBeCloseTo(stage ?? 0, 0);
+        expect(state.scrollWidth).toBeLessThanOrEqual(state.clientWidth + 1);
+    });
+
+    it('tells the whole title in a tooltip', () => {
+        show({ title: 'Rewrite the whole notification delivery pipeline' });
+        expect(part('title')?.getAttribute('title')).toBe(
+            'Rewrite the whole notification delivery pipeline'
+        );
     });
 
     it('keeps the timer only while the run is live and on screen', () => {

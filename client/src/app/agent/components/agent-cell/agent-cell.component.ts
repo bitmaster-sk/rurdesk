@@ -1,5 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
-import { Initials } from 'src/app/shared/avatar/initials';
+import { ChangeDetectionStrategy, Component, input } from '@angular/core';
 
 @Component({
     selector: 'app-agent-cell',
@@ -10,10 +9,8 @@ import { Initials } from 'src/app/shared/avatar/initials';
 })
 export class AgentCellComponent {
     public readonly name = input.required<string>();
+    /** Background of the avatar. */
+    public readonly color = input('');
     /** Replaces the initials made from the name. */
-    public readonly initials = input<string>();
-
-    protected readonly shownInitials = computed(
-        () => this.initials() || Initials.fromName(this.name())
-    );
+    public readonly initials = input<string | null>(null);
 }

@@ -2004,6 +2004,25 @@
         "UNLINK": "Unlink",
         "NOT_LINKED": "No change request linked yet."
     },
+    "AGENT_OPS": {
+        "MENU_LABEL": "Agents",
+        "TITLE": "Agents",
+        "COLUMN": {
+            "AGENT": "Agent",
+            "STATE": "State",
+            "WORK": "Current work"
+        },
+        "BUSY": "busy",
+        "MORE": "+{{count}} more",
+        "LESS": "Show less",
+        "UNKNOWN_AGENT": "Agent {{id}}",
+        "EMPTY": {
+            "TITLE": "No agents yet",
+            "TEXT": "Agents show up here once they are members of one of your projects."
+        },
+        "LOAD_FAILED": "The agents could not be loaded.",
+        "RETRY": "Retry"
+    },
     "AGENT_CHAT": {
         "MENU_LABEL": "Agent chat",
         "NEW": "New conversation",

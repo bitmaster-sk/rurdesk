@@ -201,9 +201,11 @@ const AgentRunHeader = "X-Rurdesk-Run"
 // RunTokenLifetime bounds a run token even when its attempt never ends cleanly.
 const RunTokenLifetime = 24 * time.Hour
 
-// States of an agent shown to a user who waits for it.
+// States of an agent. Waiting means waiting for a person; Queued means that the
+// viewer's own chat turn waits for the agent.
 const (
-	AgentStatusIdle   = "idle"
-	AgentStatusBusy   = "busy"
-	AgentStatusQueued = "queued"
+	AgentStateIdle    = "idle"
+	AgentStateWorking = "working"
+	AgentStateWaiting = "waiting"
+	AgentStateQueued  = "queued"
 )

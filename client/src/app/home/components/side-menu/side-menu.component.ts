@@ -57,6 +57,7 @@ export class SideMenuComponent implements OnInit, OnDestroy {
     protected readonly canUpdateProject = this.projectContext.canUpdateProject;
 
     protected readonly isOnMessages = isActive('/message', this.router);
+    protected readonly isOnAgents = isActive('/agents', this.router);
     protected readonly isOnAgentChat = isActive('/agent-chat', this.router);
 
     protected readonly isPhone = inject(UiViewportService).isPhone;

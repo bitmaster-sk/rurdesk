@@ -1544,6 +1544,27 @@ func GetAgentOverviewController() *controller.AgentOverviewController {
 	return instance.(*controller.AgentOverviewController)
 }
 
+func GetAgentFleetRepository() *repository.AgentFleetRepository {
+	instance, _ := di.GetWithNew("agent-fleet-repository", func() (any, error) {
+		return repository.NewAgentFleetRepository(mustDb()), nil
+	})
+	return instance.(*repository.AgentFleetRepository)
+}
+
+func GetFleetReader() *agent.FleetReader {
+	instance, _ := di.GetWithNew("agent-fleet-reader", func() (any, error) {
+		return agent.NewFleetReader(mustDb(), GetAgentFleetRepository()), nil
+	})
+	return instance.(*agent.FleetReader)
+}
+
+func GetAgentFleetController() *controller.AgentFleetController {
+	instance, _ := di.GetWithNew("agent-fleet-controller", func() (any, error) {
+		return controller.NewAgentFleetController(GetFleetReader(), GetAclService()), nil
+	})
+	return instance.(*controller.AgentFleetController)
+}
+
 func GetSkillController() *controller.SkillController {
 	instance, _ := di.GetWithNew("skill-controller", func() (any, error) {
 		return controller.NewSkillController(GetSkillService()), nil
@@ -1720,6 +1741,7 @@ func GetRouter() (*router.Router, error) {
 			GetSkillController(),
 			GetProjectSkillController(),
 			GetAgentOverviewController(),
+			GetAgentFleetController(),
 			appSettingsController,
 			plantUmlController,
 			GetLicenseController(),

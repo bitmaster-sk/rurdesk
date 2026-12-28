@@ -20,6 +20,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   databases in `agent-environment.toml` in the gateway's state volume. The gateway installs
   them when it starts, runs the databases during the implementation stage, and the agent
   finds them ready. A repository can have its own file. Without a file nothing changes.
+- **Agents page** — Agents in the menu lists the agents of all your projects with their
+  state (Needs you, Working, Idle) and current work. An agent with more tasks waiting for
+  a person shows them behind "+n more". Work you may not see is only marked as busy.
 
 ### Changed
 
@@ -35,6 +38,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   MCP tools their arguments, in both agents. The gateway masks the values of its
   `*_TOKEN`, `*_KEY`, `*_SECRET` and `*_PASSWORD` variables before it cuts a long call,
   and sends thinking in batches of at most 256 KB (`THINKING_BATCH_MAX_KB`).
+- **Icon of Agent chat** — it is now a chat bubble; the robot belongs to the new Agents page.
 
 ### Fixed
 

@@ -1,7 +1,7 @@
 import { NgModule } from '@angular/core';
 import { AgentModule } from '../agent/agent.module';
 import { WindowModule } from './window/window.module';
-import { AvatarComponent } from './avatar/avatar.component';
+import { AvatarModule } from './avatar/avatar.module';
 import { UserDropdownComponent } from './user-dropdown/user-dropdown.component';
 import { CoreModule } from '../core/core.module';
 import { FormsModule, ReactiveFormsModule } from '@angular/forms';
@@ -83,7 +83,6 @@ import { MarkdownCodeCopyDirective } from './markdown/markdown-code-copy.directi
 
 @NgModule({
     declarations: [
-        AvatarComponent,
         StateBadgeComponent,
         StateBadgeSelectorComponent,
         SeverityBadgeComponent,
@@ -129,6 +128,7 @@ import { MarkdownCodeCopyDirective } from './markdown/markdown-code-copy.directi
     ],
     imports: [
         AgentModule,
+        AvatarModule,
         CoreModule,
         RouterModule,
         FormsModule,
@@ -170,7 +170,7 @@ import { MarkdownCodeCopyDirective } from './markdown/markdown-code-copy.directi
     exports: [
         UiModule,
         WindowModule,
-        AvatarComponent,
+        AvatarModule,
         StateBadgeComponent,
         StateBadgeSelectorComponent,
         SeverityBadgeComponent,

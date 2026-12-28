@@ -130,6 +130,22 @@ export class UiGalleryPage {
                 reason: 'Asks which of the three payment providers to keep'
             }
         },
+        {
+            name: 'Grace',
+            state: AgentState.Waiting,
+            work: {
+                number: 52,
+                title: 'Export invoices to PDF',
+                link: '/ui',
+                project: 'Customer portal',
+                state: AgentState.Waiting,
+                stages: [],
+                stage: 'design',
+                elapsedMs: null,
+                runningSince: null,
+                reason: null
+            }
+        },
         { name: 'Private agent', state: AgentState.Working, label: 'busy', work: null }
     ];
 

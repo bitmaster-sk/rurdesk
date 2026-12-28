@@ -87,26 +87,25 @@ func (r *AgentOverviewRepository) Load(ctx context.Context, idProject int64) ([]
 // never shows as its current work: conversations are private to their owner.
 func (r *AgentOverviewRepository) applyActive(ctx context.Context, idProject int64, byAgent map[int64]*model.AgentOverview) error {
 	rows, err := extctx.GetDb(ctx, r.pool).Query(ctx, `
-		SELECT t.id_user_agent, t.stage,
-		       CASE WHEN r.kind = $2 THEN 0 ELSE coalesce(r.id_project, 0) END,
-		       i.id_issue_public, rel.name
+		SELECT t.id_user_agent, t.stage, r.kind, r.id_project, i.id_issue_public, rel.name
 		FROM agent.task t
 		JOIN agent.run r ON r.id_run = t.id_run
 		LEFT JOIN issues.issue i ON i.id_issue = r.id_issue
 		LEFT JOIN issues.release rel ON rel.id_release = r.id_release
 		WHERE t.status = $1
-	`, constants.TaskStatusActive, constants.RunKindChat)
+	`, constants.TaskStatusActive)
 	if err != nil {
 		return fmt.Errorf("querying active tasks: %w", err)
 	}
 	defer rows.Close()
 
+	viewer := model.RunViewer{IdsProject: []int64{idProject}}
 	for rows.Next() {
-		var idUserAgent, idRunProject int64
-		var idIssuePublic *int64
+		var idUserAgent int64
+		var idRunProject, idIssuePublic *int64
 		var releaseName *string
-		var stage string
-		if err := rows.Scan(&idUserAgent, &stage, &idRunProject, &idIssuePublic, &releaseName); err != nil {
+		var stage, kind string
+		if err := rows.Scan(&idUserAgent, &stage, &kind, &idRunProject, &idIssuePublic, &releaseName); err != nil {
 			return fmt.Errorf("scanning active task: %w", err)
 		}
 		entry, ok := byAgent[idUserAgent]
@@ -114,7 +113,7 @@ func (r *AgentOverviewRepository) applyActive(ctx context.Context, idProject int
 			continue
 		}
 		entry.IsBusy = true
-		if idRunProject == idProject {
+		if viewer.Access(model.RunSubject{Kind: kind, IdProject: idRunProject}) == model.RunAccessFull {
 			entry.Current = &model.AgentCurrentRun{IdIssuePublic: idIssuePublic, ReleaseName: releaseName, Stage: stage}
 		}
 	}

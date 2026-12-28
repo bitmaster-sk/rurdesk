@@ -68,6 +68,7 @@ class RowLabelLoader implements TranslateLoader {
         return of({
             NOTIFICATION: { TITLE: 'Notifications' },
             HOME: { MESSAGES: 'Messages' },
+            AGENT_OPS: { MENU_LABEL: 'Agents' },
             AGENT_CHAT: { MENU_LABEL: 'Agent chat' }
         });
     }
@@ -268,9 +269,9 @@ describe('SideMenuComponent', () => {
         expect(toggleNotifications).toHaveBeenCalled();
     });
 
-    it('marks Messages or Agent chat as the current page on their routes', async () => {
+    it('marks Messages, Agents or Agent chat as the current page on their routes', async () => {
         const current = (element: HTMLElement): string[] =>
-            ['sidebar-messages', 'agent-chat-menu'].filter(
+            ['sidebar-messages', 'sidebar-agents', 'agent-chat-menu'].filter(
                 id =>
                     element.querySelector(`[data-testid="${id}"]`)?.getAttribute('aria-current') ===
                     'page'
@@ -278,17 +279,38 @@ describe('SideMenuComponent', () => {
 
         expect(current(await render('/message/1/team/view'))).toEqual(['sidebar-messages']);
         TestBed.resetTestingModule();
+        expect(current(await render('/agents'))).toEqual(['sidebar-agents']);
+        TestBed.resetTestingModule();
         expect(current(await render('/agent-chat/5'))).toEqual(['agent-chat-menu']);
         TestBed.resetTestingModule();
         expect(current(await render('/table'))).toEqual([]);
     });
 
-    it('links Messages and Agent chat to their pages', async () => {
+    it('links Messages, Agents and Agent chat to their pages', async () => {
         const element = await render('/table');
 
         expect(href(element, 'sidebar-messages')).toBe('/message');
+        expect(href(element, 'sidebar-agents')).toBe('/agents');
         expect(href(element, 'agent-chat-menu')).toBe('/agent-chat');
         expect(element.querySelector('[aria-haspopup="menu"]')).toBeNull();
+    });
+
+    it('lists Agents between Messages and Agent chat, each with its own icon', async () => {
+        const element = await render('/table');
+        const rows = Array.from(element.querySelectorAll('.navigation.global .link'));
+
+        expect(rows.map(row => row.getAttribute('data-testid'))).toEqual([
+            'sidebar-notifications',
+            'sidebar-messages',
+            'sidebar-agents',
+            'agent-chat-menu'
+        ]);
+        expect(rows.map(row => row.querySelector('tabler-icon')?.getAttribute('icon'))).toEqual([
+            'bell',
+            'message',
+            'robot',
+            'message-chatbot'
+        ]);
     });
 
     it('shows the full menu until the user folds it, on the wiki too', async () => {
@@ -472,6 +494,7 @@ describe('SideMenuComponent', () => {
                 'tracker-control',
                 'sidebar-notifications',
                 'sidebar-messages',
+                'sidebar-agents',
                 'agent-chat-menu',
                 'avatar-trigger'
             ]) {

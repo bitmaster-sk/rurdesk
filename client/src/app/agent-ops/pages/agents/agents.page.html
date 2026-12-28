@@ -1,0 +1,105 @@
+<div class="h-full flex flex-col">
+    <div class="page-header mb-0!">
+        <h2 class="m-0">{{ 'AGENT_OPS.TITLE' | translate }}</h2>
+    </div>
+
+    @switch (store.status()) { @case (AgentFleetStatus.Loading) {
+    <div class="flex justify-center p-4">
+        <ui-loader [size]="32" [ariaLabel]="'UI.LOADING' | translate" />
+    </div>
+    } @case (AgentFleetStatus.Failed) {
+    <ui-empty icon="alert-triangle" role="alert" data-testid="agents-load-failed">
+        {{ 'AGENT_OPS.LOAD_FAILED' | translate }}
+        <ui-button
+            uiEmptyAction
+            [label]="'AGENT_OPS.RETRY' | translate"
+            severity="secondary"
+            size="small"
+            (click)="store.load()"
+        />
+    </ui-empty>
+    } @case (AgentFleetStatus.Ready) { @if (store.rows().length === 0) {
+    <ui-empty icon="robot" [title]="'AGENT_OPS.EMPTY.TITLE' | translate">
+        {{ 'AGENT_OPS.EMPTY.TEXT' | translate }}
+    </ui-empty>
+    } @else {
+    <div class="ui-table-scroll">
+        <table class="ui-table ui-table--stack agents" role="table">
+            <thead role="rowgroup">
+                <tr role="row">
+                    <th scope="col" role="columnheader" class="agents__agent">
+                        {{ 'AGENT_OPS.COLUMN.AGENT' | translate }}
+                    </th>
+                    <th scope="col" role="columnheader" class="agents__state">
+                        {{ 'AGENT_OPS.COLUMN.STATE' | translate }}
+                    </th>
+                    <th scope="col" role="columnheader">
+                        {{ 'AGENT_OPS.COLUMN.WORK' | translate }}
+                    </th>
+                </tr>
+            </thead>
+            <tbody role="rowgroup">
+                @for (row of store.rows(); track row.idUserAgent) {
+                <tr role="row">
+                    <td role="cell" class="ui-cell-main">
+                        <app-agent-cell
+                            class="agents__cell"
+                            [color]="row.avatarColor"
+                            [initials]="row.avatarInitials"
+                            [name]="
+                                                row.name ??
+                                                ('AGENT_OPS.UNKNOWN_AGENT'
+                                                    | translate: { id: row.idUserAgent })
+                                            "
+                        />
+                    </td>
+                    <td role="cell">
+                        <app-agent-state
+                            [state]="row.state"
+                            [label]="
+                                                row.stateLabel
+                                                    ? (row.stateLabel | translate)
+                                                    : undefined
+                                            "
+                        />
+                    </td>
+                    <td role="cell" class="ui-cell-full" [class.agents__no-work]="!hasWork(row)">
+                        <ng-container *ngTemplateOutlet="work; context: { $implicit: row }" />
+                    </td>
+                </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+    } } }
+</div>
+
+<ng-template #work let-row>
+    @if (hasWork(row)) {
+    <div class="agents__work">
+        @for (item of shownWaiting(row); track $index) {
+        <app-agent-work [work]="item" />
+        } @if (row.waiting.length > 1) {
+        <button
+            type="button"
+            class="agents__toggle"
+            [attr.aria-expanded]="isExpanded(row)"
+            data-testid="agents-toggle"
+            (click)="onToggle(row)"
+        >
+            @if (isExpanded(row)) { {{ 'AGENT_OPS.LESS' | translate }} } @else { {{ 'AGENT_OPS.MORE'
+            | translate: { count: row.waiting.length - 1 } }} }
+        </button>
+        } @if (row.working) {
+        <app-agent-work [work]="row.working" />
+        } @else if (row.isHiddenWork) {
+        <div class="agents__hidden-work" data-testid="agents-hidden-work">
+            <app-agent-state [state]="AgentState.Working" />
+            <span>· {{ 'AGENT_OPS.BUSY' | translate }}</span>
+        </div>
+        }
+    </div>
+    } @else {
+    <app-agent-work [work]="null" />
+    }
+</ng-template>

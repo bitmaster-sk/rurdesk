@@ -43,6 +43,11 @@ const routes: Routes = [
                     import('../agent-chat/agent-chat.module').then(m => m.AgentChatModule)
             },
             {
+                path: 'agents',
+                loadChildren: () =>
+                    import('../agent-ops/agent-ops.module').then(m => m.AgentOpsModule)
+            },
+            {
                 path: 'admin',
                 loadChildren: () => import('../admin/admin.module').then(m => m.AdminModule)
             },

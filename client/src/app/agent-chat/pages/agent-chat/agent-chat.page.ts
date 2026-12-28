@@ -30,7 +30,7 @@ import { AgentConversationApi } from '../../api/agent-conversation.api.service';
 import { AgentStage } from 'src/app/agent/model/agent-stage.enum';
 import { AgentConversationAuthor } from '../../constants/agent-conversation-author.enum';
 import { AgentConversationMessageKind } from '../../constants/agent-conversation-message-kind.enum';
-import { AgentStatusState } from '../../constants/agent-status-state.enum';
+import { AgentState } from 'src/app/agent/constants/agent-state.enum';
 import { AgentChatEntry } from '../../entity/agent-chat-entry.entity';
 import { AgentConversationMessageConverter } from '../../entity/agent-conversation-message.converter';
 import { LiveThinking } from '../../entity/live-thinking.entity';
@@ -130,7 +130,7 @@ export class AgentChatPage implements OnInit {
     // The owner's own turn is the only busy state with the chat stage.
     protected readonly isAnswering = computed(() => {
         const status = this.detail()?.agentStatus;
-        return status?.state === AgentStatusState.Busy && status.stage === AgentStage.Chat;
+        return status?.state === AgentState.Working && status.stage === AgentStage.Chat;
     });
 
     // The running turn's task, so the live block replays it from the first batch.
@@ -139,7 +139,7 @@ export class AgentChatPage implements OnInit {
     );
 
     private readonly isTurnUnderway = computed(
-        () => this.detail()?.agentStatus.state === AgentStatusState.Queued || this.isAnswering()
+        () => this.detail()?.agentStatus.state === AgentState.Queued || this.isAnswering()
     );
 
     // Only the newest line can be retried, and only while no turn is under way.
@@ -667,7 +667,7 @@ export class AgentChatPage implements OnInit {
         this.detail.set(detail);
         this.linkScope.idProject.set(detail.conversation.idProject);
         if (
-            detail.agentStatus.state !== AgentStatusState.Busy ||
+            detail.agentStatus.state !== AgentState.Working ||
             detail.agentStatus.stage !== AgentStage.Chat
         ) {
             this.idTaskStreaming.set(null);

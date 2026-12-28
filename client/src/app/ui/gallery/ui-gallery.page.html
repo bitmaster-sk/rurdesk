@@ -1534,7 +1534,9 @@
                 @for (row of agentRows; track row.name) {
                 <tr>
                     <td>
-                        <app-agent-cell [name]="row.name">claude-opus · RuRdesk</app-agent-cell>
+                        <app-agent-cell [name]="row.name" color="#7c5cbf">
+                            claude-opus · RuRdesk
+                        </app-agent-cell>
                     </td>
                     <td><app-agent-state [state]="row.state" [label]="row.label" /></td>
                     <td><app-agent-work [work]="row.work" /></td>

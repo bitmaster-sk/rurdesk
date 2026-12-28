@@ -41,7 +41,7 @@
         [class.tab--active]="tab() === MobileTab.AgentChat"
         [attr.aria-current]="tab() === MobileTab.AgentChat ? 'page' : null"
     >
-        <tabler-icon icon="robot" [size]="22" />
+        <tabler-icon icon="message-chatbot" [size]="22" />
         <span class="label">{{ 'AGENT_CHAT.MENU_LABEL' | translate }}</span>
         @if (agentChatBadge(); as badge) {
             <span class="count">{{ badge }}</span>

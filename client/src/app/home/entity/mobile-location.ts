@@ -23,6 +23,7 @@ const SECTIONS: Section[] = [
     { pattern: /^\/project\/\d+\/issue\b/, tab: MobileTab.Tasks, titleKey: 'HOME.TASKS' },
     { pattern: /^\/project\/\d+\/wiki\b/, tab: MobileTab.Wiki, titleKey: 'HOME.WIKI' },
     { pattern: /^\/message\b/, tab: MobileTab.Messages, titleKey: 'HOME.MESSAGES' },
+    { pattern: /^\/agents\b/, tab: MobileTab.More, titleKey: 'AGENT_OPS.MENU_LABEL' },
     { pattern: /^\/agent-chat\b/, tab: MobileTab.AgentChat, titleKey: 'AGENT_CHAT.MENU_LABEL' },
     { pattern: /^\/project\/\d+\/release\b/, tab: MobileTab.More, titleKey: 'HOME.RELEASES' },
     { pattern: /^\/project\/\d+\/settings\b/, tab: MobileTab.More, titleKey: 'PROJECT.SETTINGS' },

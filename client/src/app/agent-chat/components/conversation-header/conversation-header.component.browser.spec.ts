@@ -29,7 +29,7 @@ import { AgentConversationSettings } from '../../model/agent-conversation.model'
 import { ChatModelSettingsComponent } from '../chat-model-settings/chat-model-settings.component';
 import { UiModule } from '../../../ui/ui.module';
 import { ConversationHeaderComponent } from './conversation-header.component';
-import { AgentStatusState } from '../../constants/agent-status-state.enum';
+import { AgentState } from 'src/app/agent/constants/agent-state.enum';
 // The real ui-side-panel-show takes no box only with its global style, not loaded by the test setup.
 import 'src/app/ui/components/side-panel/components/side-panel-show/side-panel-show.styles.scss';
 
@@ -70,7 +70,7 @@ function detail(overrides: {
                   ],
         agent: Fixtures.agent({ idUser: 9, name: 'Agent 003' }),
         agentStatus: {
-            state: AgentStatusState.Idle,
+            state: AgentState.Idle,
             idIssuePublic: null,
             idProject: null,
             stage: null,
@@ -220,7 +220,7 @@ describe('ConversationHeaderComponent (browser)', () => {
     });
 
     it('says the agent is answering while this conversation runs', () => {
-        const host = render(detail({ status: { state: AgentStatusState.Busy, stage: 'chat' } }));
+        const host = render(detail({ status: { state: AgentState.Working, stage: 'chat' } }));
 
         expect(status(host)).toBe('Answering you…');
     });
@@ -229,7 +229,7 @@ describe('ConversationHeaderComponent (browser)', () => {
         const host = render(
             detail({
                 status: {
-                    state: AgentStatusState.Busy,
+                    state: AgentState.Working,
                     stage: 'implementation',
                     idProject: 7,
                     idIssuePublic: 42
@@ -243,16 +243,14 @@ describe('ConversationHeaderComponent (browser)', () => {
     });
 
     it('only says the agent is busy when the issue is not readable', () => {
-        const host = render(detail({ status: { state: AgentStatusState.Busy } }));
+        const host = render(detail({ status: { state: AgentState.Working } }));
 
         expect(status(host)).toBe('Working on another task');
         expect(issueLink(host)).toBeNull();
     });
 
     it('shows the queue position of a waiting turn', () => {
-        const host = render(
-            detail({ status: { state: AgentStatusState.Queued, queuePosition: 2 } })
-        );
+        const host = render(detail({ status: { state: AgentState.Queued, queuePosition: 2 } }));
 
         expect(status(host)).toBe('Queued, position 2');
         expect(issueLink(host)).toBeNull();
@@ -262,7 +260,7 @@ describe('ConversationHeaderComponent (browser)', () => {
         const host = render(
             detail({
                 status: {
-                    state: AgentStatusState.Queued,
+                    state: AgentState.Queued,
                     queuePosition: 1,
                     idProject: 7,
                     idIssuePublic: 42
@@ -481,18 +479,14 @@ describe('ConversationHeaderComponent (browser)', () => {
         });
 
         it('disables the model with a hint while the agent is answering', async () => {
-            await renderSettled(
-                detail({ status: { state: AgentStatusState.Busy, stage: 'chat' } })
-            );
+            await renderSettled(detail({ status: { state: AgentState.Working, stage: 'chat' } }));
 
             expect(picker('chat-model-select').isDisabled).toBe(true);
             expect(lockHint()).toBe('AGENT_CHAT.SETTINGS_LOCKED');
         });
 
         it('lets the owner change it while the turn waits in the queue', async () => {
-            await renderSettled(
-                detail({ status: { state: AgentStatusState.Queued, queuePosition: 2 } })
-            );
+            await renderSettled(detail({ status: { state: AgentState.Queued, queuePosition: 2 } }));
 
             expect(picker('chat-model-select').isDisabled).toBe(false);
             expect(lockHint()).toBe('');
@@ -627,7 +621,7 @@ describe('ConversationHeaderComponent (browser)', () => {
             const host = render(
                 detail({
                     status: {
-                        state: AgentStatusState.Busy,
+                        state: AgentState.Working,
                         stage: 'implementation',
                         idProject: 7,
                         idIssuePublic: 42
@@ -693,7 +687,7 @@ describe('ConversationHeaderComponent (browser)', () => {
 
         it('locks the model in the panel while the agent answers', async () => {
             const host = await renderSettled(
-                detail({ status: { state: AgentStatusState.Busy, stage: 'chat' } })
+                detail({ status: { state: AgentState.Working, stage: 'chat' } })
             );
             await openSettings(host);
 

@@ -432,7 +432,7 @@ func (s *AgentConversationApiSuite) TestDetail_ListsProjectsAgentAndStats() {
 	}, detail.Projects)
 	s.Require().NotNil(detail.Agent)
 	s.Equal(s.Agent, detail.Agent.IdUser)
-	s.Equal(constants.AgentStatusIdle, detail.AgentStatus.State)
+	s.Equal(constants.AgentStateIdle, detail.AgentStatus.State)
 	s.Require().NotNil(detail.Stats, "a conversation without a run has empty stats")
 	s.Zero(detail.Stats.TotalTokensUsed)
 
@@ -445,7 +445,7 @@ func (s *AgentConversationApiSuite) TestAgentStatus_HidesIssueOfUnreadableProjec
 	s.startIssueStage(s.P2)
 
 	status := s.detail(conv).AgentStatus
-	s.Equal(constants.AgentStatusBusy, status.State)
+	s.Equal(constants.AgentStateWorking, status.State)
 	s.Nil(status.IdIssuePublic, "the owner cannot read P2 (Decision 6)")
 	s.Nil(status.IdProject)
 	s.Nil(status.Stage)
@@ -454,7 +454,7 @@ func (s *AgentConversationApiSuite) TestAgentStatus_HidesIssueOfUnreadableProjec
 	otherConv := s.create(ptr(s.P1), s.OtherToken)
 	otherDetail := &model.AgentConversationDetail{}
 	s.call("GET", s.url(otherConv.IdConversation, ""), "", s.OtherToken, http.StatusOK, otherDetail)
-	s.Equal(constants.AgentStatusBusy, otherDetail.AgentStatus.State)
+	s.Equal(constants.AgentStateWorking, otherDetail.AgentStatus.State)
 	s.Require().NotNil(otherDetail.AgentStatus.IdProject)
 	s.Equal(s.P2, *otherDetail.AgentStatus.IdProject)
 	s.NotNil(otherDetail.AgentStatus.IdIssuePublic)
@@ -465,7 +465,7 @@ func (s *AgentConversationApiSuite) TestAgentStatus_ShowsReadableIssueAndQueuePo
 	busy := s.startIssueStage(s.P1)
 
 	status := s.detail(conv).AgentStatus
-	s.Equal(constants.AgentStatusBusy, status.State)
+	s.Equal(constants.AgentStateWorking, status.State)
 	s.Require().NotNil(status.IdIssuePublic)
 	s.Equal(busy.IdIssuePublic, *status.IdIssuePublic)
 	s.Require().NotNil(status.IdProject)
@@ -479,7 +479,7 @@ func (s *AgentConversationApiSuite) TestAgentStatus_ShowsReadableIssueAndQueuePo
 	s.post(otherConv, "me first", s.OtherToken)
 	s.post(conv, "are you free?", s.OwnerToken)
 	status = s.detail(conv).AgentStatus
-	s.Equal(constants.AgentStatusQueued, status.State)
+	s.Equal(constants.AgentStateQueued, status.State)
 	s.Require().NotNil(status.QueuePosition)
 	s.Equal(2, *status.QueuePosition)
 	s.Require().NotNil(status.IdIssuePublic, "the stage it waits for is readable")
@@ -494,14 +494,14 @@ func (s *AgentConversationApiSuite) TestAgentStatus_OtherUsersChatShowsBusyOnly(
 
 	conv := s.create(ptr(s.P1), s.OwnerToken)
 	status := s.detail(conv).AgentStatus
-	s.Equal(constants.AgentStatusBusy, status.State)
+	s.Equal(constants.AgentStateWorking, status.State)
 	s.Nil(status.IdIssuePublic, "a chat is private to its owner")
 	s.Nil(status.IdProject)
 	s.Nil(status.Stage)
 
 	ownDetail := &model.AgentConversationDetail{}
 	s.call("GET", s.url(otherConv.IdConversation, ""), "", s.OtherToken, http.StatusOK, ownDetail)
-	s.Equal(constants.AgentStatusBusy, ownDetail.AgentStatus.State)
+	s.Equal(constants.AgentStateWorking, ownDetail.AgentStatus.State)
 	s.Require().NotNil(ownDetail.AgentStatus.Stage, "the chat's own turn is running")
 	s.Equal(constants.StageChat, *ownDetail.AgentStatus.Stage)
 	s.Nil(ownDetail.AgentStatus.IdIssuePublic)
