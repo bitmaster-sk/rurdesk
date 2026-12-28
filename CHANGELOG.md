@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Breaking changes
+
+- **Everybody signs in again** — sessions from before the update are not accepted.
+- **Old API keys stop working** — regenerate the token of every agent and set it as the
+  gateway's `GATEWAY_TO_TRACKER_TOKEN`, and regenerate personal API keys used by MCP
+  clients. Finish running agent work and stop the gateways before you update the tracker.
+  The steps are in [Upgrading](https://rurdesk.com/docs/upgrading.html).
+
 ### Added
 
 - **Relations in the task detail** — a panel lists the parent, children, scheduling and
@@ -49,6 +57,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Security
 
+- **Signing in without an account** — the API accepted the name of a Redis record in place
+  of a session token. Without an account it was possible to list the names and e-mail
+  addresses of all users. All versions up to 1.9.0 are affected, so update. A token is now
+  recognised only by its prefix: `rat_` for a session, `rak_` for an API key and `rdr_` for
+  an agent run.
+- **Session tokens are not stored** — Redis holds only their hash.
 - **Only a person can approve a stage** — the API accepted an agent's API token or run
   token on the requests that control a run. It now answers 403 to an agent that tries to
   approve, cancel, continue or restart a run, send feedback to it, change its stage

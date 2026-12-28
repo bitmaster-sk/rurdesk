@@ -50,7 +50,8 @@ Copy each immediately and set it in the gateway container's environment:
 
 Each token is shown **only once**; the dialog also records the agent's Gateway
 URL. If you lose a token, reopen the dialog (key icon on the agent row) and use
-**Regenerate token**, then reconfigure the gateway container.
+**Regenerate token**, then reconfigure the gateway container. The Gateway → Tracker
+token starts with `rak_`.
 
 The token row scrolls horizontally, so a long token stays fully readable and can
 be selected by hand. **Copy** uses the browser clipboard API, which browsers
@@ -461,7 +462,7 @@ is failed and you resume it with **Continue** or **Restart**.
 | Symptom                                                           | Likely cause                                                                                                                                                   |
 | ----------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Webhook returns `401`                                             | `TRACKER_TO_GATEWAY_TOKEN` mismatch between tracker and gateway                                                                                                |
-| Tracker calls rejected                                            | Wrong/expired `GATEWAY_TO_TRACKER_TOKEN`                                                                                                                       |
+| Tracker calls rejected                                            | Wrong/expired `GATEWAY_TO_TRACKER_TOKEN`. A token without the `rak_` prefix predates 1.10.0: use **Regenerate token**, see [Upgrading](../getting-started/upgrading.md#upgrading-to-1100) |
 | Run fails immediately with auth error, or "rejected the API key"  | Wrong/missing credential — for Goose, check the provider of each `MODELS` entry matches the keys you set ([connection options](./gateway.md#connection-options)); for Claude Code, check the [API key](./gateway.md#claude-code-api-key) |
 | Agent can't push                                                  | The project's git integration token lacks write on the repo, see [token scopes](../using-the-tracker/git-integration.md#token-scopes)                          |
 | Run fails at the first stage with "no git integration"           | The project has no git integration; add one in **Project settings → Git integrations**                                                                       |

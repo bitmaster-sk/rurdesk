@@ -1638,8 +1638,7 @@ func GetRouter() (*router.Router, error) {
 			return nil, err
 		}
 
-		cache, err := GetCache()
-		if err != nil {
+		if _, err := GetCache(); err != nil {
 			return nil, err
 		}
 
@@ -1696,7 +1695,7 @@ func GetRouter() (*router.Router, error) {
 		return router.New(
 			GetHttpServer(),
 			GetBaseLogger(),
-			cache,
+			GetUserService(),
 			GetApiKeyService(),
 			GetRunTokenAuth(),
 			GetUserController(),

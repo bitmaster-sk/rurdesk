@@ -22,7 +22,7 @@ test.describe('user api keys', () => {
     // Scenario:
     // - open user settings as a user with no keys and assert the empty state, not a table
     // - create a key named "laptop"
-    // - assert the raw value is revealed once and looks like a 64-character hex key
+    // - assert the raw value is revealed once and has the rak_ key format
     // - assert the key appears as a table row and the raw value is NOT in the table
     // - assert the counter moved to 1
     test('creates a key and reveals its raw value exactly once', async ({
@@ -34,7 +34,7 @@ test.describe('user api keys', () => {
         await expect(page.getByTestId('user-api-key-empty')).toBeVisible();
 
         const rawKey = await Interaction.createUserApiKey(page, 'laptop');
-        expect(rawKey).toMatch(/^[0-9a-f]{64}$/);
+        expect(rawKey).toMatch(/^rak_[0-9a-f]{64}$/);
 
         const table = page.getByTestId('user-api-key-table');
         await expect(table).toContainText('laptop');

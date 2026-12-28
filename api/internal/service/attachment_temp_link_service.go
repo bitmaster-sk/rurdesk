@@ -30,8 +30,7 @@ const (
 	attachmentTempLinkKindDown   = "download"
 	attachmentTempLinkKindUp     = "upload"
 	attachmentLocalNameMaxRunes  = 100
-	// attachmentTempLinkValuePrefix keeps a temp link value from decoding as JSON: the auth middleware
-	// reads any Redis key a bearer names as a session, and a temp link's key is computable from its token.
+	// attachmentTempLinkValuePrefix keeps a temp link value from decoding as the JSON of another record.
 	attachmentTempLinkValuePrefix = "attachment-temp-link-v1:"
 )
 

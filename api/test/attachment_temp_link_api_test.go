@@ -235,7 +235,7 @@ func (s *AttachmentTempLinkApiSuite) TestTempLinkKey_IsNoSession() {
 
 	res := Request(s.T(), s.App, http.MethodGet, "/api/private/user", "", key)
 	readBody(s.T(), res)
-	s.Contains([]int{http.StatusUnauthorized, http.StatusServiceUnavailable}, res.StatusCode)
+	s.Equal(http.StatusUnauthorized, res.StatusCode)
 }
 
 // A file name is stored with the temp link; an oversize request is refused and a long name is cut

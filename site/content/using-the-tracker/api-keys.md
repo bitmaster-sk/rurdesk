@@ -28,6 +28,10 @@ The raw key is shown **once**, right after creation. Copy it then — the tracke
 only a hash and cannot show it again. If you lose it, regenerate the key or create a
 new one.
 
+A key starts with `rak_`, followed by 64 hexadecimal characters. Keys created before
+1.10.0 have no prefix and no longer work: click **Regenerate** on such a key and put the
+new value into the client.
+
 On a phone the name and expiry fields stack above the **Create key** button, and the key
 list scrolls sideways on its own — every column and its regenerate/revoke actions stay
 reachable by swiping the list, without widening the page.

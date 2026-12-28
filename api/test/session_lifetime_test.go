@@ -10,6 +10,7 @@ import (
 	"github.com/bitmaster-sk/rurdesk/api/internal/constants"
 	"github.com/bitmaster-sk/rurdesk/api/internal/injector"
 	"github.com/bitmaster-sk/rurdesk/api/internal/issue"
+	"github.com/bitmaster-sk/rurdesk/api/internal/service"
 	"github.com/stretchr/testify/suite"
 )
 
@@ -68,14 +69,14 @@ func (s *SessionLifetimeSuite) sessionIndexKey() string {
 }
 
 func (s *SessionLifetimeSuite) Test_Login_DefaultsToShortSession() {
-	ttl := s.ttl(s.login(false))
+	ttl := s.ttl(service.SessionKey(s.login(false)))
 
 	s.Greater(ttl, constants.SessionLifetime.Seconds()-60)
 	s.LessOrEqual(ttl, constants.SessionLifetime.Seconds())
 }
 
 func (s *SessionLifetimeSuite) Test_Login_WithExtendedLifetime_LastsLonger() {
-	ttl := s.ttl(s.login(true))
+	ttl := s.ttl(service.SessionKey(s.login(true)))
 
 	s.Greater(ttl, constants.SessionLifetime.Seconds(),
 		"an extended session must outlive the default one")
@@ -89,7 +90,7 @@ func (s *SessionLifetimeSuite) Test_UpdatingProfile_KeepsExtendedSessionAlive() 
 	res := Request(s.T(), s.App, "PATCH", "/api/private/user", `{"name":"renamed tester"}`, token)
 	s.Require().Equal(http.StatusOK, res.StatusCode)
 
-	s.Greater(s.ttl(token), constants.SessionLifetime.Seconds(),
+	s.Greater(s.ttl(service.SessionKey(token)), constants.SessionLifetime.Seconds(),
 		"updating the profile must not shorten an extended session")
 }
 

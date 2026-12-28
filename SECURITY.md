@@ -38,7 +38,7 @@ These are intentional and documented, so you do not need to report them — but 
 report a concrete exploit that builds on one.
 
 - **Session tokens live in `localStorage`.** They are opaque random values
-  resolved against Redis, not signed JWTs, and are deliberately not mirrored into
+  (`rat_…`) resolved against Redis, which holds only their hash, not signed JWTs, and are deliberately not mirrored into
   a cookie: the WebSocket needs to read the token, and an earlier cookie copy
   drifted out of sync and broke reconnects. The trade-off is that an XSS on the
   origin can read a session, so the client treats XSS as the boundary to defend.

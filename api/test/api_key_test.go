@@ -77,7 +77,8 @@ func (s *ApiKeySuite) Test_Regenerate_RotatesKey() {
 	s.Require().Equal(http.StatusOK, res.StatusCode)
 	var out model.CreateApiKeyRes
 	s.Require().NoError(json.NewDecoder(res.Body).Decode(&out))
-	s.NotEmpty(out.RawKey)
+	s.Regexp(rawApiKeyPattern, oldRaw)
+	s.Regexp(rawApiKeyPattern, out.RawKey)
 	s.NotEqual(oldRaw, out.RawKey)
 
 	// Old key stops working immediately; the new one authenticates.

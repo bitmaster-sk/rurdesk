@@ -14,6 +14,7 @@ import (
 
 	"github.com/bitmaster-sk/rurdesk/api/internal/issue"
 	"github.com/bitmaster-sk/rurdesk/api/internal/model"
+	"github.com/bitmaster-sk/rurdesk/api/internal/service"
 	"github.com/stretchr/testify/suite"
 )
 
@@ -48,7 +49,7 @@ func (s *AgentThinkingSuite) SetupSuite() {
 	_, err := s.App.Pool.Exec(context.Background(),
 		"UPDATE users.user SET is_agent = TRUE WHERE id_user = $1", s.AgentUserID)
 	s.Require().NoError(err)
-	s.App.Cache.Del(context.Background(), agentToken)
+	s.App.Cache.Del(context.Background(), service.SessionKey(agentToken))
 
 	keyRes := Request(s.T(), s.App, "POST",
 		fmt.Sprintf("/api/private/admin/user/%d/api-key", s.AgentUserID),

@@ -15,6 +15,7 @@ import (
 	"github.com/bitmaster-sk/rurdesk/api/internal/injector"
 	"github.com/bitmaster-sk/rurdesk/api/internal/issue"
 	"github.com/bitmaster-sk/rurdesk/api/internal/model"
+	"github.com/bitmaster-sk/rurdesk/api/internal/service"
 	"github.com/stretchr/testify/suite"
 )
 
@@ -62,7 +63,7 @@ func (s *MergePollerSuite) SetupSuite() {
 	_, err := s.App.Pool.Exec(context.Background(),
 		"UPDATE users.user SET is_agent = TRUE WHERE id_user = $1", s.AgentUserID)
 	s.Require().NoError(err)
-	s.App.Cache.Del(context.Background(), s.AgentToken)
+	s.App.Cache.Del(context.Background(), service.SessionKey(s.AgentToken))
 
 	prjRes := Request(s.T(), s.App, "POST", "/api/private/project",
 		`{"name":"merge-poller-test-project","color":"#334455"}`, s.Token)

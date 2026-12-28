@@ -154,7 +154,7 @@ async function readTokens(page) {
         .catch(() => []);
     const seen = [],
         push = (s) =>
-            (String(s).match(/[a-f0-9]{40,}/g) || []).forEach((t) => {
+            (String(s).match(/(?:rak_)?[a-f0-9]{40,}/g) || []).forEach((t) => {
                 if (!seen.includes(t)) seen.push(t);
             });
     push(text);

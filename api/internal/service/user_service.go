@@ -2,6 +2,7 @@ package service
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"slices"
@@ -15,7 +16,6 @@ import (
 	"github.com/bitmaster-sk/rurdesk/api/internal/password"
 	"github.com/bitmaster-sk/rurdesk/api/internal/repository"
 	"github.com/go-redis/redis/v8"
-	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
@@ -129,14 +129,18 @@ func (s *UserService) CreateSession(ctx context.Context, user *model.User, isExt
 	if err := s.userRepo.TouchLastLogin(ctx, user.IdUser); err != nil {
 		return "", err
 	}
-	token := uuid.New().String()
-	if err := s.cache.Set(ctx, token, user, lifetime).Err(); err != nil {
+	token, err := newToken(extctx.SessionTokenPrefix)
+	if err != nil {
+		return "", fmt.Errorf("generating session token: %w", err)
+	}
+	sessionKey := SessionKey(token)
+	if err := s.cache.Set(ctx, sessionKey, user, lifetime).Err(); err != nil {
 		return "", err
 	}
 	// Index the session under the user so demote/delete can invalidate it. Stale
-	// members (logged-out or expired tokens) are harmless — deleting them is a no-op.
+	// members (logged-out or expired sessions) are harmless — deleting them is a no-op.
 	idxKey := sessionIndexKey(user.IdUser)
-	if err := s.cache.SAdd(ctx, idxKey, token).Err(); err != nil {
+	if err := s.cache.SAdd(ctx, idxKey, sessionKey).Err(); err != nil {
 		return "", err
 	}
 	if err := s.extendSessionIndexExpiry(ctx, idxKey, lifetime); err != nil {
@@ -156,8 +160,25 @@ func (s *UserService) extendSessionIndexExpiry(ctx context.Context, idxKey strin
 	return s.cache.Expire(ctx, idxKey, lifetime).Err()
 }
 
+// LookupUserSession returns the user of a session, or nil when the token has no usable session.
+// An error means that the lookup itself failed.
+func (s *UserService) LookupUserSession(ctx context.Context, rawToken string) (*model.User, error) {
+	payload, err := s.cache.Get(ctx, SessionKey(rawToken)).Bytes()
+	if errors.Is(err, redis.Nil) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, fmt.Errorf("loading session: %w", err)
+	}
+	var user model.User
+	if err := json.Unmarshal(payload, &user); err != nil || user.IdUser == 0 {
+		return nil, nil
+	}
+	return &user, nil
+}
+
 func (s *UserService) Logout(ctx context.Context, token string) error {
-	return s.cache.Del(ctx, token).Err()
+	return s.cache.Del(ctx, SessionKey(token)).Err()
 }
 
 func (s *UserService) Update(ctx context.Context, token string, user model.User, name, colorAvatarBg string) error {
@@ -169,7 +190,8 @@ func (s *UserService) Update(ctx context.Context, token string, user model.User,
 	}
 	user.Name = name
 	user.ColorAvatarBg = colorAvatarBg
-	return s.cache.Set(ctx, token, &user, redis.KeepTTL).Err()
+	// Only an existing session is refreshed: an API key has none, and a concurrent logout must stay final.
+	return s.cache.SetXX(ctx, SessionKey(token), &user, redis.KeepTTL).Err()
 }
 
 // ChangePassword verifies the current password and replaces it, then invalidates every
@@ -213,12 +235,12 @@ func (s *UserService) SetPassword(ctx context.Context, idUser int64, plain, keep
 // aren't covered — they expire naturally.
 func (s *UserService) InvalidateUserSessions(ctx context.Context, idUser int64) error {
 	idxKey := sessionIndexKey(idUser)
-	tokens, err := s.cache.SMembers(ctx, idxKey).Result()
+	sessionKeys, err := s.cache.SMembers(ctx, idxKey).Result()
 	if err != nil {
 		return err
 	}
-	if len(tokens) > 0 {
-		if err := s.cache.Del(ctx, tokens...).Err(); err != nil {
+	if len(sessionKeys) > 0 {
+		if err := s.cache.Del(ctx, sessionKeys...).Err(); err != nil {
 			return err
 		}
 	}
@@ -230,16 +252,17 @@ func (s *UserService) InvalidateUserSessions(ctx context.Context, idUser int64) 
 // session survives, all others are booted. An empty keepToken invalidates every session.
 func (s *UserService) InvalidateUserSessionsExcept(ctx context.Context, idUser int64, keepToken string) error {
 	idxKey := sessionIndexKey(idUser)
-	tokens, err := s.cache.SMembers(ctx, idxKey).Result()
+	sessionKeys, err := s.cache.SMembers(ctx, idxKey).Result()
 	if err != nil {
 		return err
 	}
-	toDelete := make([]string, 0, len(tokens))
-	members := make([]any, 0, len(tokens))
-	for _, token := range tokens {
-		if token != keepToken {
-			toDelete = append(toDelete, token)
-			members = append(members, token)
+	toDelete := make([]string, 0, len(sessionKeys))
+	members := make([]any, 0, len(sessionKeys))
+	keepKey := SessionKey(keepToken)
+	for _, sessionKey := range sessionKeys {
+		if sessionKey != keepKey {
+			toDelete = append(toDelete, sessionKey)
+			members = append(members, sessionKey)
 		}
 	}
 	if len(toDelete) == 0 {
@@ -253,4 +276,10 @@ func (s *UserService) InvalidateUserSessionsExcept(ctx context.Context, idUser i
 
 func sessionIndexKey(idUser int64) string {
 	return fmt.Sprintf("%s%d", constants.SessionIndexPrefix, idUser)
+}
+
+// SessionKey returns the Redis key of a session. It holds only a hash of the token, so reading Redis
+// reveals no usable token.
+func SessionKey(token string) string {
+	return constants.SessionKeyPrefix + hashToken(token)
 }

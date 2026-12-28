@@ -5,11 +5,13 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"strings"
 	"testing"
 
 	"github.com/bitmaster-sk/rurdesk/api/internal/constants"
 	"github.com/bitmaster-sk/rurdesk/api/internal/issue"
 	"github.com/bitmaster-sk/rurdesk/api/internal/model"
+	"github.com/bitmaster-sk/rurdesk/api/internal/service"
 	"github.com/stretchr/testify/suite"
 )
 
@@ -24,6 +26,8 @@ type UserApiKeySuite struct {
 }
 
 const userApiKeyURL = "/api/private/user/api-key"
+
+const rawApiKeyPattern = `^rak_[0-9a-f]{64}$`
 
 func (s *UserApiKeySuite) SetupSuite() {
 	s.App = Setup(s.T())
@@ -67,7 +71,7 @@ func (s *UserApiKeySuite) list(token string) []model.ApiKey {
 
 func (s *UserApiKeySuite) Test_Create_ReturnsRawKey_ThatAuthenticates() {
 	created := s.create(s.AdminToken, "laptop")
-	s.NotEmpty(created.RawKey)
+	s.Regexp(rawApiKeyPattern, created.RawKey)
 	s.Equal("laptop", created.Name)
 
 	res := Request(s.T(), s.App, "GET", "/api/private/user", "", created.RawKey)
@@ -75,6 +79,18 @@ func (s *UserApiKeySuite) Test_Create_ReturnsRawKey_ThatAuthenticates() {
 	var user model.User
 	s.Require().NoError(json.NewDecoder(res.Body).Decode(&user))
 	s.Equal(s.AdminID, user.IdUser)
+}
+
+func (s *UserApiKeySuite) Test_KeyWithoutPrefix_DoesNotAuthenticate() {
+	created := s.create(s.AdminToken, "pre-prefix")
+	unprefixed := strings.Repeat("0123456789abcdef", 4)
+	_, err := s.App.Pool.Exec(context.Background(),
+		"UPDATE users.api_key SET key_hash = $1 WHERE id_api_key = $2",
+		service.HashApiKey(unprefixed), created.IdApiKey)
+	s.Require().NoError(err)
+
+	s.Equal(http.StatusUnauthorized,
+		Request(s.T(), s.App, "GET", "/api/private/user", "", unprefixed).StatusCode)
 }
 
 func (s *UserApiKeySuite) Test_List_ReturnsOwnTokensOnly() {
@@ -114,6 +130,7 @@ func (s *UserApiKeySuite) Test_Regenerate_RotatesInPlace() {
 	s.Require().Equal(http.StatusOK, res.StatusCode)
 	var rotated model.CreateApiKeyRes
 	s.Require().NoError(json.NewDecoder(res.Body).Decode(&rotated))
+	s.Regexp(rawApiKeyPattern, rotated.RawKey)
 	s.NotEqual(created.RawKey, rotated.RawKey)
 	s.Equal(created.IdApiKey, rotated.IdApiKey)
 
