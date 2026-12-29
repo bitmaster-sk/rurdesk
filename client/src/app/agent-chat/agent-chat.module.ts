@@ -17,6 +17,7 @@ import {
     TablerIconComponent,
     provideTablerIcons
 } from '@tabler/icons-angular';
+import { AgentModule } from '../agent/agent.module';
 import { CoreModule } from '../core/core.module';
 import { MessageModule } from '../message/message.module';
 import { SharedModule } from '../shared/shared.module';
@@ -49,6 +50,7 @@ import { AgentChatPage } from './pages/agent-chat/agent-chat.page';
         // Before MessageModule, whose own routes would otherwise be tried first.
         AgentChatRoutingModule,
         CoreModule,
+        AgentModule,
         SharedModule,
         MessageModule,
         FormsModule,

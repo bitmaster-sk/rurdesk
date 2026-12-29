@@ -590,11 +590,11 @@ func (ctrl *AgentRunController) respondRunStagePlan(c *gin.Context, run *model.A
 
 	res := model.AgentRunStagePlanRes{
 		Stages:            make([]model.AgentRunStagePlanEntry, 0, len(plan.Stages)),
-		AgentModelChoices: gateway.ModelChoices(),
+		AgentModelChoices: ctrl.agentTaskConfig.ModelChoices(gateway),
 		MaxTurnsLimit:     gateway.MaxTurnsLimit,
 	}
 	res.DefaultsByStage = ctrl.agentTaskConfig.GetStageDefaults(gateway)
-	res.ModelsWithoutThinking, err = ctrl.agentTaskConfig.ModelsWithoutThinking(ctx, gateway)
+	res.AgentEffortChoices, err = ctrl.agentTaskConfig.LoadModelEfforts(ctx, gateway)
 	if err != nil {
 		ResponseErr(c, err)
 		return

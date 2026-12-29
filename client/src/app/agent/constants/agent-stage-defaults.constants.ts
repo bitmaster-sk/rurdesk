@@ -11,3 +11,11 @@ export const AGENT_STAGE_DEFAULTS_GROUPS: AgentStageDefaultsGroup[] = [
 export const AGENT_DEFAULT_STAGES: AgentStage[] = AGENT_STAGE_DEFAULTS_GROUPS.flatMap(
     group => group.stages
 );
+
+export const AGENT_CHAT_DEFAULTS_GROUP: AgentStageDefaultsGroup = {
+    label: RUN_KIND_LABELS[RunKindName.Chat],
+    stages: [AgentStage.Chat]
+};
+
+/** Entries that carry an effort but no turn limit. */
+export const AGENT_EFFORT_ONLY_STAGES: AgentStage[] = [AgentStage.Chat, AgentStage.Default];

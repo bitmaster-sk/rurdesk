@@ -47,7 +47,7 @@ func TestBuildAgentTaskConfig(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			taskConfig := taskConfigService.BuildAgentTaskConfig(tt.plan, tt.stage, tt.gateway, nil)
+			taskConfig := taskConfigService.BuildAgentTaskConfig(tt.plan, tt.stage, tt.gateway, model.AgentEffortChoices{})
 
 			assert.Equal(t, tt.wantModel, taskConfig.Model)
 			assert.Equal(t, tt.wantTurns, taskConfig.MaxTurns)
@@ -57,17 +57,14 @@ func TestBuildAgentTaskConfig(t *testing.T) {
 }
 
 func TestBuildAgentTaskConfigEffort(t *testing.T) {
-	store := &fakeStore{data: map[string]string{constants.SettingAgentEffort(constants.StageImplementation): `"medium"`}}
-	settings := NewAppSettingsService(store)
-	require.NoError(t, settings.Load(context.Background()))
-	taskConfigService := NewAgentTaskConfigService(settings, nil, nil)
+	taskConfigService := NewAgentTaskConfigService(NewAppSettingsService(nil), nil, nil)
 	modelDefault := "openai/kimi"
 	agentBrainstormingEffort := constants.EffortHigh
 	gateway := &model.AgentGateway{
 		Models: []string{"openai/kimi", "openai/gpt-4o"}, ModelDefault: &modelDefault,
 		StageDefaults: map[string]model.AgentStageOptions{constants.StageBrainstorming: {Effort: &agentBrainstormingEffort}},
 	}
-	withoutThinking := []string{"openai/gpt-4o"}
+	efforts := model.AgentEffortChoices{EffortsByModel: map[string][]string{"openai/gpt-4o": {}}}
 
 	tests := []struct {
 		name       string
@@ -80,14 +77,13 @@ func TestBuildAgentTaskConfigEffort(t *testing.T) {
 		{"the run choice covers a stage without one", model.AgentStagePlan{Effort: "low"}, constants.StageImplementation, gateway, stringPtr("low")},
 		{"a stage takes the agent default", model.AgentStagePlan{}, constants.StageBrainstorming, gateway, stringPtr("high")},
 		{"the agent default of one stage does not reach another", model.AgentStagePlan{}, constants.StageDesign, gateway, nil},
-		{"implementation takes the settings default when the agent has none", model.AgentStagePlan{}, constants.StageImplementation, gateway, stringPtr("medium")},
 		{"no default anywhere leaves it to the model", model.AgentStagePlan{}, constants.StageDesign, &model.AgentGateway{Models: []string{"openai/kimi"}}, nil},
 		{"a model without thinking gets no effort", model.AgentStagePlan{Model: "openai/gpt-4o", Effort: "max"}, constants.StageDesign, gateway, nil},
-		{"an agent that never reported models still gets the effort", model.AgentStagePlan{}, constants.StageImplementation, &model.AgentGateway{}, stringPtr("medium")},
+		{"an agent that never reported models still gets the effort", model.AgentStagePlan{}, constants.StageBrainstorming, &model.AgentGateway{StageDefaults: gateway.StageDefaults}, stringPtr("high")},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			taskConfig := taskConfigService.BuildAgentTaskConfig(tt.plan, tt.stage, tt.gateway, withoutThinking)
+			taskConfig := taskConfigService.BuildAgentTaskConfig(tt.plan, tt.stage, tt.gateway, efforts)
 
 			assert.Equal(t, tt.wantEffort, taskConfig.Effort)
 		})
@@ -96,7 +92,6 @@ func TestBuildAgentTaskConfigEffort(t *testing.T) {
 
 func TestGetStageDefaultsNamesTheSource(t *testing.T) {
 	store := &fakeStore{data: map[string]string{
-		constants.SettingAgentEffort(constants.StageDesign):         `"low"`,
 		constants.SettingAgentMaxTurns(constants.StageReleaseNotes): "60",
 	}}
 	settings := NewAppSettingsService(store)
@@ -113,22 +108,110 @@ func TestGetStageDefaultsNamesTheSource(t *testing.T) {
 	defaults := taskConfigService.GetStageDefaults(gateway)
 
 	assert.Len(t, defaults, len(constants.SkillStages))
-	assert.Equal(t, model.AgentStageDefault{MaxTurns: 250, Effort: model.AgentEffortDefault{Effort: stringPtr("low"), Source: constants.EffortSourceSettings}}, defaults[constants.StageDesign])
+	assert.Equal(t, model.AgentStageDefault{MaxTurns: 250, Effort: model.AgentEffortDefault{Source: constants.EffortSourceModel}}, defaults[constants.StageDesign])
 	assert.Equal(t, model.AgentStageDefault{MaxTurns: 600, Effort: model.AgentEffortDefault{Effort: stringPtr("max"), Source: constants.EffortSourceAgent}}, defaults[constants.StageImplementation])
 	assert.Equal(t, model.AgentStageDefault{MaxTurns: 60, Effort: model.AgentEffortDefault{Source: constants.EffortSourceModel}}, defaults[constants.StageReleaseNotes])
 }
 
-func TestFilterModelsWithoutThinking(t *testing.T) {
-	models := []string{"openai/GPT-4o", "openai/gpt-5", "ollama/llama3.3", "ollama/qwen3:8b"}
+func TestResolveEffort(t *testing.T) {
+	efforts := model.AgentEffortChoices{
+		EffortsByModel: map[string][]string{"openai/glm": {"low", "high", "max"}, "openai/kimi-toggle": {}},
+	}
+	tests := []struct {
+		name          string
+		model         *string
+		effort        *string
+		want          *string
+		wantConfirmed bool
+	}{
+		{"a level the model has is sent", stringPtr("openai/glm"), stringPtr("high"), stringPtr("high"), true},
+		{"a level the model lacks is left to the model", stringPtr("openai/glm"), stringPtr("medium"), nil, false},
+		{"a model without levels gets none", stringPtr("openai/kimi-toggle"), stringPtr("high"), nil, false},
+		{"a model with unknown levels gets the effort unconfirmed", stringPtr("openai/new"), stringPtr("medium"), stringPtr("medium"), false},
+		{"no effort stays no effort", stringPtr("openai/glm"), nil, nil, false},
+		{"an unknown model gets the effort unconfirmed", nil, stringPtr("low"), stringPtr("low"), false},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			effort, isConfirmed := ResolveEffort(efforts, tt.model, tt.effort)
 
-	without := FilterModelsWithoutThinking(models, []string{"gpt-4o"}, []string{"ollama/llama3.3"})
-
-	assert.Equal(t, []string{"openai/GPT-4o", "ollama/llama3.3"}, without)
+			assert.Equal(t, tt.want, effort)
+			assert.Equal(t, tt.wantConfirmed, isConfirmed)
+		})
+	}
 }
 
-func TestModelName(t *testing.T) {
-	assert.Equal(t, "gpt-4o", ModelName("openrouter/openai/GPT-4o"))
-	assert.Equal(t, "claude-opus-5-5", ModelName("claude-opus-5-5"))
+func TestBuildAgentTaskConfigDoesNotTryTheNextSourceForAMissingLevel(t *testing.T) {
+	taskConfigService := NewAgentTaskConfigService(NewAppSettingsService(nil), nil, nil)
+	modelDefault, agentEffort := "openai/glm", constants.EffortHigh
+	gateway := &model.AgentGateway{
+		Models: []string{"openai/glm"}, ModelDefault: &modelDefault,
+		StageDefaults: map[string]model.AgentStageOptions{constants.StageDesign: {Effort: &agentEffort}},
+	}
+	efforts := model.AgentEffortChoices{EffortsByModel: map[string][]string{"openai/glm": {"low", "high", "max"}}}
+
+	taskConfig := taskConfigService.BuildAgentTaskConfig(model.AgentStagePlan{Effort: "medium"}, constants.StageDesign, gateway, efforts)
+	assert.Nil(t, taskConfig.Effort)
+	assert.False(t, taskConfig.IsEffortConfirmed)
+
+	taskConfig = taskConfigService.BuildAgentTaskConfig(model.AgentStagePlan{}, constants.StageDesign, gateway, efforts)
+	assert.Equal(t, stringPtr("high"), taskConfig.Effort)
+	assert.True(t, taskConfig.IsEffortConfirmed)
+}
+
+func TestEffortDefaultsFallBackToTheAgentWideOne(t *testing.T) {
+	taskConfigService := NewAgentTaskConfigService(NewAppSettingsService(nil), nil, nil)
+	agentWide, own := constants.EffortMax, constants.EffortMedium
+	fromModel := model.AgentEffortDefault{Source: constants.EffortSourceModel}
+	fromAgentWide := model.AgentEffortDefault{Effort: stringPtr("max"), Source: constants.EffortSourceAgent}
+	fromAgentOwn := model.AgentEffortDefault{Effort: stringPtr("medium"), Source: constants.EffortSourceAgent}
+
+	tests := []struct {
+		name          string
+		stageDefaults map[string]model.AgentStageOptions
+		want          model.AgentEffortDefault
+	}{
+		{"without agent defaults the model decides", nil, fromModel},
+		{"the agent-wide default covers a stage without one", map[string]model.AgentStageOptions{constants.StageDefaultsAll: {Effort: &agentWide}}, fromAgentWide},
+		{"its own default beats the agent-wide one", map[string]model.AgentStageOptions{
+			constants.StageDefaultsAll: {Effort: &agentWide}, constants.StageDesign: {Effort: &own}, constants.StageChat: {Effort: &own},
+		}, fromAgentOwn},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			gateway := &model.AgentGateway{StageDefaults: tt.stageDefaults}
+
+			assert.Equal(t, tt.want, taskConfigService.GetStageDefaults(gateway)[constants.StageDesign].Effort)
+			assert.Equal(t, tt.want, taskConfigService.ChatEffortDefault(gateway))
+			assert.Equal(t, 250, taskConfigService.GetStageDefaults(gateway)[constants.StageDesign].MaxTurns)
+		})
+	}
+}
+
+func TestModelDefaultPrefersTheChoiceOfTheAgent(t *testing.T) {
+	taskConfigService := NewAgentTaskConfigService(NewAppSettingsService(nil), nil, nil)
+	reported := stringPtr("openai/glm")
+
+	tests := []struct {
+		name          string
+		models        []string
+		modelOverride *string
+		want          *string
+	}{
+		{"the choice of the agent wins", []string{"openai/glm", "openai/beam", "openai/kimi"}, stringPtr("openai/kimi"), stringPtr("openai/kimi")},
+		{"without one the gateway decides", []string{"openai/glm", "openai/beam"}, nil, reported},
+		{"a dropped choice falls back to the gateway", []string{"openai/glm", "openai/beam"}, stringPtr("openai/gone"), reported},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			gateway := &model.AgentGateway{Models: tt.models, ModelDefault: reported, ModelOverride: tt.modelOverride}
+
+			assert.Equal(t, tt.want, taskConfigService.ModelDefault(gateway))
+			assert.Equal(t, tt.want, taskConfigService.ModelChoices(gateway).ModelDefault)
+			taskConfig := taskConfigService.BuildAgentTaskConfig(model.AgentStagePlan{}, constants.StageDesign, gateway, model.AgentEffortChoices{})
+			assert.Equal(t, tt.want, taskConfig.Model)
+		})
+	}
 }
 
 func stringPtr(value string) *string {

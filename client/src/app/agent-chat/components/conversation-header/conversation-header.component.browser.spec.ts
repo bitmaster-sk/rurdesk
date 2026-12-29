@@ -24,6 +24,10 @@ import {
     UiSidePanelShowStub,
     UiTooltipStub
 } from 'src/testing/stubs';
+import { AgentEffortHintComponent } from 'src/app/agent/components/agent-effort-hint/agent-effort-hint.component';
+import { AgentEffortLabelComponent } from 'src/app/agent/components/agent-effort-label/agent-effort-label.component';
+import { AgentEffortMeterComponent } from 'src/app/agent/components/agent-effort-meter/agent-effort-meter.component';
+import { AgentEffortPickerComponent } from 'src/app/agent/components/agent-effort-picker/agent-effort-picker.component';
 import { Fixtures } from 'src/testing/fixtures';
 import { AgentConversationSettings } from '../../model/agent-conversation.model';
 import { ChatModelSettingsComponent } from '../chat-model-settings/chat-model-settings.component';
@@ -57,6 +61,7 @@ function detail(overrides: {
             readAt: null,
             pinnedAt: overrides.pinnedAt ?? null,
             model: overrides.model ?? null,
+            effort: null,
             lastAgentMessageAt: null,
             createdAt: '2026-11-16T10:00:00Z',
             updatedAt: '2026-11-16T10:00:00Z'
@@ -79,6 +84,7 @@ function detail(overrides: {
             ...overrides.status
         },
         agentModels: {
+            ...Fixtures.agentChatEfforts(),
             models: ['anthropic/claude-opus', 'anthropic/claude-sonnet', 'ollama/llama3.3'],
             modelDefault: 'anthropic/claude-sonnet'
         },
@@ -108,7 +114,14 @@ describe('ConversationHeaderComponent (browser)', () => {
     beforeEach(async () => {
         await page.viewport(1280, 800);
         await TestBed.configureTestingModule({
-            declarations: [ConversationHeaderComponent, ChatModelSettingsComponent],
+            declarations: [
+                ConversationHeaderComponent,
+                ChatModelSettingsComponent,
+                AgentEffortHintComponent,
+                AgentEffortLabelComponent,
+                AgentEffortMeterComponent,
+                AgentEffortPickerComponent
+            ],
             imports: [
                 TranslateModule.forRoot(),
                 FormsModule,
@@ -461,10 +474,13 @@ describe('ConversationHeaderComponent (browser)', () => {
             picker('chat-model-select').pick('ollama/llama3.3');
             picker('chat-model-select').pick(null);
 
-            expect(changed).toEqual([{ model: 'ollama/llama3.3' }, { model: null }]);
+            expect(changed).toEqual([
+                { model: 'ollama/llama3.3', effort: null },
+                { model: null, effort: null }
+            ]);
         });
 
-        it('offers the default model with its name and no effort', async () => {
+        it('offers the default model with its name', async () => {
             await renderSettled(detail({}));
 
             expect(picker('chat-model-select').options()).toEqual([
@@ -473,15 +489,13 @@ describe('ConversationHeaderComponent (browser)', () => {
                 { value: 'anthropic/claude-sonnet', label: 'anthropic/claude-sonnet' },
                 { value: 'ollama/llama3.3', label: 'ollama/llama3.3' }
             ]);
-            const host = fixture.nativeElement as HTMLElement;
-            expect(host.querySelector('app-agent-effort-picker')).toBeNull();
-            expect(host.querySelector('[data-testid^="chat-effort"]')).toBeNull();
         });
 
-        it('disables the model with a hint while the agent is answering', async () => {
+        it('disables the model and the effort with a hint while the agent is answering', async () => {
             await renderSettled(detail({ status: { state: AgentState.Working, stage: 'chat' } }));
 
             expect(picker('chat-model-select').isDisabled).toBe(true);
+            expect(picker('chat-effort-select').isDisabled).toBe(true);
             expect(lockHint()).toBe('AGENT_CHAT.SETTINGS_LOCKED');
         });
 
@@ -681,8 +695,8 @@ describe('ConversationHeaderComponent (browser)', () => {
 
             picker('chat-model-select').pick('anthropic/claude-opus');
 
-            expect(changed).toEqual([{ model: 'anthropic/claude-opus' }]);
-            expect(host.querySelector('[data-testid^="chat-effort"]')).toBeNull();
+            expect(changed).toEqual([{ model: 'anthropic/claude-opus', effort: null }]);
+            expect(host.querySelector('[data-testid="chat-effort-high"]')).not.toBeNull();
         });
 
         it('locks the model in the panel while the agent answers', async () => {
@@ -765,7 +779,14 @@ describe('ConversationHeaderComponent model (browser, real select)', () => {
     beforeEach(async () => {
         await page.viewport(1280, 800);
         await TestBed.configureTestingModule({
-            declarations: [ConversationHeaderComponent, ChatModelSettingsComponent],
+            declarations: [
+                ConversationHeaderComponent,
+                ChatModelSettingsComponent,
+                AgentEffortHintComponent,
+                AgentEffortLabelComponent,
+                AgentEffortMeterComponent,
+                AgentEffortPickerComponent
+            ],
             imports: [
                 UiModule,
                 FormsModule,
@@ -822,7 +843,7 @@ describe('ConversationHeaderComponent model (browser, real select)', () => {
         fixture.componentInstance.settingsChange.subscribe(settings => changed.push(settings));
 
         await pick('chat-model-select', 'anthropic/claude-opus');
-        expect(changed).toEqual([{ model: 'anthropic/claude-opus' }]);
+        expect(changed).toEqual([{ model: 'anthropic/claude-opus', effort: null }]);
 
         // The page reloads the detail after a refusal: the stored model did not change.
         fixture.componentRef.setInput('detail', detail({}));
@@ -951,13 +972,13 @@ describe('ConversationHeaderComponent model (browser, real select)', () => {
                 .find(option => option.textContent?.trim() === 'anthropic/claude-opus')!
                 .click();
             await settle();
-            expect(changed).toEqual([{ model: 'anthropic/claude-opus' }]);
+            expect(changed).toEqual([{ model: 'anthropic/claude-opus', effort: null }]);
 
             fixture.componentRef.setInput('detail', detail({}));
             await settle();
 
             expect(trigger().textContent).toContain('Default (anthropic/claude-sonnet)');
-            expect(panel()!.querySelector('[data-testid^="chat-effort"]')).toBeNull();
+            expect(panel()!.querySelector('[data-testid="chat-effort-high"]')).not.toBeNull();
         });
 
         it('labels the context above the projects like the model', async () => {

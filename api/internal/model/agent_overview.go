@@ -13,9 +13,9 @@ type AgentOverview struct {
 	AvgRunDurationMs7d   *int64           `json:"avgRunDurationMs7d"`
 	FailedAttempts7d     int              `json:"failedAttempts7d"`
 	AgentModelChoices
-	MaxTurnsLimit         *int                         `json:"maxTurnsLimit"`
-	DefaultsByStage       map[string]AgentStageDefault `json:"defaultsByStage"`
-	ModelsWithoutThinking []string                     `json:"modelsWithoutThinking"`
+	AgentEffortChoices
+	MaxTurnsLimit   *int                         `json:"maxTurnsLimit"`
+	DefaultsByStage map[string]AgentStageDefault `json:"defaultsByStage"`
 }
 
 type AgentCurrentRun struct {

@@ -10,6 +10,7 @@ import (
 
 	"github.com/bitmaster-sk/rurdesk/api/internal/constants"
 	"github.com/bitmaster-sk/rurdesk/api/internal/model"
+	"github.com/bitmaster-sk/rurdesk/api/internal/service"
 	"github.com/rs/zerolog/log"
 )
 
@@ -83,12 +84,8 @@ func (r *ChatRun) buildChatPayload(ctx context.Context, run *model.AgentRun, tas
 		"contextBundle": bundle,
 		"runToken":      runToken,
 	}
-	chatModel, err := r.chatModel(ctx, run, task, conversation)
-	if err != nil {
+	if err := r.addChatConfig(ctx, payload, run, task, conversation); err != nil {
 		return nil, err
-	}
-	if chatModel != nil {
-		payload["model"] = *chatModel
 	}
 	if conversation.IdProject == nil {
 		return payload, nil
@@ -117,31 +114,46 @@ type chatProject struct {
 	IsMain    bool   `json:"isMain"`
 }
 
-// chatModel returns the conversation's model as it is now, nil leaving the default to the gateway,
-// and records on the task what the turn runs with, the gateway default model included, like an issue
-// stage. A model the gateway no longer offers is left out. A chat turn sends no effort.
-func (r *ChatRun) chatModel(ctx context.Context, run *model.AgentRun, task *model.AgentTask, conversation *model.AgentConversation) (*string, error) {
+// addChatConfig adds the model and the effort of the conversation as they are now, or their defaults, and
+// records them on the task. A model the gateway no longer offers is replaced by the default one.
+func (r *ChatRun) addChatConfig(ctx context.Context, payload map[string]any, run *model.AgentRun, task *model.AgentTask, conversation *model.AgentConversation) error {
 	gateway, err := r.agentGwRepo.LoadByAgentUser(ctx, run.IdUserAgent)
 	if err != nil {
-		return nil, fmt.Errorf("loading gateway: %w", err)
+		return fmt.Errorf("loading gateway: %w", err)
 	}
 	if gateway == nil {
-		return nil, fmt.Errorf("no gateway configured for agent %d", run.IdUserAgent)
+		return fmt.Errorf("no gateway configured for agent %d", run.IdUserAgent)
 	}
 	chatModel := conversation.Model
 	if chatModel != nil && !gateway.IsSupportedModel(*chatModel) {
-		log.Warn().Int64("idTask", task.IdTask).Str("requested", *chatModel).Msg("chat model no longer offered by the gateway, falling back to its default")
+		log.Warn().Int64("idTask", task.IdTask).Str("requested", *chatModel).Msg("chat model no longer offered by the gateway, falling back to the default")
 		chatModel = nil
 	}
-	usedModel := gateway.ModelDefault
-	if chatModel != nil {
-		usedModel = chatModel
+	usedModel := chatModel
+	if usedModel == nil {
+		usedModel = r.agentTaskConfig.ModelDefault(gateway)
 	}
-	if err := r.taskRepo.SetModel(ctx, task.IdTask, usedModel); err != nil {
-		return nil, err
+	if usedModel != nil {
+		payload["model"] = *usedModel
 	}
-	task.Model, task.Effort = usedModel, nil
-	return chatModel, nil
+	efforts, err := r.agentTaskConfig.LoadModelEfforts(ctx, gateway)
+	if err != nil {
+		return err
+	}
+	effort := conversation.Effort
+	if effort == nil {
+		effort = r.agentTaskConfig.ChatEffortDefault(gateway).Effort
+	}
+	effort, isEffortConfirmed := service.ResolveEffort(efforts, usedModel, effort)
+	if effort != nil {
+		payload["effort"] = *effort
+		payload["isEffortConfirmed"] = isEffortConfirmed
+	}
+	if err := r.taskRepo.SetChatConfig(ctx, task.IdTask, usedModel, effort); err != nil {
+		return err
+	}
+	task.Model, task.Effort = usedModel, effort
+	return nil
 }
 
 // chatProjects lists the projects the turn may read, recomputed now.

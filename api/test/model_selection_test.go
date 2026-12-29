@@ -19,9 +19,10 @@ import (
 )
 
 type dispatchedStage struct {
-	Model    *string `json:"model"`
-	MaxTurns int     `json:"maxTurns"`
-	Effort   *string `json:"effort"`
+	Model             *string `json:"model"`
+	MaxTurns          int     `json:"maxTurns"`
+	Effort            *string `json:"effort"`
+	IsEffortConfirmed bool    `json:"isEffortConfirmed"`
 }
 
 type ModelSelectionSuite struct {
@@ -236,7 +237,7 @@ func (s *ModelSelectionSuite) TestAppSettingsSetTheTurnDefaultsPerStage() {
 	s.Require().Equal(http.StatusOK, res.StatusCode)
 	var settings model.AppSettingsRes
 	s.Require().NoError(json.NewDecoder(res.Body).Decode(&settings))
-	s.Equal(model.AgentStageOptions{MaxTurns: ptr(60)}, settings.AgentStageDefaults["release_notes"])
+	s.Equal(model.AppStageDefault{MaxTurns: ptr(60)}, settings.AgentStageDefaults["release_notes"])
 }
 
 func (s *ModelSelectionSuite) TestAppSettingsRejectAStageWithoutAnAgent() {
@@ -288,6 +289,7 @@ func (s *ModelSelectionSuite) TestGatewayRejectsInvalidStageDefaults() {
 		`{"design":{"maxTurns":0}}`,
 		`{"design":{"maxTurns":10001}}`,
 		`{"design":{"effort":"auto"}}`,
+		`{"chat":{"effort":"auto"}}`,
 	} {
 		res := Request(s.T(), s.App, "PATCH",
 			fmt.Sprintf("/api/private/admin/user/%d/gateway", s.AgentUserID),
@@ -443,7 +445,7 @@ func (s *ModelSelectionSuite) TestRunStatsSplitTokensByModel() {
 	s.Equal(map[string]int{"ollama/qwen3:8b": 100, "openai/kimi": 30}, stats.TokensByModel)
 }
 
-func (s *ModelSelectionSuite) TestOverviewOffersTheEffortDefaultsAndModelsWithoutThinking() {
+func (s *ModelSelectionSuite) TestOverviewOffersTheEffortDefaultsAndNoLevelsWithoutThinking() {
 	s.reportModels(`{"models":["openai/kimi","openai/gpt-4o","ollama/llama3.3"],"modelDefault":"openai/kimi"}`)
 	s.reportModelThinking(`{"isThinkingByModel":{"ollama/llama3.3":false}}`)
 	s.setAgentStageDefaults(`{"design":{"effort":"high"}}`)
@@ -452,7 +454,7 @@ func (s *ModelSelectionSuite) TestOverviewOffersTheEffortDefaultsAndModelsWithou
 
 	s.Equal(model.AgentEffortDefault{Effort: ptr("high"), Source: "agent"}, entry.DefaultsByStage["design"].Effort)
 	s.Equal(model.AgentEffortDefault{Source: "model"}, entry.DefaultsByStage["implementation_plan"].Effort)
-	s.Equal([]string{"openai/gpt-4o", "ollama/llama3.3"}, entry.ModelsWithoutThinking,
+	s.Equal(map[string][]string{"openai/gpt-4o": {}, "ollama/llama3.3": {}}, entry.EffortsByModel,
 		"gpt-4o comes from the models.dev snapshot, llama3.3 from the gateway report")
 }
 
@@ -462,7 +464,7 @@ func (s *ModelSelectionSuite) TestModelThinkingReportKeepsTheModelsItDidNotProbe
 
 	s.reportModelThinking(`{"isThinkingByModel":{"ollama/phi4":true,"ollama/qwen3:8b":true}}`)
 
-	s.Equal([]string{"ollama/llama3.3"}, s.overview().ModelsWithoutThinking)
+	s.Equal(map[string][]string{"ollama/llama3.3": {}}, s.overview().EffortsByModel)
 }
 
 func (s *ModelSelectionSuite) TestGatewayRestartKeepsTheModelsWithoutThinking() {
@@ -471,7 +473,7 @@ func (s *ModelSelectionSuite) TestGatewayRestartKeepsTheModelsWithoutThinking() 
 
 	s.reportModels(`{"models":["ollama/llama3.3"],"modelDefault":"ollama/llama3.3"}`)
 
-	s.Equal([]string{"ollama/llama3.3"}, s.overview().ModelsWithoutThinking)
+	s.Equal(map[string][]string{"ollama/llama3.3": {}}, s.overview().EffortsByModel)
 }
 
 func (s *ModelSelectionSuite) TestModelThinkingReportRequiresTheModels() {
@@ -480,20 +482,24 @@ func (s *ModelSelectionSuite) TestModelThinkingReportRequiresTheModels() {
 	s.Equal(http.StatusBadRequest, res.StatusCode)
 }
 
-func (s *ModelSelectionSuite) TestAppSettingsSetTheEffortDefaults() {
-	s.setAppSettings(`{"agentStageDefaults":{"release_notes":{"effort":"low"}}}`)
-	defer s.setAppSettings(`{"agentStageDefaults":{"release_notes":{"effort":""}}}`)
+func (s *ModelSelectionSuite) TestAppSettingsHoldTurnLimitsOnly() {
+	s.setAppSettings(`{"agentModelDefault":"ollama/qwen3:8b","agentStageDefaults":{"design":{"effort":"high"},"chat":{"effort":"high"},"default":{"effort":"high"}}}`)
+
+	res := Request(s.T(), s.App, http.MethodGet, "/api/private/settings", "", s.Token)
+	s.Require().Equal(http.StatusOK, res.StatusCode)
+	var settings map[string]any
+	s.Require().NoError(json.NewDecoder(res.Body).Decode(&settings))
+	s.NotContains(settings, "agentModelDefault")
+	s.NotContains(settings, "effortsAvailable")
+	s.Equal(map[string]any{
+		"brainstorming": map[string]any{"maxTurns": 250.0}, "design": map[string]any{"maxTurns": 250.0},
+		"implementation_plan": map[string]any{"maxTurns": 250.0}, "implementation": map[string]any{"maxTurns": 500.0},
+		"release_notes": map[string]any{"maxTurns": 250.0},
+	}, settings["agentStageDefaults"])
 
 	entry := s.overview()
-
-	s.Equal(model.AgentEffortDefault{Source: "model"}, entry.DefaultsByStage["implementation"].Effort)
-	s.Equal(model.AgentEffortDefault{Effort: ptr("low"), Source: "settings"}, entry.DefaultsByStage["release_notes"].Effort)
-}
-
-func (s *ModelSelectionSuite) TestAppSettingsRejectAnUnknownEffort() {
-	res := Request(s.T(), s.App, http.MethodPatch, "/api/private/admin/settings", `{"agentStageDefaults":{"design":{"effort":"xhigh"}}}`, s.Token)
-
-	s.Equal(http.StatusUnprocessableEntity, res.StatusCode)
+	s.Equal(ptr("openai/kimi"), entry.ModelDefault)
+	s.Equal(model.AgentEffortDefault{Source: "model"}, entry.DefaultsByStage["design"].Effort)
 }
 
 func (s *ModelSelectionSuite) TestAssignRejectsAnUnknownEffort() {
@@ -533,6 +539,87 @@ func (s *ModelSelectionSuite) TestDispatchSendsNoEffortForAModelWithoutThinking(
 
 	s.Nil(got.Effort, "the gateway gets no effort for a model without thinking")
 	s.Nil(task.Effort, "the stage card shows no effort for it")
+}
+
+func (s *ModelSelectionSuite) TestOverviewListsTheEffortsOfTheModels() {
+	s.reportModels(`{"models":["openai/glm-5.3","openai/kimi-k2.7-code","openai/no-such-model","ollama/glm-5.3","claude-haiku-4-5"],"modelDefault":"openai/glm-5.3"}`)
+
+	s.Equal(map[string][]string{"openai/glm-5.3": {"low", "high", "max"}, "openai/kimi-k2.7-code": {}}, s.overview().EffortsByModel,
+		"unknown levels, a token budget and local Ollama are left out")
+}
+
+func (s *ModelSelectionSuite) TestDispatchSendsOnlyALevelTheModelHas() {
+	s.reportModels(`{"models":["openai/glm-5.3","openai/no-such-model"],"modelDefault":"openai/glm-5.3"}`)
+	run := s.assignOk(`"effort":"medium","effortByStage":{"design":"high"},"modelByStage":{"implementation":"openai/no-such-model"}`)
+
+	task, got := s.dispatch(run, "design")
+	s.Equal(ptr("high"), got.Effort)
+	s.True(got.IsEffortConfirmed)
+	s.Equal(ptr("high"), task.Effort)
+
+	task, got = s.dispatch(run, "brainstorming")
+	s.Nil(got.Effort, "glm-5.3 has no medium")
+	s.False(got.IsEffortConfirmed)
+	s.Nil(task.Effort)
+
+	_, got = s.dispatch(run, "implementation")
+	s.Equal(ptr("medium"), got.Effort, "unknown levels keep the effort")
+	s.False(got.IsEffortConfirmed)
+}
+
+func (s *ModelSelectionSuite) agentGateway() model.AgentGateway {
+	s.T().Helper()
+	res := Request(s.T(), s.App, http.MethodGet, fmt.Sprintf("/api/private/admin/user/%d/gateway", s.AgentUserID), "", s.Token)
+	body := readBody(s.T(), res)
+	s.Require().Equal(http.StatusOK, res.StatusCode, body)
+	var gateway model.AgentGateway
+	s.Require().NoError(json.Unmarshal([]byte(body), &gateway))
+	return gateway
+}
+
+func (s *ModelSelectionSuite) TestAgentGatewayTellsWhatItsModelsCanDo() {
+	s.reportModels(`{"models":["openai/glm-5.3","openai/gpt-4o","ollama/llama3.3"],"modelDefault":"openai/glm-5.3"}`)
+	s.reportModelThinking(`{"isThinkingByModel":{"ollama/llama3.3":false}}`)
+
+	gateway := s.agentGateway()
+
+	s.Equal(map[string][]string{"openai/glm-5.3": {"low", "high", "max"}, "openai/gpt-4o": {}, "ollama/llama3.3": {}}, gateway.EffortsByModel)
+}
+
+func (s *ModelSelectionSuite) TestAgentStoresOnlyAnEffortForChatAndAllStages() {
+	s.setAgentStageDefaults(`{"default":{"effort":"max","maxTurns":10},"chat":{"effort":"low","maxTurns":10},"design":{"maxTurns":10}}`)
+
+	s.Equal(map[string]model.AgentStageOptions{
+		"default": {Effort: ptr("max")}, "chat": {Effort: ptr("low")}, "design": {MaxTurns: ptr(10)},
+	}, s.agentGateway().StageDefaults)
+
+	s.setAgentStageDefaults(`{"chat":{"maxTurns":10}}`)
+	s.Empty(s.agentGateway().StageDefaults, "a turn limit alone stores nothing for the chat")
+}
+
+func (s *ModelSelectionSuite) patchGateway(fields string) *http.Response {
+	s.T().Helper()
+	return Request(s.T(), s.App, http.MethodPatch, fmt.Sprintf("/api/private/admin/user/%d/gateway", s.AgentUserID),
+		fmt.Sprintf(`{"gatewayUrl":%q,%s}`, s.Gateway.URL, fields), s.Token)
+}
+
+func (s *ModelSelectionSuite) TestTheAgentRunsOnTheModelChosenForIt() {
+	s.Equal(http.StatusOK, s.patchGateway(`"modelOverride":"ollama/qwen3:8b"`).StatusCode)
+
+	gateway := s.agentGateway()
+	s.Equal(ptr("ollama/qwen3:8b"), gateway.ModelOverride)
+	s.Equal(ptr("openai/kimi"), gateway.ModelDefault, "the report of the gateway stays visible")
+	s.Equal(ptr("ollama/qwen3:8b"), s.overview().ModelDefault)
+	_, got := s.dispatch(s.assignOk(``), "design")
+	s.Equal(ptr("ollama/qwen3:8b"), got.Model)
+
+	s.reportModels(`{"models":["openai/kimi"],"modelDefault":"openai/kimi"}`)
+	s.Equal(ptr("openai/kimi"), s.overview().ModelDefault, "a model the gateway dropped is not used")
+	s.Equal(http.StatusOK, s.patchGateway(`"modelOverride":"ollama/qwen3:8b"`).StatusCode, "the stored choice can be saved again")
+	s.Equal(http.StatusBadRequest, s.patchGateway(`"modelOverride":"openai/unknown"`).StatusCode)
+
+	s.setAgentStageDefaults(`{}`)
+	s.Nil(s.agentGateway().ModelOverride, "a missing choice clears it")
 }
 
 func TestModelSelectionSuite(t *testing.T) {

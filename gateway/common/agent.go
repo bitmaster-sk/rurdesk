@@ -131,6 +131,9 @@ type Task struct {
 
 	Effort string
 
+	// IsEffortConfirmed is set when the tracker knows the model has the effort level.
+	IsEffortConfirmed bool
+
 	RequestedModel string
 
 	Model Model

@@ -769,6 +769,7 @@ func GetAgentConversationService() *service.AgentConversationService {
 			GetAgentGatewayRepository(),
 			GetProjectRepository(),
 			GetAclService(),
+			GetAgentTaskConfigService(),
 		), nil
 	})
 	return instance.(*service.AgentConversationService)
@@ -963,6 +964,7 @@ func GetAgentGatewayController() *controller.AgentGatewayController {
 		return controller.NewAgentGatewayController(
 			GetAgentGatewayRepository(),
 			GetUserRepository(),
+			GetAgentTaskConfigService(),
 		), nil
 	})
 	return instance.(*controller.AgentGatewayController)

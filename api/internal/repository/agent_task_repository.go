@@ -72,11 +72,11 @@ func (r *AgentTaskRepository) SetRunConfig(ctx context.Context, idTask int64, mo
 	return nil
 }
 
-// SetModel records the model a chat turn runs with; a chat turn has no effort or max turns of its own.
-func (r *AgentTaskRepository) SetModel(ctx context.Context, idTask int64, model *string) error {
+// SetChatConfig records the model and the effort a chat turn runs with; a chat turn has no max turns of its own.
+func (r *AgentTaskRepository) SetChatConfig(ctx context.Context, idTask int64, model, effort *string) error {
 	db := extctx.GetDb(ctx, r.pool)
-	if _, err := db.Exec(ctx, `UPDATE agent.task SET model = $2 WHERE id_task = $1`, idTask, model); err != nil {
-		return fmt.Errorf("setting task model: %w", err)
+	if _, err := db.Exec(ctx, `UPDATE agent.task SET model = $2, effort = $3 WHERE id_task = $1`, idTask, model, effort); err != nil {
+		return fmt.Errorf("setting chat task config: %w", err)
 	}
 	return nil
 }

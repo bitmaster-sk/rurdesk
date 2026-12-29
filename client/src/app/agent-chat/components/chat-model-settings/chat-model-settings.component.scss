@@ -4,17 +4,17 @@
 
 .chat-model-settings {
     display: flex;
-    flex-wrap: wrap;
+    flex-direction: column;
     gap: var(--ui-space-l);
 
     &.is-compact {
+        flex-flow: row wrap;
         gap: var(--ui-space);
     }
 }
 
 .chat-model-settings-field {
     display: flex;
-    flex: 1 1 12rem;
     flex-direction: column;
     gap: var(--ui-space-s);
     min-width: 0;

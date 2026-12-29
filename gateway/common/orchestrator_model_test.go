@@ -86,15 +86,16 @@ func TestParseStageExecutePayload_CarriesModelMaxTurnsAndEffort(t *testing.T) {
 			"stage": "design",
 			"model": "ollama/b:8b",
 			"maxTurns": 80,
-			"effort": "high"
+			"effort": "high",
+			"isEffortConfirmed": true
 		}
 	}`)
 	task, err := parseStageExecutePayload(event)
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
-	if task.RequestedModel != "ollama/b:8b" || task.MaxTurns != 80 || task.Effort != "high" {
-		t.Errorf("RequestedModel = %q, MaxTurns = %d, Effort = %q", task.RequestedModel, task.MaxTurns, task.Effort)
+	if task.RequestedModel != "ollama/b:8b" || task.MaxTurns != 80 || task.Effort != "high" || !task.IsEffortConfirmed {
+		t.Errorf("RequestedModel = %q, MaxTurns = %d, Effort = %q, IsEffortConfirmed = %t", task.RequestedModel, task.MaxTurns, task.Effort, task.IsEffortConfirmed)
 	}
 }
 

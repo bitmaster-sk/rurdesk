@@ -1,4 +1,3 @@
-import { AgentEffort } from 'src/app/agent/model/agent-effort.enum';
 import { AgentStage } from 'src/app/agent/model/agent-stage.enum';
 import { SettingsStore } from 'src/app/core/settings/settings.store';
 import { TestBed } from '@angular/core/testing';
@@ -54,7 +53,7 @@ describe('CreateUserDialogComponent — agent turn limits (browser)', () => {
         dialog.form.patchValue({
             stageDefaults: {
                 [AgentStage.Brainstorming]: { maxTurns: 90 },
-                [AgentStage.ReleaseNotes]: { maxTurns: 60, effort: AgentEffort.Low }
+                [AgentStage.ReleaseNotes]: { maxTurns: 60 }
             }
         });
         dialog.onSubmit();
@@ -63,7 +62,7 @@ describe('CreateUserDialogComponent — agent turn limits (browser)', () => {
             gatewayUrl: 'http://gw:9090',
             stageDefaults: {
                 [AgentStage.Brainstorming]: { maxTurns: 90, effort: null },
-                [AgentStage.ReleaseNotes]: { maxTurns: 60, effort: AgentEffort.Low }
+                [AgentStage.ReleaseNotes]: { maxTurns: 60, effort: null }
             }
         });
     });

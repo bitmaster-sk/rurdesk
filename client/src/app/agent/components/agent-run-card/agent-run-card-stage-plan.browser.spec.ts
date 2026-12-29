@@ -1,3 +1,4 @@
+import { AGENT_EFFORTS } from 'src/app/agent/constants/agent-effort.constants';
 import { AgentEffortOrigin } from '../../entity/agent-effort.entity';
 import { Component, input, output } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
@@ -183,6 +184,7 @@ describe('AgentRunCardComponent — run stage plan (browser)', () => {
             effort: null,
             inheritedEffort: { effort: null, origin: AgentEffortOrigin.Model, agentName: null },
             isThinkingSupported: true,
+            effortLevels: AGENT_EFFORTS,
             lock: null
         });
     });
@@ -276,7 +278,7 @@ describe('AgentRunCardComponent — run stage plan (browser)', () => {
 
     it('offers no effort when the model the stage runs has no thinking', async () => {
         agentRunApi.loadStagePlan$.mockReturnValue(
-            of({ ...stagePlan([]), modelsWithoutThinking: ['openai/a'] })
+            of({ ...stagePlan([]), effortsByModel: { 'openai/a': [] } })
         );
         const { card } = await setup();
 
@@ -287,7 +289,7 @@ describe('AgentRunCardComponent — run stage plan (browser)', () => {
         const plan = stagePlan([]);
         plan.stages[2] = { ...plan.stages[2], effort: AgentEffort.Max };
         agentRunApi.loadStagePlan$.mockReturnValue(
-            of({ ...plan, modelsWithoutThinking: ['openai/b'] })
+            of({ ...plan, effortsByModel: { 'openai/b': [] } })
         );
         const { card } = await setup();
 
@@ -362,5 +364,45 @@ describe('AgentRunCardComponent — run stage plan (browser)', () => {
         });
 
         expect(toast.showError).toHaveBeenCalledWith('AGENT.RUN_STAGE_PLAN.SAVE_ERROR');
+    });
+
+    it('offers the levels of the model the stage runs', async () => {
+        agentRunApi.loadStagePlan$.mockReturnValue(
+            of({ ...stagePlan([]), effortsByModel: { 'openai/a': [AgentEffort.High] } })
+        );
+        const { card } = await setup();
+
+        expect(card(AgentStage.Implementation).planRow()?.effortLevels).toEqual([AgentEffort.High]);
+    });
+
+    it('switching to a model without the chosen level clears the effort of the stage', async () => {
+        const plan = stagePlan([]);
+        plan.stages[2] = { ...plan.stages[2], effort: AgentEffort.Medium };
+        agentRunApi.loadStagePlan$.mockReturnValue(
+            of({ ...plan, effortsByModel: { 'openai/b': [AgentEffort.Low, AgentEffort.High] } })
+        );
+        const { card } = await setup();
+
+        card(AgentStage.Implementation).modelPicked.emit({
+            stage: AgentStage.Implementation,
+            model: 'openai/b'
+        });
+
+        expect(agentRunApi.updateStagePlanEntry$).toHaveBeenCalledWith(
+            55,
+            expect.objectContaining({ model: 'openai/b', effort: null })
+        );
+    });
+
+    it('keeps a stored level the model does not have but does not show it as used', async () => {
+        const plan = stagePlan([]);
+        plan.stages[2] = { ...plan.stages[2], effort: AgentEffort.Medium };
+        agentRunApi.loadStagePlan$.mockReturnValue(
+            of({ ...plan, effortsByModel: { 'openai/a': [AgentEffort.High] } })
+        );
+        const { card } = await setup();
+
+        expect(card(AgentStage.Implementation).planRow()?.effort).toBe(AgentEffort.Medium);
+        expect(card(AgentStage.Implementation).view().planTags?.effort).toBeNull();
     });
 });

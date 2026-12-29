@@ -1,6 +1,5 @@
 import { Fixtures } from 'src/testing/fixtures';
 import { AgentStage } from 'src/app/agent/model/agent-stage.enum';
-import { AgentEffort } from 'src/app/agent/model/agent-effort.enum';
 import { TestBed } from '@angular/core/testing';
 import { ReactiveFormsModule } from '@angular/forms';
 import { of } from 'rxjs';
@@ -103,12 +102,9 @@ describe('AdminSettingsAgentsComponent — agent turn defaults (browser)', () =>
         fixture.detectChanges();
 
         expect(update$).toHaveBeenCalledTimes(1);
-        expect(update$.mock.calls[0][0]).toMatchObject({
-            agentStageDefaults: {
-                [AgentStage.ReleaseNotes]: { maxTurns: 60, effort: '' },
-                [AgentStage.Implementation]: { maxTurns: 500, effort: '' }
-            }
-        });
+        expect(update$.mock.calls[0][0].agentStageDefaults).toEqual(
+            Fixtures.appAgentStageDefaults({ [AgentStage.ReleaseNotes]: { maxTurns: 60 } })
+        );
         expect(update$.mock.calls[0][0]).not.toHaveProperty('tablePageSize');
     });
 });
@@ -153,66 +149,5 @@ describe('AdminSettingsAgentsComponent — wiki always token limit (browser)', (
 
         expect(update$).toHaveBeenCalledTimes(1);
         expect(update$.mock.calls[0][0]).toMatchObject({ wikiAlwaysTokenLimit: 8000 });
-    });
-});
-
-describe('AdminSettingsAgentsComponent — agent thinking effort (browser)', () => {
-    const loaded = {
-        tablePageSize: 50,
-        kanbanPageSize: 20,
-        ganttBacklogPageSize: 30,
-        sprintVelocityLimit: 10,
-        userApiKeyLimit: 10,
-        isAgentThinkingPersisted: true,
-        agentThinkingMaxKb: 1024,
-        attachmentMaxSizeMb: 25,
-        agentStageDefaults: Fixtures.appAgentStageDefaults({
-            [AgentStage.Design]: { maxTurns: 250, effort: AgentEffort.High }
-        }),
-        wikiAlwaysTokenLimit: 12000,
-        plantUmlServerUrl: ''
-    };
-
-    async function setup(update$: ReturnType<typeof vi.fn>) {
-        await TestBed.configureTestingModule({
-            imports: [ReactiveFormsModule],
-            declarations: [AdminSettingsAgentsComponent],
-            providers: [{ provide: SettingsApi, useValue: { load$: () => of(loaded), update$ } }]
-        })
-            .overrideComponent(AdminSettingsAgentsComponent, { set: { template: '' } })
-            .compileComponents();
-        const fixture = TestBed.createComponent(AdminSettingsAgentsComponent);
-        fixture.detectChanges();
-        return (
-            fixture.componentInstance as unknown as { form: AdminSettingsAgentsComponent['form'] }
-        ).form;
-    }
-
-    it('saves a picked effort right away', async () => {
-        const update$ = vi.fn().mockReturnValue(of(loaded));
-        const form = await setup(update$);
-
-        form.controls.agentStageDefaults.controls[AgentStage.ReleaseNotes].controls.effort.setValue(
-            AgentEffort.Low
-        );
-
-        expect(update$).toHaveBeenCalledTimes(1);
-        expect(update$.mock.calls[0][0]).toMatchObject({
-            agentStageDefaults: {
-                [AgentStage.Design]: { effort: 'high' },
-                [AgentStage.ReleaseNotes]: { effort: 'low' }
-            }
-        });
-    });
-
-    it('a cleared effort is saved as the model default', async () => {
-        const update$ = vi.fn().mockReturnValue(of(loaded));
-        const form = await setup(update$);
-
-        form.controls.agentStageDefaults.controls[AgentStage.Design].controls.effort.setValue(null);
-
-        expect(update$.mock.calls[0][0]).toMatchObject({
-            agentStageDefaults: { [AgentStage.Design]: { effort: '' } }
-        });
     });
 });

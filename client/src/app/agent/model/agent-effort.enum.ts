@@ -7,6 +7,5 @@ export enum AgentEffort {
 
 export enum AgentEffortSource {
     Agent = 'agent',
-    Settings = 'settings',
     Model = 'model'
 }

@@ -36,6 +36,7 @@ func (c *runCommon) stagePayload(ctx context.Context, dispatch *Dispatch, bundle
 		}
 		if taskConfig.Effort != nil {
 			payload["effort"] = *taskConfig.Effort
+			payload["isEffortConfirmed"] = taskConfig.IsEffortConfirmed
 		}
 	}
 	return payload, nil
@@ -212,11 +213,11 @@ func (c *runCommon) resolveAgentTaskConfig(ctx context.Context, run *model.Agent
 		log.Warn().Err(err).Int64("idRun", run.IdRun).Msg("unparseable stage plan, dispatching with defaults")
 	}
 
-	modelsWithoutThinking, err := c.agentTaskConfig.ModelsWithoutThinking(ctx, gateway)
+	efforts, err := c.agentTaskConfig.LoadModelEfforts(ctx, gateway)
 	if err != nil {
 		return service.AgentTaskConfig{}, err
 	}
-	taskConfig := c.agentTaskConfig.BuildAgentTaskConfig(plan, task.Stage, gateway, modelsWithoutThinking)
+	taskConfig := c.agentTaskConfig.BuildAgentTaskConfig(plan, task.Stage, gateway, efforts)
 	if taskConfig.FallbackFrom != nil {
 		used := ""
 		if taskConfig.Model != nil {

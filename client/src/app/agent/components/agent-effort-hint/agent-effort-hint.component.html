@@ -1,11 +1,10 @@
-@let source = inherited();
-<span class="ui-color-text-muted text-xs" data-testid="effort-hint">
-    {{
-        hintKey()
-            | translate
-                : {
-                      effort: source.effort ? (labels[source.effort] | translate) : '',
-                      name: source.agentName
-                  }
-    }}
-</span>
+<tabler-icon
+    icon="help-circle"
+    [size]="14"
+    class="ui-color-text-muted cursor-help"
+    tabindex="0"
+    role="img"
+    [attr.aria-label]="text()"
+    [attr.data-testid]="testId()"
+    [uiTooltip]="text()"
+/>

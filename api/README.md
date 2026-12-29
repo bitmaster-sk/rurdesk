@@ -40,16 +40,24 @@ golangci-lint run ./...  # lint (config in .golangci.yml); CI gates on this
 
 ### AI models
 
-`agent.ai_model` says for each model whether it thinks; the tracker offers no
-thinking effort for a model that does not. It is a snapshot of the
-[models.dev](https://models.dev) catalog: the app never calls models.dev itself.
-To refresh it, generate a new migration from the repository root and review it
-like any other:
+`agent.ai_model` says for each model whether it thinks and which thinking efforts
+it has. The tracker offers and sends only those. `efforts` is `NULL` when the
+levels are unknown (all four are offered) and empty when the model has none to
+choose. The levels come from the Ollama Cloud, Anthropic, Google and OpenAI
+entries of the catalog, `is_thinking` from all of them.
+
+The table is a snapshot of the [models.dev](https://models.dev) catalog. The
+running app never calls models.dev; only the `admin sync-models` command does.
 
 ```bash
-node script/models-snapshot.mjs                     # writes api/migrations/<timestamp>_ai_model_snapshot.sql
-node script/models-snapshot.mjs --source api.json   # from a downloaded catalog instead
+go run ./cmd/admin sync-models                          # refreshes the table of the configured database
+go run ./cmd/admin sync-models --source api.json        # from a downloaded catalog instead
+go run ./cmd/admin sync-models --migration migrations   # writes migrations/<timestamp>_ai_model_snapshot.sql, needs no database
 ```
+
+Every row has the time of its data and an older snapshot never overwrites a newer
+row, so a migration keeps what an admin has synced later. Review a new snapshot
+migration like any other.
 
 ## Configuration
 

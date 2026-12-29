@@ -44,6 +44,7 @@
                     label="AGENT_EFFORT.RUN_LABEL"
                     testId="agent-dock-run-effort"
                     [effort]="runEffort()"
+                    [levels]="runEffortLevels()"
                     [hint]="runEffortHint()"
                     (effortPicked)="onPickRunEffort($event)"
                 />

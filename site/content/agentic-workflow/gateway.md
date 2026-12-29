@@ -57,7 +57,8 @@ The agent also needs its credentials: provider keys for
 
 `MODELS` lists the models this gateway allows, separated by commas, and
 `MODEL_DEFAULT` picks the one a stage runs when the tracker names none (the
-first entry otherwise). The format of an entry depends on the agent: see
+first entry otherwise). An admin can choose another default from the list in
+the agent's edit dialog. The format of an entry depends on the agent: see
 [Goose models](#goose-models) and [Claude Code models](#claude-code-models).
 
 At startup the gateway reports this list to the tracker, which offers exactly
@@ -84,9 +85,9 @@ The gateway hands it to the agent; when the tracker sends none, the gateway sets
 nothing and the model uses its own default. Any other value fails the stage with
 `effort_not_allowed` before the agent starts.
 
-An agent chat never sends an effort, so a chat turn always runs on the default.
-For Claude Code that default is `medium`. To run stages higher, set the effort
-in the agent or in the settings.
+The tracker sends the effort of an [agent chat](./agent-chat.md#thinking-effort)
+the same way. For Claude Code the default is `medium`. To run higher, set the
+effort in the agent.
 
 At startup the gateway also tells the tracker which of its `MODELS` think, so
 the tracker offers an effort only for those. How each agent finds out is in
@@ -536,9 +537,19 @@ MODEL_DEFAULT=openai/kimi-k2.7-code   # optional; the first entry otherwise
 
 Goose gets the [thinking effort](#thinking-effort) as `GOOSE_THINKING_EFFORT`
 and maps it to what the provider understands. Goose maps it only for some
-providers, such as OpenAI reasoning models and xAI. For other models behind the
-`openai` provider, such as glm, kimi or mistral on Ollama Cloud, the effort has
-no effect.
+providers, such as OpenAI reasoning models and xAI.
+
+For `openai/*` models on **Ollama Cloud** (the host is exactly `ollama.com`) the
+gateway sends the effort itself. For such a run it writes a Goose provider
+definition, `custom_providers/rurdesk_ollama_cloud.json`, that adds
+`reasoning_effort` to each request. The API key is not in the file. The effort is
+**not** sent, and the gateway logs it, when:
+
+- the tracker does not know the levels of the model;
+- `OPENAI_CUSTOM_HEADERS`, `OPENAI_ORGANIZATION` or `OPENAI_PROJECT` is set.
+
+On other servers compatible with OpenAI, the effort of models such as glm, kimi
+or mistral has no effect, although the tracker offers it.
 
 To report which models think, Goose asks Ollama (`OLLAMA_HOST`,
 `http://localhost:11434` when unset) which of its `ollama/*` models have no

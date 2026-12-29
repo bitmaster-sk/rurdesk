@@ -39,7 +39,7 @@ interface AttachResult {
 }
 
 /**
- * Creates a conversation with its projects, agent and model.
+ * Creates a conversation with its projects, agent, model and effort.
  * The first project is the main one; the others are attached after the conversation exists.
  */
 @Component({
@@ -68,7 +68,7 @@ export class NewConversationComponent {
     });
     protected readonly agents = signal<AgentConversationAgent[]>([]);
     protected readonly isCreating = signal(false);
-    protected readonly settings = signal<AgentConversationSettings>({ model: null });
+    protected readonly settings = signal<AgentConversationSettings>({ model: null, effort: null });
     private readonly idUserAgent = signal<number | null>(null);
     protected readonly agentModels = computed(
         () => this.agents().find(agent => agent.idUser === this.idUserAgent()) ?? null
@@ -95,7 +95,7 @@ export class NewConversationComponent {
             .pipe(distinctUntilChanged(), takeUntilDestroyed())
             .subscribe(idUserAgent => {
                 this.idUserAgent.set(idUserAgent);
-                this.settings.set({ model: null });
+                this.settings.set({ model: null, effort: null });
             });
         // The agents offered depend on the main project: its members, or without
         // one every agent sharing a project with the owner.

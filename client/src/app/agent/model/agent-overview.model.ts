@@ -1,4 +1,5 @@
 import { AgentDefaultsByStage } from './agent-stage-options.model';
+import { AgentEffortChoices } from './agent-effort-choices.model';
 import { AgentStage } from './agent-stage.enum';
 
 export interface AgentCurrentRun {
@@ -7,7 +8,7 @@ export interface AgentCurrentRun {
     stage: AgentStage;
 }
 
-export interface AgentOverview {
+export interface AgentOverview extends AgentEffortChoices {
     idUserAgent: number;
     isBusy: boolean;
     current: AgentCurrentRun | null;
@@ -21,5 +22,4 @@ export interface AgentOverview {
     modelDefault: string | null;
     maxTurnsLimit: number | null;
     defaultsByStage: AgentDefaultsByStage;
-    modelsWithoutThinking: string[];
 }

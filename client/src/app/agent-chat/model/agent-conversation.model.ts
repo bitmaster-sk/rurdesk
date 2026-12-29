@@ -1,3 +1,6 @@
+import { AgentEffort } from 'src/app/agent/model/agent-effort.enum';
+import { AgentEffortChoices } from 'src/app/agent/model/agent-effort-choices.model';
+import { AgentEffortDefault } from 'src/app/agent/model/agent-stage-options.model';
 import { RunStats } from 'src/app/agent/model/agent-run.model';
 import { User } from 'src/app/auth/model/user.model';
 import { AgentConversationAuthor } from '../constants/agent-conversation-author.enum';
@@ -19,6 +22,8 @@ export interface AgentConversation {
     pinnedAt: string | null;
     /** null: the gateway's default model. */
     model: string | null;
+    /** null: the default effort of the agent. */
+    effort: AgentEffort | null;
     lastAgentMessageAt: string | null;
     createdAt: string;
     updatedAt: string;
@@ -68,27 +73,29 @@ export interface AgentStatus {
     idTask: number | null;
 }
 
-/** What an agent's gateway offers: its models and the default one. */
-export interface AgentModelChoices {
+/** What an agent offers for the chat: its models, their effort levels and the defaults. */
+export interface AgentChatChoices extends AgentEffortChoices {
     models: string[];
     modelDefault: string | null;
+    effortDefault: AgentEffortDefault;
 }
 
 /** An agent the owner can chat with, with the models it offers. */
-export interface AgentConversationAgent extends User, AgentModelChoices {}
+export interface AgentConversationAgent extends User, AgentChatChoices {}
 
 export interface AgentConversationDetail {
     conversation: AgentConversation;
     projects: AgentConversationProject[];
     agent: User;
     agentStatus: AgentStatus;
-    agentModels: AgentModelChoices;
+    agentModels: AgentChatChoices;
     stats: RunStats | null;
 }
 
-/** The model the agent answers with; null means the default. */
+/** The model and the effort the agent answers with; null means the default. */
 export interface AgentConversationSettings {
     model: string | null;
+    effort: AgentEffort | null;
 }
 
 export interface CreateAgentConversationReq extends Partial<AgentConversationSettings> {

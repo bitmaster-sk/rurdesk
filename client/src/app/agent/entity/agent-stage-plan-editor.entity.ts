@@ -15,6 +15,7 @@ export interface AgentStagePlanEditorRow {
     effort: AgentEffort | null;
     inheritedEffort: AgentEffortInherited | null;
     isThinkingSupported: boolean;
+    effortLevels: readonly AgentEffort[];
     lock: AgentStagePlanEditorLock | null;
 }
 

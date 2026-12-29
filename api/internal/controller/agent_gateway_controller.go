@@ -10,6 +10,7 @@ import (
 	"github.com/bitmaster-sk/rurdesk/api/internal/errs"
 	"github.com/bitmaster-sk/rurdesk/api/internal/model"
 	"github.com/bitmaster-sk/rurdesk/api/internal/repository"
+	"github.com/bitmaster-sk/rurdesk/api/internal/service"
 	"github.com/gin-gonic/gin"
 )
 
@@ -18,15 +19,18 @@ import (
 type AgentGatewayController struct {
 	agentGwRepo *repository.AgentGatewayRepository
 	userRepo    *repository.UserRepository
+	taskConfig  *service.AgentTaskConfigService
 }
 
 func NewAgentGatewayController(
 	agentGwRepo *repository.AgentGatewayRepository,
 	userRepo *repository.UserRepository,
+	taskConfig *service.AgentTaskConfigService,
 ) *AgentGatewayController {
 	return &AgentGatewayController{
 		agentGwRepo: agentGwRepo,
 		userRepo:    userRepo,
+		taskConfig:  taskConfig,
 	}
 }
 
@@ -71,7 +75,40 @@ func (ctrl *AgentGatewayController) GetAgentGateway(c *gin.Context) {
 		c.Status(http.StatusInternalServerError)
 		return
 	}
+	if gw == nil {
+		c.JSON(http.StatusOK, nil)
+		return
+	}
+	if err := ctrl.addEfforts(c, gw); err != nil {
+		ResponseErr(c, err)
+		return
+	}
 	c.JSON(http.StatusOK, gw)
+}
+
+func (ctrl *AgentGatewayController) addEfforts(c *gin.Context, gw *model.AgentGateway) error {
+	efforts, err := ctrl.taskConfig.LoadModelEfforts(c.Request.Context(), gw)
+	if err != nil {
+		return err
+	}
+	gw.EffortsByModel = efforts.EffortsByModel
+	return nil
+}
+
+// checkModelOverride refuses a model the gateway does not offer, unless it is the stored one or empty.
+func (ctrl *AgentGatewayController) checkModelOverride(c *gin.Context, idUserAgent int64, modelOverride *string) error {
+	if modelOverride == nil || *modelOverride == "" {
+		return nil
+	}
+	gw, err := ctrl.agentGwRepo.LoadByAgentUser(c.Request.Context(), idUserAgent)
+	if err != nil || gw == nil {
+		return err
+	}
+	isStored := gw.ModelOverride != nil && *gw.ModelOverride == *modelOverride
+	if isStored || gw.IsSupportedModel(*modelOverride) {
+		return nil
+	}
+	return errs.ErrAgentModelNotOffered.WithMessage("the agent does not offer the model " + *modelOverride)
 }
 
 func (ctrl *AgentGatewayController) CreateAgentGateway(c *gin.Context) {
@@ -105,6 +142,10 @@ func (ctrl *AgentGatewayController) CreateAgentGateway(c *gin.Context) {
 		return
 	}
 
+	if err := ctrl.addEfforts(c, gw); err != nil {
+		ResponseErr(c, err)
+		return
+	}
 	c.JSON(http.StatusOK, &model.CreateAgentGatewayRes{
 		AgentGateway:          *gw,
 		TrackerToGatewayToken: hex.EncodeToString(secret),
@@ -125,6 +166,10 @@ func (ctrl *AgentGatewayController) UpdateAgentGateway(c *gin.Context) {
 		return
 	}
 
+	if err := ctrl.checkModelOverride(c, idUser, req.ModelOverride); err != nil {
+		ResponseErr(c, err)
+		return
+	}
 	gw, err := ctrl.agentGwRepo.Update(c.Request.Context(), idUser, req)
 	if errors.Is(err, repository.ErrAgentGatewayNotFound) {
 		ResponseErr(c, errs.ErrNotFound)
@@ -134,6 +179,10 @@ func (ctrl *AgentGatewayController) UpdateAgentGateway(c *gin.Context) {
 		return
 	}
 
+	if err := ctrl.addEfforts(c, gw); err != nil {
+		ResponseErr(c, err)
+		return
+	}
 	ResponseOk(c, gw)
 }
 
@@ -163,6 +212,10 @@ func (ctrl *AgentGatewayController) RegenerateGatewayToken(c *gin.Context) {
 		return
 	}
 
+	if err := ctrl.addEfforts(c, gw); err != nil {
+		ResponseErr(c, err)
+		return
+	}
 	c.JSON(http.StatusOK, &model.CreateAgentGatewayRes{
 		AgentGateway:          *gw,
 		TrackerToGatewayToken: hex.EncodeToString(secret),

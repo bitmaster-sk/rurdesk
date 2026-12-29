@@ -1,11 +1,13 @@
 import { AgentPhase } from 'src/app/agent/model/agent-phase.enum';
 import { AgentEffort, AgentEffortSource } from 'src/app/agent/model/agent-effort.enum';
+import { AgentEffortChoices } from 'src/app/agent/model/agent-effort-choices.model';
 import { AgentRunStagePlanRes } from 'src/app/agent/model/agent-run-stage-plan.model';
 import { AgentStageDefault } from 'src/app/agent/model/agent-stage-options.model';
+import { AppStageDefaults } from 'src/app/core/settings/model/app-settings.model';
 import { AgentStage } from 'src/app/agent/model/agent-stage.enum';
 import { AgentRun, AgentStageProgress } from 'src/app/agent/model/agent-run.model';
+import { AgentChatChoices } from 'src/app/agent-chat/model/agent-conversation.model';
 import { User } from 'src/app/auth/model/user.model';
-import { AgentStageOptionsByStage } from 'src/app/agent/model/agent-stage-options.model';
 import { SwimlaneCell } from 'src/app/issue/components/issue-kanban/entity/swimlane-cell.entity';
 import { ExtendedIssue } from 'src/app/issue/model/extended-issue.model';
 import { IssueRelationDirection } from 'src/app/issue/constants/issue-relation-direction.enum';
@@ -22,12 +24,12 @@ import { Tag } from 'src/app/tag/model/tag.model';
 export abstract class Fixtures {
     public static agentStageDefaults(
         overrides: Partial<
-            Pick<AgentRunStagePlanRes, 'defaultsByStage' | 'modelsWithoutThinking'>
+            Pick<AgentRunStagePlanRes, 'defaultsByStage' | keyof AgentEffortChoices>
         > = {}
-    ): Pick<AgentRunStagePlanRes, 'defaultsByStage' | 'modelsWithoutThinking'> {
+    ): Pick<AgentRunStagePlanRes, 'defaultsByStage' | keyof AgentEffortChoices> {
         const fromModel = { effort: null, source: AgentEffortSource.Model };
         return {
-            modelsWithoutThinking: overrides.modelsWithoutThinking ?? [],
+            effortsByModel: overrides.effortsByModel ?? {},
             defaultsByStage: {
                 [AgentStage.Brainstorming]: { maxTurns: 250, effort: fromModel },
                 [AgentStage.Design]: { maxTurns: 250, effort: fromModel },
@@ -39,15 +41,23 @@ export abstract class Fixtures {
         };
     }
 
-    public static appAgentStageDefaults(
-        overrides: AgentStageOptionsByStage = {}
-    ): AgentStageOptionsByStage {
+    public static agentChatEfforts(
+        overrides: Partial<Omit<AgentChatChoices, 'models' | 'modelDefault'>> = {}
+    ): Omit<AgentChatChoices, 'models' | 'modelDefault'> {
         return {
-            [AgentStage.Brainstorming]: { maxTurns: 250, effort: null },
-            [AgentStage.Design]: { maxTurns: 250, effort: null },
-            [AgentStage.ImplementationPlan]: { maxTurns: 250, effort: null },
-            [AgentStage.Implementation]: { maxTurns: 500, effort: null },
-            [AgentStage.ReleaseNotes]: { maxTurns: 250, effort: null },
+            effortsByModel: {},
+            effortDefault: { effort: null, source: AgentEffortSource.Model },
+            ...overrides
+        };
+    }
+
+    public static appAgentStageDefaults(overrides: AppStageDefaults = {}): AppStageDefaults {
+        return {
+            [AgentStage.Brainstorming]: { maxTurns: 250 },
+            [AgentStage.Design]: { maxTurns: 250 },
+            [AgentStage.ImplementationPlan]: { maxTurns: 250 },
+            [AgentStage.Implementation]: { maxTurns: 500 },
+            [AgentStage.ReleaseNotes]: { maxTurns: 250 },
             ...overrides
         };
     }

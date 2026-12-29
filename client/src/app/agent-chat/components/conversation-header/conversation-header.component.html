@@ -175,6 +175,7 @@
 <ng-template #modelTpl>
     <app-chat-model-settings
         [choices]="detail().agentModels"
+        [agentName]="detail().agent.name"
         [settings]="settings()"
         [isDisabled]="isAnswering()"
         disabledHint="AGENT_CHAT.SETTINGS_LOCKED"

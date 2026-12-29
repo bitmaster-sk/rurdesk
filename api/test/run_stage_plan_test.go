@@ -261,12 +261,12 @@ func (s *RunStagePlanSuite) TestPatchRejectsAnUnknownEffort() {
 	s.Nil(s.stage(s.getStagePlan(run.IdRun), "design").Effort)
 }
 
-func (s *RunStagePlanSuite) TestStagePlanListsTheEffortDefaultsAndModelsWithoutThinking() {
+func (s *RunStagePlanSuite) TestStagePlanListsTheEffortDefaultsAndNoLevelsWithoutThinking() {
 	ctx := context.Background()
 	gatewayRepo := injector.GetAgentGatewayRepository()
 	s.Require().NoError(gatewayRepo.SetModels(ctx, s.AgentUserID, model.GatewayRecoveredReq{
-		Models:       []string{"openai/gpt-5", "openai/gpt-4o", "ollama/llama3.3"},
-		ModelDefault: "openai/gpt-5",
+		Models:       []string{"openai/gpt-5.5", "openai/gpt-4o", "ollama/llama3.3"},
+		ModelDefault: "openai/gpt-5.5",
 	}))
 	s.Require().NoError(gatewayRepo.SetModelThinking(ctx, s.AgentUserID, map[string]bool{"ollama/llama3.3": false}))
 	defer func() {
@@ -276,7 +276,9 @@ func (s *RunStagePlanSuite) TestStagePlanListsTheEffortDefaultsAndModelsWithoutT
 
 	payload := s.getStagePlan(run.IdRun)
 
-	s.Equal([]string{"openai/gpt-4o", "ollama/llama3.3"}, payload.ModelsWithoutThinking)
+	s.NotEmpty(payload.EffortsByModel["openai/gpt-5.5"])
+	s.Equal([]string{}, payload.EffortsByModel["openai/gpt-4o"])
+	s.Equal([]string{}, payload.EffortsByModel["ollama/llama3.3"])
 	s.Equal(model.AgentEffortDefault{Source: "model"}, payload.DefaultsByStage["design"].Effort)
 	s.Equal(model.AgentEffortDefault{Source: "model"}, payload.DefaultsByStage["implementation"].Effort)
 }

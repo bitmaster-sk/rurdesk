@@ -3,6 +3,7 @@ import { FormBuilder, Validators } from '@angular/forms';
 import omit from 'lodash-es/omit';
 import { SettingsApi } from 'src/app/core/settings/settings.api.service';
 import { SettingsStore } from 'src/app/core/settings/settings.store';
+import { AgentRunDefaultsMode } from '../../../constants/agent-run-defaults-mode.enum';
 import { AgentStageDefaultsFormBuilder } from '../../../util/agent-stage-defaults-form';
 import { SettingsAutoSave } from '../../../util/settings-auto-save';
 
@@ -23,7 +24,7 @@ export class AdminSettingsAgentsComponent {
                 1024,
                 [Validators.required, Validators.min(64), Validators.max(10240)]
             ],
-            agentStageDefaults: AgentStageDefaultsFormBuilder.build(true),
+            agentStageDefaults: AgentStageDefaultsFormBuilder.buildForSettings(),
             wikiAlwaysTokenLimit: [
                 12000,
                 [Validators.required, Validators.min(0), Validators.max(60000)]
@@ -32,11 +33,15 @@ export class AdminSettingsAgentsComponent {
         { updateOn: 'blur' }
     );
 
+    protected readonly AgentRunDefaultsMode = AgentRunDefaultsMode;
+
     private readonly autoSave = new SettingsAutoSave(
         this.form,
         {
             patch: settings => {
-                this.form.patchValue(omit(settings, 'agentStageDefaults'), { emitEvent: false });
+                this.form.patchValue(omit(settings, ['agentStageDefaults']), {
+                    emitEvent: false
+                });
                 AgentStageDefaultsFormBuilder.patch(
                     this.form.controls.agentStageDefaults,
                     settings.agentStageDefaults,
@@ -45,7 +50,7 @@ export class AdminSettingsAgentsComponent {
             },
             toRequest: () => ({
                 ...this.form.getRawValue(),
-                agentStageDefaults: AgentStageDefaultsFormBuilder.toSettingsChange(
+                agentStageDefaults: AgentStageDefaultsFormBuilder.toSettings(
                     this.form.controls.agentStageDefaults
                 )
             })

@@ -26,6 +26,7 @@ import { NoticeAction } from 'src/app/shared/notice/constant/notice-action.enum'
 import { NoticeSubject } from 'src/app/shared/notice/constant/notice-subject.enum';
 import { Notice } from 'src/app/shared/notice/model/notice.model';
 import { NoticeService } from 'src/app/shared/notice/notice.service';
+import { AgentEffort } from 'src/app/agent/model/agent-effort.enum';
 import { Fixtures } from 'src/testing/fixtures';
 import {
     AvatarStub,
@@ -155,6 +156,7 @@ function conversation(overrides: Partial<AgentConversation> = {}): AgentConversa
         readAt: '2026-11-16T10:00:00Z',
         pinnedAt: null,
         model: null,
+        effort: null,
         lastAgentMessageAt: '2026-11-16T09:00:00Z',
         createdAt: '2026-11-16T09:00:00Z',
         updatedAt: '2026-11-16T10:00:00Z',
@@ -234,7 +236,7 @@ function detail(
             idTask: null,
             ...status
         },
-        agentModels: { models: [], modelDefault: null },
+        agentModels: { models: [], modelDefault: null, ...Fixtures.agentChatEfforts() },
         stats: null
     };
 }
@@ -1276,19 +1278,23 @@ describe('AgentChatPage (browser)', () => {
 
     it('changes the model from the header and shows the stored one', () => {
         render({ idConversation: '4' });
-        api['loadOne$'].mockReturnValue(of(detail({ model: 'anthropic/claude-opus' })));
+        api['loadOne$'].mockReturnValue(
+            of(detail({ model: 'anthropic/claude-opus', effort: AgentEffort.High }))
+        );
         const header = () =>
             fixture.debugElement
                 .query(debug => debug.name === 'app-conversation-header')
                 .injector.get(ConversationHeaderStub);
 
-        header().settingsChange.emit({ model: 'anthropic/claude-opus' });
+        header().settingsChange.emit({ model: 'anthropic/claude-opus', effort: AgentEffort.High });
         fixture.detectChanges();
 
         expect(api['updateSettings$']).toHaveBeenCalledWith(4, {
-            model: 'anthropic/claude-opus'
+            model: 'anthropic/claude-opus',
+            effort: AgentEffort.High
         });
         expect(header().detail()!.conversation.model).toBe('anthropic/claude-opus');
+        expect(header().detail()!.conversation.effort).toBe(AgentEffort.High);
     });
 
     it('reloads the header when the change is refused', () => {
@@ -1300,7 +1306,7 @@ describe('AgentChatPage (browser)', () => {
             .query(debug => debug.name === 'app-conversation-header')
             .injector.get(ConversationHeaderStub);
 
-        header.settingsChange.emit({ model: null });
+        header.settingsChange.emit({ model: null, effort: null });
 
         expect(api['loadOne$']).toHaveBeenCalledTimes(2);
     });

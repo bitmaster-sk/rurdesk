@@ -60,11 +60,14 @@ export class ReleaseAgentFormComponent implements OnInit {
         () => this.overviews().find(item => item.idUserAgent === this.idUserAgentValue()) ?? null
     );
     protected readonly models = computed(() => this.overview()?.models ?? []);
+    private readonly usedModel = computed(
+        () => this.stageModel() ?? this.overview()?.modelDefault ?? null
+    );
     private readonly isThinkingSupported = computed(() =>
-        AgentEffortConverter.isThinkingSupported(
-            this.stageModel() ?? this.overview()?.modelDefault ?? null,
-            this.overview()?.modelsWithoutThinking ?? []
-        )
+        AgentEffortConverter.isThinkingSupported(this.usedModel(), this.overview())
+    );
+    private readonly effortLevels = computed(() =>
+        AgentEffortConverter.levels(this.usedModel(), this.overview())
     );
     private readonly agentName = computed(
         () => this.agents().find(agent => agent.idUser === this.idUserAgentValue())?.name ?? null
@@ -84,6 +87,7 @@ export class ReleaseAgentFormComponent implements OnInit {
             this.agentName()
         ),
         isThinkingSupported: this.isThinkingSupported(),
+        effortLevels: this.effortLevels(),
         lock: null
     }));
 
@@ -91,7 +95,7 @@ export class ReleaseAgentFormComponent implements OnInit {
         this.idUserAgent.setValue(this.agents()[0]?.idUser ?? null);
         this.idUserAgent.valueChanges
             .pipe(takeUntilDestroyed(this.destroyRef))
-            .subscribe(() => this.stageModel.set(this.overview()?.modelDefault ?? null));
+            .subscribe(() => this.onModelPicked(this.overview()?.modelDefault ?? null));
         forkJoin({
             skills: this.skillApi.load$(),
             defaults: this.projectSkillApi.load$(this.idProject()),
@@ -119,9 +123,9 @@ export class ReleaseAgentFormComponent implements OnInit {
 
     protected onModelPicked(model: string | null): void {
         this.stageModel.set(model);
-        if (!this.isThinkingSupported()) {
-            this.stageEffort.set(null);
-        }
+        this.stageEffort.set(
+            AgentEffortConverter.toOffered(this.stageEffort(), this.effortLevels())
+        );
     }
 
     protected onEffortPicked(effort: AgentEffort | null): void {

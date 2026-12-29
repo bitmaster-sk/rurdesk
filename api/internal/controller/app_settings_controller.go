@@ -38,15 +38,11 @@ func (sc *AppSettingsController) Get(c *gin.Context) {
 	})
 }
 
-func (sc *AppSettingsController) agentStageDefaults() map[string]model.AgentStageOptions {
-	defaults := make(map[string]model.AgentStageOptions, len(constants.SkillStages))
+func (sc *AppSettingsController) agentStageDefaults() map[string]model.AppStageDefault {
+	defaults := make(map[string]model.AppStageDefault, len(constants.SkillStages))
 	for _, stage := range constants.SkillStages {
 		maxTurns := sc.settings.AgentMaxTurns(stage)
-		options := model.AgentStageOptions{MaxTurns: &maxTurns}
-		if effort := sc.settings.AgentEffort(stage); effort != "" {
-			options.Effort = &effort
-		}
-		defaults[stage] = options
+		defaults[stage] = model.AppStageDefault{MaxTurns: &maxTurns}
 	}
 	return defaults
 }
@@ -95,9 +91,6 @@ func (sc *AppSettingsController) Update(c *gin.Context) {
 	for stage, stageDefault := range req.AgentStageDefaults {
 		if stageDefault.MaxTurns != nil {
 			numericChanges[constants.SettingAgentMaxTurns(stage)] = *stageDefault.MaxTurns
-		}
-		if stageDefault.Effort != nil {
-			stringChanges[constants.SettingAgentEffort(stage)] = *stageDefault.Effort
 		}
 	}
 	ctx := c.Request.Context()
