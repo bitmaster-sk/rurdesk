@@ -107,7 +107,7 @@ describe('AgentWorkComponent (browser)', () => {
         expect(fixture.nativeElement.querySelector('app-agent-stages-bar')).not.toBeNull();
         expect(part('stage')?.textContent?.trim()).toBe('Implementation');
         expect(time()).toBe('12m 00s');
-        expect(part('reason')).toBeNull();
+        expect(part('status')).toBeNull();
     });
 
     it('shows plain text without a link', () => {
@@ -162,29 +162,99 @@ describe('AgentWorkComponent (browser)', () => {
         expect(getComputedStyle(title).textOverflow).toBe('ellipsis');
     });
 
-    it('shows the whole reason on its own line', () => {
-        show({ project: 'Customer portal of the northern region', stage: 'implementation_plan' });
-        const width = part('stage')?.getBoundingClientRect().width;
-        for (const reason of [...REASONS, 'Asks which of the three payment providers to keep']) {
+    it('shows the whole reason, above the rest where both do not fit', () => {
+        const project = 'Customer portal of the northern region';
+        for (const reason of REASONS) {
             show({
-                project: 'Customer portal of the northern region',
+                project,
                 stage: 'implementation_plan',
+                state: AgentState.Waiting,
                 reason,
                 hint: 'AGENT.WORK.HINT.ANSWER'
             });
-            const line = part('reason') as HTMLElement;
-            expect(line.textContent?.trim()).toBe(reason);
-            expect(line.scrollWidth, reason).toBeLessThanOrEqual(line.clientWidth);
-            expect(line.getBoundingClientRect().top).toBeGreaterThanOrEqual(
-                part('meta')!.getBoundingClientRect().bottom
+            const status = part('status') as HTMLElement;
+            expect(status.textContent?.trim()).toBe(reason);
+            expect(status.scrollWidth, reason).toBeLessThanOrEqual(status.clientWidth);
+            expect(status.getBoundingClientRect().right).toBeLessThanOrEqual(
+                part('meta')!.getBoundingClientRect().right
             );
-            expect(part('stage')?.getBoundingClientRect().width).toBe(width);
+            expect(part('stage')!.getBoundingClientRect().top).toBeGreaterThanOrEqual(
+                status.getBoundingClientRect().bottom
+            );
         }
     });
 
-    it('translates the reason', () => {
-        show({ reason: 'AGENT.WORK.REASON.MERGE' });
-        expect(part('reason')?.textContent?.trim()).toBe('Waiting for merge');
+    it('keeps everything about the work on one line where it fits', () => {
+        fixture.componentInstance.width.set(700);
+        show({
+            project: 'Web shop',
+            state: AgentState.Waiting,
+            reason: 'AGENT.WORK.REASON.APPROVAL',
+            hint: 'AGENT.WORK.HINT.APPROVAL'
+        });
+
+        const middle = (element: HTMLElement) => {
+            const box = element.getBoundingClientRect();
+            return box.top + box.height / 2;
+        };
+        expect(Math.abs(middle(part('status')!) - middle(part('stage')!))).toBeLessThan(2);
+    });
+
+    it('tells the reason instead of the state, in its colour', () => {
+        show({ state: AgentState.Failed, reason: 'AGENT.WORK.REASON.FAILED' });
+        const state = part('status')?.querySelector('app-agent-state') as HTMLElement;
+        expect(state.textContent?.trim()).toBe('Run failed');
+        expect(state.classList).toContain('agent-state--failed');
+    });
+
+    it('is quiet about a reason that does not stop the agent', () => {
+        show({ state: null, reason: 'AGENT.WORK.REASON.MERGE' });
+        const state = part('status')?.querySelector('app-agent-state') as HTMLElement;
+        expect(state.textContent?.trim()).toBe('Waiting for merge');
+        expect(state.classList).toContain('agent-state--idle');
+    });
+
+    it('tells only the state of private work', () => {
+        show({
+            number: null,
+            title: '',
+            link: null,
+            stage: '',
+            stages: [],
+            elapsedMs: null,
+            state: AgentState.Working,
+            isPrivate: true
+        });
+        expect(part('title')?.textContent?.trim()).toBe('Private work');
+        expect(part('title')?.querySelector('svg')).not.toBeNull();
+        expect(part('title')?.querySelector('a')).toBeNull();
+        expect(part('meta')?.textContent?.trim()).toBe('Working');
+
+        part('private')!.dispatchEvent(new FocusEvent('focus'));
+        expect(tooltip()).toBe(en.AGENT.WORK.PRIVATE_HINT);
+        part('private')!.dispatchEvent(new FocusEvent('blur'));
+    });
+
+    it('lines up the lock and the text of private work with its state', () => {
+        show({ number: null, title: '', link: null, state: AgentState.Working, isPrivate: true });
+        const box = (element: Element | null) => element!.getBoundingClientRect();
+        const textLeft = (element: Element) => {
+            const range = document.createRange();
+            range.selectNodeContents(element);
+            const text = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+            while (text.nextNode()) {
+                if (text.currentNode.textContent?.trim()) {
+                    range.selectNodeContents(text.currentNode);
+                }
+            }
+            return range.getBoundingClientRect().left;
+        };
+        const lock = box(part('private')!.querySelector('svg'));
+        const dot = box(fixture.nativeElement.querySelector('.agent-state__dot'));
+        const state = fixture.nativeElement.querySelector('app-agent-state') as HTMLElement;
+
+        expect(lock.left + lock.width / 2).toBeCloseTo(dot.left + dot.width / 2, 0);
+        expect(Math.abs(textLeft(part('private')!) - textLeft(state))).toBeLessThan(1);
     });
 
     it('has no hint without one', () => {
@@ -236,12 +306,12 @@ describe('AgentWorkComponent (browser)', () => {
     it('is easy to tap on a phone without a higher line', async () => {
         const tap = { reason: 'AGENT.WORK.REASON.MERGE', hint: 'AGENT.WORK.HINT.MERGE' };
         show(tap);
-        const height = part('reason')?.getBoundingClientRect().height ?? 0;
+        const height = part('status')?.getBoundingClientRect().height ?? 0;
         await page.viewport(390, 800);
         try {
             expect(hint()).not.toBeNull();
             expect(smallTargets(fixture.nativeElement, 44, 'button')).toEqual([]);
-            expect(part('reason')?.getBoundingClientRect().height).toBeCloseTo(height, 0);
+            expect(part('status')?.getBoundingClientRect().height).toBeCloseTo(height, 0);
         } finally {
             await page.viewport(1280, 800);
         }
@@ -279,10 +349,11 @@ describe('AgentWorkComponent (browser)', () => {
 
     it('starts the line under the title with the state of the work', () => {
         show({ project: 'Web shop', state: AgentState.Waiting });
-        expect(parts()).toEqual(['Needs you', 'Web shop', 'Implementation', '12m 00s']);
+        expect(part('status')?.textContent?.trim()).toBe('Needs you');
+        expect(parts()).toEqual(['Web shop', 'Implementation', '12m 00s']);
         const state = fixture.nativeElement.querySelector('app-agent-state') as HTMLElement;
         expect(state.classList).toContain('agent-state--waiting');
-        expect(separator('project')).toBe('"·"');
+        expect(separator('project')).toBe('none');
     });
 
     it('leaves out the project, state and stage it does not know', () => {
@@ -291,8 +362,6 @@ describe('AgentWorkComponent (browser)', () => {
     });
 
     it('shortens a long project and keeps the state and the stage whole', () => {
-        show({ stage: 'design', state: AgentState.Waiting, elapsedMs: null });
-        const stage = part('stage')?.getBoundingClientRect().width;
         show({
             stage: 'design',
             state: AgentState.Waiting,
@@ -306,7 +375,7 @@ describe('AgentWorkComponent (browser)', () => {
         expect(project.clientWidth).toBeGreaterThan(0);
         expect(project.scrollWidth).toBeGreaterThan(project.clientWidth);
         expect(getComputedStyle(project).textOverflow).toBe('ellipsis');
-        expect(part('stage')?.getBoundingClientRect().width).toBeCloseTo(stage ?? 0, 0);
+        expect(part('stage')!.scrollWidth).toBeLessThanOrEqual(part('stage')!.clientWidth);
         expect(state.scrollWidth).toBeLessThanOrEqual(state.clientWidth + 1);
     });
 

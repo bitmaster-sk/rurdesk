@@ -256,6 +256,8 @@ async function mockFleet(page) {
         issueTitle,
         idRelease: null,
         releaseName: null,
+        idConversation: null,
+        conversationTitle: null,
         stage,
         elapsedMs: minutes * 60_000,
         runningSince: null,
@@ -311,6 +313,8 @@ async function mockFleet(page) {
             waiting: [],
             failed: [],
             working: null,
+            isHiddenWaiting: false,
+            isHiddenFailed: false,
             ...item,
         },
     }));
@@ -335,7 +339,20 @@ async function mockFleet(page) {
         const answer = answers[new URL(route.request().url()).pathname];
         await route.fulfill({ response, json: answer(await response.json()) });
     });
-    return () => page.unroute(matches);
+    let isMocked = true;
+    await page.routeWebSocket(/\/api\/private\/ws$/, (socket) => {
+        const server = socket.connectToServer();
+        server.onMessage((message) => {
+            const isFleet =
+                typeof message === "string" &&
+                JSON.parse(message).subject === "agent_fleet";
+            if (!isMocked || !isFleet) socket.send(message);
+        });
+    });
+    return () => {
+        isMocked = false;
+        return page.unroute(matches);
+    };
 }
 
 // ── injected, movable cursor (Playwright video omits the OS pointer) ──

@@ -186,46 +186,36 @@ func (acl *AclService) InvalidateUserTeamProjectCaches(ctx context.Context, idUs
 
 // --- Project visibility ---
 
-// LoadVisibleProjects returns the projects a user may see: their own, or all of them for
-// an instance admin, who resolveProjectRole already treats as an owner everywhere. Lives
-// here so both answers come from one place — the membership query alone returned nothing
-// for a non-member admin the ACL was letting in.
 // A run scope on the request keeps only its projects, unless it has the agent's access.
 func (acl *AclService) LoadVisibleProjects(ctx context.Context, idUser int64) ([]*model.Project, error) {
-	projects, err := acl.loadVisibleProjects(ctx, idUser)
+	idsProject, err := acl.LoadVisibleProjectIds(ctx, idUser)
 	if err != nil {
 		return nil, err
 	}
-	scope, isScoped := extctx.GetRunScope(ctx)
-	if !isScoped || scope.HasAgentAccess {
-		return projects, nil
-	}
-	return slices.DeleteFunc(projects, func(project *model.Project) bool {
-		return !slices.Contains(scope.IdsProject, project.IdProject)
-	}), nil
-}
-
-func (acl *AclService) loadVisibleProjects(ctx context.Context, idUser int64) ([]*model.Project, error) {
-	isAdmin, err := acl.userRepo.IsAdminUser(ctx, idUser)
-	if err != nil {
-		return nil, fmt.Errorf("resolving admin flag: %w", err)
-	}
-	if isAdmin {
-		return acl.projectRepo.LoadAllProjects(ctx)
-	}
-	return acl.projectRepo.LoadProjects(ctx, idUser)
+	return acl.projectRepo.LoadProjects(ctx, idsProject)
 }
 
 func (acl *AclService) LoadVisibleProjectIds(ctx context.Context, idUser int64) ([]int64, error) {
-	projects, err := acl.LoadVisibleProjects(ctx, idUser)
+	idsByUser, err := acl.LoadVisibleProjectIdsByUsers(ctx, []int64{idUser})
 	if err != nil {
 		return nil, err
 	}
-	ids := make([]int64, len(projects))
-	for i, project := range projects {
-		ids[i] = project.IdProject
+	idsProject := idsByUser[idUser]
+	if idsProject == nil {
+		idsProject = []int64{}
 	}
-	return ids, nil
+	scope, isScoped := extctx.GetRunScope(ctx)
+	if !isScoped || scope.HasAgentAccess {
+		return idsProject, nil
+	}
+	return slices.DeleteFunc(idsProject, func(idProject int64) bool {
+		return !slices.Contains(scope.IdsProject, idProject)
+	}), nil
+}
+
+// LoadVisibleProjectIdsByUsers ignores the run scope.
+func (acl *AclService) LoadVisibleProjectIdsByUsers(ctx context.Context, idsUser []int64) (map[int64][]int64, error) {
+	return acl.projectRepo.LoadVisibleProjectIdsByUsers(ctx, idsUser)
 }
 
 // --- Project-scoped Can* methods (viewer+) ---

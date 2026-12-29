@@ -2,12 +2,7 @@ import { CommonModule } from '@angular/common';
 import { NgModule } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { TranslateModule } from '@ngx-translate/core';
-import {
-    IconLock,
-    IconRobot,
-    TablerIconComponent,
-    provideTablerIcons
-} from '@tabler/icons-angular';
+import { IconRobot, TablerIconComponent, provideTablerIcons } from '@tabler/icons-angular';
 import { AgentModule } from '../agent/agent.module';
 import { UiModule } from '../ui/ui.module';
 import { AgentOpsRoutingModule } from './agent-ops-routing.module';
@@ -24,6 +19,6 @@ import { AgentsPage } from './pages/agents/agents.page';
         AgentModule,
         AgentOpsRoutingModule
     ],
-    providers: [provideTablerIcons({ IconLock, IconRobot })]
+    providers: [provideTablerIcons({ IconRobot })]
 })
 export class AgentOpsModule {}

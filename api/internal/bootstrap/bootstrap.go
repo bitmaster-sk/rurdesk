@@ -38,10 +38,10 @@ func Run(ctx context.Context) error {
 
 	injector.GetIssueService().StartIdempotencyCleanup(ctx)
 
-	sweep := injector.GetSweep()
-	go sweep.StartHeartbeatSweep(ctx)
+	go injector.GetHeartbeatSweep().Start(ctx)
 	go injector.GetMergePoller().Start(ctx)
 	go injector.GetScheduler().Start(ctx)
+	go injector.GetFleetNotifier().Start(ctx)
 	go injector.GetJobScheduler().Start(ctx)
 
 	err = app.Start(ctx)

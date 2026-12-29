@@ -209,11 +209,12 @@ const StaleHeartbeatAge = 5 * time.Minute
 // States of an agent. Waiting means waiting for a person; Queued means that work
 // waits for the agent.
 const (
-	AgentStateIdle    = "idle"
-	AgentStateWorking = "working"
-	AgentStateWaiting = "waiting"
-	AgentStateQueued  = "queued"
-	AgentStateFailed  = "failed"
+	AgentStateIdle          = "idle"
+	AgentStateWorking       = "working"
+	AgentStateWaiting       = "waiting"
+	AgentStateWaitingOthers = "waiting_others"
+	AgentStateQueued        = "queued"
+	AgentStateFailed        = "failed"
 )
 
 // Reasons why a run waits for a person.

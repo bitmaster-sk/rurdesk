@@ -140,17 +140,12 @@ func (mc *MessageController) GetUnreadMessages(c *gin.Context) {
 		idsTeam = append(idsTeam, t.IdTeam)
 	}
 
-	projects, err := mc.acl.LoadVisibleProjects(ctx, user.IdUser)
+	idsProject, err := mc.acl.LoadVisibleProjectIds(ctx, user.IdUser)
 	if err != nil {
 		_ = c.Error(err)
 		c.Status(http.StatusInternalServerError)
 		return
 	}
-	idsProject := make([]int64, 0, len(projects))
-	for _, p := range projects {
-		idsProject = append(idsProject, p.IdProject)
-	}
-
 	chunk, err := mc.messageRepo.LoadTeammateMessages(ctx, 0, user.IdUser, &read)
 	if err != nil {
 		_ = c.Error(err)

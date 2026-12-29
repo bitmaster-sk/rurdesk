@@ -29,26 +29,25 @@ func InterruptFailedTask(
 	return kinds.For(run).Interrupt(ctx, run, task, reason, "")
 }
 
-type Sweep struct {
+type HeartbeatSweep struct {
 	agentTaskRepo *repository.AgentTaskRepository
 	agentRunRepo  *repository.AgentRunRepository
 	kinds         *RunKinds
 }
 
-func NewSweep(
+func NewHeartbeatSweep(
 	taskRepo *repository.AgentTaskRepository,
 	runRepo *repository.AgentRunRepository,
 	kinds *RunKinds,
-) *Sweep {
-	return &Sweep{
+) *HeartbeatSweep {
+	return &HeartbeatSweep{
 		agentTaskRepo: taskRepo,
 		agentRunRepo:  runRepo,
 		kinds:         kinds,
 	}
 }
 
-// StartHeartbeatSweep runs every 2 minutes and fails tasks with no heartbeat for 10+ minutes.
-func (s *Sweep) StartHeartbeatSweep(ctx context.Context) {
+func (s *HeartbeatSweep) Start(ctx context.Context) {
 	ticker := time.NewTicker(2 * time.Minute)
 	defer ticker.Stop()
 
@@ -57,13 +56,12 @@ func (s *Sweep) StartHeartbeatSweep(ctx context.Context) {
 		case <-ctx.Done():
 			return
 		case <-ticker.C:
-			s.HeartbeatSweepOnce(ctx)
+			s.TickOnce(ctx)
 		}
 	}
 }
 
-// HeartbeatSweepOnce fails the active tasks whose heartbeat is older than 10 minutes and interrupts their runs.
-func (s *Sweep) HeartbeatSweepOnce(ctx context.Context) {
+func (s *HeartbeatSweep) TickOnce(ctx context.Context) {
 	failed, err := s.agentTaskRepo.FailStaleHeartbeats(ctx, 10*time.Minute)
 	if err != nil {
 		log.Error().Err(err).Msg("heartbeat sweep error")

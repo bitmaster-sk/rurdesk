@@ -123,6 +123,7 @@ export class UiGalleryPage {
                 number: null,
                 title: 'Release notes 1.4',
                 link: null,
+                state: AgentState.Waiting,
                 stages: this.agentStages.slice(0, 4),
                 stage: 'implementation_plan',
                 elapsedMs: 2 * 3_600_000 + 5 * 60_000,

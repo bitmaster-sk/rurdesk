@@ -1,6 +1,7 @@
 export enum AgentState {
     Working = 'working',
     Waiting = 'waiting',
+    WaitingOthers = 'waiting_others',
     Queued = 'queued',
     Paused = 'paused',
     Blocked = 'blocked',
@@ -13,6 +14,7 @@ export enum AgentState {
 export const AGENT_STATE_LABELS: Record<AgentState, string> = {
     [AgentState.Working]: 'AGENT.STATE.WORKING',
     [AgentState.Waiting]: 'AGENT.STATE.WAITING',
+    [AgentState.WaitingOthers]: 'AGENT.STATE.WAITING_OTHERS',
     [AgentState.Queued]: 'AGENT.STATE.QUEUED',
     [AgentState.Paused]: 'AGENT.STATE.PAUSED',
     [AgentState.Blocked]: 'AGENT.STATE.BLOCKED',

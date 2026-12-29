@@ -2,12 +2,25 @@
     @if (item.number !== null) {
         <b>#{{ item.number }}</b>
     }
-    {{ item.title }}
+    @if (item.title) {
+        {{ item.title }}
+    } @else if (item.untitled) {
+        {{ item.untitled | translate }}
+    }
 </ng-template>
 
 @if (work(); as item) {
     <div class="agent-work__title" [title]="item.title">
-        @if (item.link) {
+        @if (item.isPrivate) {
+            <button
+                type="button"
+                class="agent-work__private"
+                [uiTooltip]="'AGENT.WORK.PRIVATE_HINT' | translate"
+            >
+                <tabler-icon icon="lock" [size]="16" aria-hidden="true" />
+                {{ 'AGENT.WORK.PRIVATE' | translate }}
+            </button>
+        } @else if (item.link) {
             <a [routerLink]="item.link">
                 <ng-container *ngTemplateOutlet="heading; context: { $implicit: item }" />
             </a>
@@ -16,48 +29,53 @@
         }
     </div>
     <div class="agent-work__meta">
-        <app-agent-stages-bar [stages]="item.stages" />
-        @if (item.state) {
-            <app-agent-state class="agent-work__part agent-work__state" [state]="item.state" />
+        @if (item.state || item.reason) {
+            <div class="agent-work__status">
+                <app-agent-state
+                    [state]="item.state ?? AgentState.Idle"
+                    [label]="item.reason ? (item.reason | translate) : undefined"
+                />
+                @if (item.hint) {
+                    <button
+                        type="button"
+                        class="agent-work__hint"
+                        [uiTooltip]="
+                            item.hint
+                                | translate
+                                    : {
+                                          agent:
+                                              item.agent ??
+                                              ('AGENT.FEEDBACK_BAR.THE_AGENT' | translate)
+                                      }
+                        "
+                        [attr.aria-label]="'AGENT.WORK.WHAT_TO_DO' | translate"
+                    >
+                        <tabler-icon icon="info-circle" [size]="16" aria-hidden="true" />
+                    </button>
+                }
+            </div>
         }
-        @if (item.project) {
-            <span class="agent-work__part agent-work__project">{{ item.project }}</span>
-        }
-        @if (stageLabel(); as label) {
-            <span class="agent-work__part agent-work__stage">{{ label | translate }}</span>
-        }
-        @if (elapsed(); as time) {
-            <span class="agent-work__part agent-work__time">{{ time }}</span>
-        }
-        @if (item.isStale) {
-            <span class="agent-work__part agent-work__stale">
-                <tabler-icon icon="alert-triangle" [size]="14" aria-hidden="true" />
-                {{ 'AGENT.WORK.NOT_RESPONDING' | translate }}
-            </span>
+        @if (!item.isPrivate) {
+            <div class="agent-work__details">
+                <app-agent-stages-bar [stages]="item.stages" />
+                @if (item.project) {
+                    <span class="agent-work__part agent-work__project">{{ item.project }}</span>
+                }
+                @if (stageLabel(); as label) {
+                    <span class="agent-work__part agent-work__stage">{{ label | translate }}</span>
+                }
+                @if (elapsed(); as time) {
+                    <span class="agent-work__part agent-work__time">{{ time }}</span>
+                }
+                @if (item.isStale) {
+                    <span class="agent-work__part agent-work__stale">
+                        <tabler-icon icon="alert-triangle" [size]="14" aria-hidden="true" />
+                        {{ 'AGENT.WORK.NOT_RESPONDING' | translate }}
+                    </span>
+                }
+            </div>
         }
     </div>
-    @if (item.reason) {
-        <div class="agent-work__reason">
-            <span>{{ item.reason | translate }}</span>
-            @if (item.hint) {
-                <button
-                    type="button"
-                    class="agent-work__hint"
-                    [uiTooltip]="
-                        item.hint
-                            | translate
-                                : {
-                                      agent:
-                                          item.agent ?? ('AGENT.FEEDBACK_BAR.THE_AGENT' | translate)
-                                  }
-                    "
-                    [attr.aria-label]="'AGENT.WORK.WHAT_TO_DO' | translate"
-                >
-                    <tabler-icon icon="info-circle" [size]="16" aria-hidden="true" />
-                </button>
-            }
-        </div>
-    }
 } @else {
     <span class="agent-work__none">—</span>
 }

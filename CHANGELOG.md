@@ -31,8 +31,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Agents page** — Agents in the menu lists the agents of all your projects with their
   state (Failed, Needs you, Working, Queued, Idle), current work with its run time, and the
   number of queued runs. Failed and waiting tasks tell the reason and what to do about it;
-  more of them are behind "+n more". The list can be filtered by state. Work you may not
-  see is only marked as private.
+  more of them are behind "+n more". The list can be filtered by state. The state counts
+  all work of the agent; work you may not see is only marked as private, and an agent that
+  waits for somebody else shows Needs others.
+- **Live agents** — the Agents page follows changes without a reload, and Agents in the menu
+  shows on every page how many of them failed or need you, with details in a tooltip. Your own
+  agent chat is listed with its name and a link while the agent answers.
 - **Thinking effort in Agent chat** — pick it when you start a conversation or later in the
   header. Its default comes from the agent, and the form shows which one applies.
 - **Default effort of an agent** — one effort for everything the agent does, with optional

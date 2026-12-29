@@ -9,7 +9,7 @@ import (
 type RunAccess int
 
 const (
-	// RunAccessBusy lets the viewer learn only that the agent is occupied while the run executes.
+	// RunAccessBusy lets the viewer learn only how the run affects the state of the agent, not what it is.
 	RunAccessBusy RunAccess = iota
 	RunAccessFull
 )

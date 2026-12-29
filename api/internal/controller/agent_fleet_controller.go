@@ -9,12 +9,13 @@ import (
 )
 
 type AgentFleetController struct {
-	fleet *agent.FleetReader
-	acl   *service.AclService
+	fleet         *agent.FleetReader
+	fleetNotifier *agent.FleetNotifier
+	acl           *service.AclService
 }
 
-func NewAgentFleetController(fleet *agent.FleetReader, acl *service.AclService) *AgentFleetController {
-	return &AgentFleetController{fleet: fleet, acl: acl}
+func NewAgentFleetController(fleet *agent.FleetReader, fleetNotifier *agent.FleetNotifier, acl *service.AclService) *AgentFleetController {
+	return &AgentFleetController{fleet: fleet, fleetNotifier: fleetNotifier, acl: acl}
 }
 
 func (ctrl *AgentFleetController) Get(c *gin.Context) {
@@ -30,5 +31,7 @@ func (ctrl *AgentFleetController) Get(c *gin.Context) {
 		ResponseErr(c, err)
 		return
 	}
+	// The response may be older than the last notice, the next one then has to bring everything.
+	ctrl.fleetNotifier.Forget(user.IdUser)
 	ResponseOk(c, fleet)
 }

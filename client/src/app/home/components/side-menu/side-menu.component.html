@@ -276,17 +276,44 @@
                 </li>
                 <li class="menu-item">
                     <div class="menu-item-border"></div>
+                    @let agentsLabel = 'AGENT_OPS.MENU_LABEL' | translate;
+                    @let agentsSummary =
+                        joinCounts(
+                            agents.working() &&
+                                ('AGENT_OPS.SUMMARY.RUNNING'
+                                    | translate: { count: agents.working() }),
+                            agents.failed() &&
+                                ('AGENT_OPS.SUMMARY.FAILED'
+                                    | translate: { count: agents.failed() }),
+                            agents.waiting() &&
+                                ((agents.waiting() === 1
+                                    ? 'AGENT_OPS.SUMMARY.WAITING_ONE'
+                                    : 'AGENT_OPS.SUMMARY.WAITING'
+                                ) | translate: { count: agents.waiting() })
+                        );
+                    @let agentsFullLabel =
+                        agentsSummary ? agentsLabel + ': ' + agentsSummary : agentsLabel;
                     <a
                         class="link"
                         uiTooltipPosition="right"
-                        [uiTooltip]="rail ? ('AGENT_OPS.MENU_LABEL' | translate) : ''"
+                        [uiTooltip]="agentsSummary ? agentsTooltip : rail ? agentsLabel : ''"
                         data-testid="sidebar-agents"
                         routerLink="/agents"
                         [class.active]="isOnAgents()"
                         [attr.aria-current]="isOnAgents() ? 'page' : null"
+                        [attr.aria-label]="agentsSummary ? agentsFullLabel : null"
                     >
                         <tabler-icon icon="robot" [size]="16" class="icon" />
-                        <span class="text">{{ 'AGENT_OPS.MENU_LABEL' | translate }}</span>
+                        <span class="text">{{ agentsLabel }}</span>
+                        @if (agentsAlertBadge(); as badge) {
+                            <span
+                                class="count"
+                                [class.count--waiting]="agents.failed() === 0"
+                                data-testid="sidebar-agents-alert"
+                            >
+                                {{ badge }}
+                            </span>
+                        }
                     </a>
                 </li>
                 <li class="menu-item mb-0">
@@ -313,3 +340,21 @@
     </div>
 </div>
 <app-notification-menu #notifications (closed)="onNotificationsClosed()" />
+
+<ng-template #agentsTooltip>
+    <div class="grid gap-1" data-testid="sidebar-agents-summary">
+        <strong>{{ 'AGENT_OPS.MENU_LABEL' | translate }}</strong>
+        @for (line of agentsLines(); track line.label) {
+            <div
+                class="grid grid-cols-[8px_auto_1fr] items-center gap-2"
+                [class.opacity-60]="line.count === 0"
+            >
+                <span class="size-2 rounded-full" [style.background]="line.color"></span>
+                <b class="min-w-3 text-right tabular-nums" [style.color]="line.color">
+                    {{ line.count }}
+                </b>
+                <span>{{ line.label | translate }}</span>
+            </div>
+        }
+    </div>
+</ng-template>

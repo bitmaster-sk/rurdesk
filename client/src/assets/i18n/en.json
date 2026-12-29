@@ -169,6 +169,7 @@
         "STATE": {
             "WORKING": "Working",
             "WAITING": "Needs you",
+            "WAITING_OTHERS": "Needs others",
             "QUEUED": "Queued",
             "PAUSED": "Paused",
             "BLOCKED": "Blocked",
@@ -179,6 +180,8 @@
         },
         "WORK": {
             "NOT_RESPONDING": "Not responding",
+            "PRIVATE": "Private work",
+            "PRIVATE_HINT": "The work belongs to a project you cannot see, or it is somebody else’s agent chat.",
             "WHAT_TO_DO": "What to do",
             "REASON": {
                 "ANSWER": "Waiting for your answer",
@@ -2037,6 +2040,7 @@
     },
     "AGENT_OPS": {
         "MENU_LABEL": "Agents",
+        "RUNNING": "Running",
         "TITLE": "Agents",
         "COLUMN": {
             "AGENT": "Agent",
@@ -2048,15 +2052,16 @@
             "AGENTS": "{{count}} agents",
             "AGENTS_ONE": "{{count}} agent",
             "RUNNING": "{{count}} running",
-            "QUEUED": "{{count}} queued"
+            "QUEUED": "{{count}} queued",
+            "FAILED": "{{count}} failed",
+            "WAITING": "{{count}} need you",
+            "WAITING_ONE": "{{count}} needs you"
         },
         "FILTER": {
             "LABEL": "Filter by state",
             "ALL": "All",
             "EMPTY": "No agents in this state."
         },
-        "PRIVATE_WORK": "Private work",
-        "PRIVATE_WORK_HINT": "The agent works in a project you cannot see, or in an agent chat.",
         "MORE": "+{{count}} more",
         "LESS": "Show less",
         "UNKNOWN_AGENT": "Agent {{id}}",

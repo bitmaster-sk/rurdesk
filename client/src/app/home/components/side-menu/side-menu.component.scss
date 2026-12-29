@@ -146,6 +146,11 @@ ul {
                 font-weight: bold;
             }
 
+            .count--waiting {
+                background: var(--ui-amber-500);
+                color: var(--ui-amber-950);
+            }
+
             .link:hover {
                 color: var(--ui-color-primary);
                 background-color: var(--ui-color-content-hover);

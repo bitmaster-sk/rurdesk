@@ -25,8 +25,8 @@ From top to bottom:
   Releases and the task views Table, Board, Calendar and Gantt.
 - The **running timer**, while one runs (see [The running timer](#the-running-timer)).
 - **Notifications**, **Messages**, [**Agents**](../agentic-workflow/agents-overview.md)
-  and **Agent chat**. They do not depend on the current project. All but Agents
-  show an unread count.
+  and **Agent chat**. They do not depend on the current project. Agents shows how
+  many agents failed or need you, the others an unread count.
 - **You**: your name opens a menu with My page, User settings, Keyboard
   shortcuts, the Administration group (administrators only) and Log out.
 
@@ -36,7 +36,8 @@ Agents and Agent chat included, you land on the project's Overview.
 
 **Collapse menu** in the menu header, or <kbd>[</kbd>, folds the menu into a
 rail of icons for more room. Each icon names itself in a tooltip on hover and
-on keyboard focus, and the unread counts stay on the icons. The browser
+on keyboard focus. The unread counts and the number of agents that failed or need
+you stay on the icons. The browser
 remembers your choice.
 
 ![The menu folded into a rail of icons, with a tooltip on the Board icon](../../site/assets/img/navigation-rail.png)

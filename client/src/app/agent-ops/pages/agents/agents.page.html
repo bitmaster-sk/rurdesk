@@ -111,8 +111,8 @@
 <ng-template #work let-row>
     @if (hasWork(row)) {
     <div class="agents__work">
-        @if (isWorkFirst(row)) {
-        <ng-container *ngTemplateOutlet="running; context: { $implicit: row }" />
+        @if (row.working) {
+        <app-agent-work [work]="row.working" />
         } @for (item of shownExceptions(row); track $index) {
         <app-agent-work [work]="item" />
         } @if (row.exceptions.length > row.mainExceptions.length) {
@@ -126,31 +126,9 @@
             @if (isExpanded(row)) { {{ 'AGENT_OPS.LESS' | translate }} } @else { {{ 'AGENT_OPS.MORE'
             | translate: { count: row.exceptions.length - row.mainExceptions.length } }} }
         </button>
-        } @if (!isWorkFirst(row)) {
-        <ng-container *ngTemplateOutlet="running; context: { $implicit: row }" />
         }
     </div>
     } @else {
     <app-agent-work [work]="null" />
-    }
-</ng-template>
-
-<ng-template #running let-row>
-    @if (row.working) {
-    <app-agent-work [work]="row.working" />
-    } @else if (row.isHiddenWork) {
-    <div class="agents__hidden-work" data-testid="agents-hidden-work">
-        @if (!isWorkFirst(row)) {
-        <app-agent-state [state]="AgentState.Working" />
-        }
-        <button
-            type="button"
-            class="agents__private"
-            [uiTooltip]="'AGENT_OPS.PRIVATE_WORK_HINT' | translate"
-        >
-            <tabler-icon icon="lock" [size]="16" aria-hidden="true" />
-            {{ 'AGENT_OPS.PRIVATE_WORK' | translate }}
-        </button>
-    </div>
     }
 </ng-template>

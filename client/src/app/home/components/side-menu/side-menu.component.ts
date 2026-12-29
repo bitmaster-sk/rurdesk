@@ -6,14 +6,18 @@ import {
     OnDestroy,
     OnInit,
     afterRenderEffect,
+    computed,
     inject,
     output,
     viewChild
 } from '@angular/core';
 import { Router, isActive } from '@angular/router';
 import { AgentConversationUnreadStore } from 'src/app/agent-chat/store/agent-conversation-unread.store';
+import { AGENT_STATE_LABELS, AgentState } from 'src/app/agent/constants/agent-state.enum';
+import { AgentFleetStore } from 'src/app/agent-ops/store/agent-fleet.store';
 import { CommandPaletteService } from 'src/app/core/command/command-palette.service';
 import { HotkeyService } from 'src/app/core/command/hotkey.service';
+import { MessageFormatter } from 'src/app/message/formatter/message.formatter';
 import { MessageUnreadStore } from 'src/app/message/store/message-unread.store';
 import { NotificationMenuComponent } from 'src/app/notification/components/notification-menu/notification-menu.component';
 import { TrackerControlVariant } from 'src/app/shared/tracker/constants/tracker-control-variant.enum';
@@ -46,6 +50,7 @@ export class SideMenuComponent implements OnInit, OnDestroy {
     private readonly messageUnread = inject(MessageUnreadStore);
     private readonly agentChatUnread = inject(AgentConversationUnreadStore);
     private readonly unreadBadges = inject(UnreadBadgeStore);
+    protected readonly agents = inject(AgentFleetStore);
 
     private readonly menu = viewChild.required<ElementRef<HTMLElement>>('menu');
     private focusTrap: ConfigurableFocusTrap | null = null;
@@ -66,6 +71,26 @@ export class SideMenuComponent implements OnInit, OnDestroy {
 
     protected readonly messagesBadge = this.unreadBadges.messages;
     protected readonly agentChatBadge = this.unreadBadges.agentChat;
+    protected readonly agentsAlertBadge = computed(() =>
+        MessageFormatter.formatUnreadBadgeText(this.agents.failed() + this.agents.waiting())
+    );
+    protected readonly agentsLines = computed(() => [
+        {
+            label: AGENT_STATE_LABELS[AgentState.Failed],
+            count: this.agents.failed(),
+            color: 'var(--ui-red-400)'
+        },
+        {
+            label: AGENT_STATE_LABELS[AgentState.Waiting],
+            count: this.agents.waiting(),
+            color: 'var(--ui-amber-400)'
+        },
+        {
+            label: 'AGENT_OPS.RUNNING',
+            count: this.agents.working(),
+            color: 'var(--ui-sky-400)'
+        }
+    ]);
 
     public constructor() {
         afterRenderEffect(() => {
@@ -80,6 +105,8 @@ export class SideMenuComponent implements OnInit, OnDestroy {
     public ngOnInit(): void {
         this.messageUnread.load();
         this.agentChatUnread.load();
+        this.agents.reset();
+        this.agents.load();
         this.hotkeys.registerRailToggle({ toggle: () => this.sideMenuStore.toggle() });
     }
 
@@ -87,6 +114,10 @@ export class SideMenuComponent implements OnInit, OnDestroy {
         this.hotkeys.registerRailToggle(null);
         this.mobileMenu.close();
         this.releaseFocus();
+    }
+
+    protected joinCounts(...counts: (string | 0)[]): string {
+        return counts.filter(Boolean).join(' · ');
     }
 
     protected onDismiss(): void {

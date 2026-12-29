@@ -2,18 +2,22 @@ import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { RouterModule } from '@angular/router';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
-import { NEVER, Observable, of, throwError } from 'rxjs';
+import { NEVER, Observable, Subject, of, throwError } from 'rxjs';
 import en from 'src/assets/i18n/en.json';
 import { User } from 'src/app/auth/model/user.model';
 import { ProjectContextStore } from 'src/app/home/store/project-context.store';
 import { Project } from 'src/app/project/model/project.model';
+import { NoticeAction } from 'src/app/shared/notice/constant/notice-action.enum';
+import { NoticeSubject } from 'src/app/shared/notice/constant/notice-subject.enum';
+import { Notice } from 'src/app/shared/notice/model/notice.model';
+import { NoticeService } from 'src/app/shared/notice/notice.service';
 import { UserApi } from 'src/app/user/api/user.api.service';
 import { isShown, overflowing, tableRows, textLines } from 'src/testing/layout';
 import { smallTargets } from 'src/testing/touch';
 import { page } from 'vitest/browser';
 import { AgentOpsModule } from '../../agent-ops.module';
 import { AgentFleetApi } from '../../api/agent-fleet.api.service';
-import { AgentFleetItem, AgentFleetWork } from '../../model/agent-fleet.model';
+import { AgentFleetItem, AgentFleetNotice, AgentFleetWork } from '../../model/agent-fleet.model';
 import { AgentsPage } from './agents.page';
 import 'src/styles.scss';
 import 'src/tailwind.css';
@@ -47,6 +51,8 @@ function issue(
         issueTitle,
         idRelease: null,
         releaseName: null,
+        idConversation: null,
+        conversationTitle: null,
         stage: 'design',
         elapsedMs: 0,
         runningSince: null,
@@ -68,6 +74,8 @@ function agent(idUserAgent: number, row: Partial<AgentFleetItem> = {}): AgentFle
         waiting: [],
         failed: [],
         working: null,
+        isHiddenWaiting: false,
+        isHiddenFailed: false,
         ...row
     };
 }
@@ -121,6 +129,7 @@ const QUEUED = agent(5, { state: 'queued', queueCount: 2 });
 
 describe('AgentsPage (browser)', () => {
     let fixture: ComponentFixture<AgentsPage>;
+    let agentFleet$: Subject<Notice<AgentFleetNotice>>;
     let load$: ReturnType<typeof vi.fn<() => Observable<AgentFleetItem[]>>>;
 
     async function render(
@@ -129,10 +138,12 @@ describe('AgentsPage (browser)', () => {
     ): Promise<HTMLElement> {
         await page.viewport(width, 800);
         load$ = vi.fn(() => fleet$);
+        agentFleet$ = new Subject();
         await TestBed.configureTestingModule({
             imports: [AgentOpsModule, RouterModule.forRoot([]), TranslateModule.forRoot()],
             providers: [
                 { provide: AgentFleetApi, useValue: { load$ } },
+                { provide: NoticeService, useValue: { agentFleet$, opened$: new Subject() } },
                 { provide: UserApi, useValue: { load$: () => of(USERS) } },
                 { provide: ProjectContextStore, useValue: { projects: signal(PROJECTS) } }
             ]
@@ -143,6 +154,15 @@ describe('AgentsPage (browser)', () => {
         fixture = TestBed.createComponent(AgentsPage);
         fixture.detectChanges();
         return fixture.nativeElement;
+    }
+
+    function receive(...agents: AgentFleetItem[]): void {
+        agentFleet$.next({
+            subject: NoticeSubject.AgentFleet,
+            action: NoticeAction.Update,
+            payload: { isFull: false, agents, idsRemoved: [] }
+        });
+        fixture.detectChanges();
     }
 
     function row(root: HTMLElement, name: string): HTMLTableRowElement {
@@ -190,7 +210,7 @@ describe('AgentsPage (browser)', () => {
     }
 
     function reasons(element: HTMLElement): (string | undefined)[] {
-        return Array.from(element.querySelectorAll('.agent-work__reason'), reason =>
+        return Array.from(element.querySelectorAll('.agent-work__status'), reason =>
             reason.textContent?.trim()
         );
     }
@@ -220,7 +240,7 @@ describe('AgentsPage (browser)', () => {
         expect(working.cells[1].textContent?.trim()).toBe('Working');
         expect(titles(working)).toEqual(['#60 Build it']);
         expect(working.querySelector('a')?.getAttribute('href')).toBe('/project/1/issue/60');
-        expect(working.cells[2].querySelector('app-agent-state')).toBeNull();
+        expect(reasons(working)).toEqual(['Working']);
         const idle = row(root, 'Tester');
         expect(idle.cells[1].textContent?.trim()).toBe('Idle');
         expect(idle.cells[2].textContent?.trim()).toBe('—');
@@ -278,23 +298,23 @@ describe('AgentsPage (browser)', () => {
         expect(row(root, 'Builder').cells[3].innerText.trim()).toBe('—');
     });
 
-    it('shows failed tasks before the waiting ones and the running one below', async () => {
+    it('shows the running task, then the failed ones and then the waiting ones', async () => {
         const root = await render(of([FAILED]));
         const coder = row(root, 'Coder');
 
         expect(coder.cells[1].textContent?.trim()).toBe('Failed');
-        expect(titles(coder)).toEqual(['#21 Broken', '#31 First', '#40 Running']);
-        expect(coder.querySelector('a')?.getAttribute('href')).toBe('/project/1/issue/21');
-        expect(reasons(coder)).toEqual(['Run failed', 'Waiting for approval']);
+        expect(titles(coder)).toEqual(['#40 Running', '#21 Broken', '#31 First']);
+        expect(coder.querySelector('a')?.getAttribute('href')).toBe('/project/1/issue/40');
+        expect(reasons(coder)).toEqual(['Working', 'Run failed', 'Waiting for approval']);
         expect(toggle(coder)?.textContent?.trim()).toBe('+2 more');
 
         click(toggle(coder));
         expect(titles(coder)).toEqual([
+            '#40 Running',
             '#21 Broken',
             '#22 Broken too',
             '#31 First',
-            '#32 Second',
-            '#40 Running'
+            '#32 Second'
         ]);
     });
 
@@ -306,9 +326,10 @@ describe('AgentsPage (browser)', () => {
 
             expect(planner.cells[1].textContent?.trim()).toBe('Working');
             expect(titles(planner)).toEqual(['#71 Next task', '#70 Merge me']);
-            expect(reasons(planner)).toEqual(['Waiting for merge']);
-            expect(isShown(planner.querySelector('.agent-work__reason'))).toBe(true);
-            expect(planner.cells[2].querySelector('app-agent-state')).toBeNull();
+            expect(reasons(planner)).toEqual(['Working', 'Waiting for merge']);
+            const merge = planner.querySelectorAll('.agent-work__status')[1];
+            expect(isShown(merge)).toBe(true);
+            expect(merge.querySelector('.agent-state--idle')).not.toBeNull();
         }
     );
 
@@ -317,7 +338,7 @@ describe('AgentsPage (browser)', () => {
         const coder = row(root, 'Coder');
         click(toggle(coder));
 
-        expect(reasons(coder)).toEqual(Array(3).fill('Waiting for approval'));
+        expect(reasons(coder)).toEqual(['Working', ...Array(3).fill('Waiting for approval')]);
         const hints = Array.from(coder.querySelectorAll('.agent-work__hint'));
         expect(hints.map(isShown)).toEqual([true, true, true]);
         expect(await tooltipOf(hints[0])).toContain('select “Send to Coder”');
@@ -349,7 +370,7 @@ describe('AgentsPage (browser)', () => {
 
             expect(times()).toEqual(['1m 00s', '1m 00s']);
             vi.advanceTimersByTime(5000);
-            expect(times()).toEqual(['1m 00s', '1m 05s']);
+            expect(times()).toEqual(['1m 05s', '1m 00s']);
         } finally {
             vi.useRealTimers();
         }
@@ -401,45 +422,114 @@ describe('AgentsPage (browser)', () => {
         const root = await render(of([THREE_WAITING, TWO_WAITING_BUSY]));
         const coder = row(root, 'Coder');
 
-        expect(titles(coder)).toEqual(['#31 First', '#40 Running']);
+        expect(titles(coder)).toEqual(['#40 Running', '#31 First']);
         expect(toggle(coder)?.textContent?.trim()).toBe('+2 more');
         expect(toggle(coder)?.getAttribute('aria-expanded')).toBe('false');
 
         click(toggle(coder));
-        expect(titles(coder)).toEqual(['#31 First', '#32 Second', '#33 Third', '#40 Running']);
+        expect(titles(coder)).toEqual(['#40 Running', '#31 First', '#32 Second', '#33 Third']);
         expect(toggle(coder)?.textContent?.trim()).toBe('Show less');
         expect(toggle(coder)?.getAttribute('aria-expanded')).toBe('true');
-        expect(titles(row(root, 'Planner'))).toEqual(['#51 Plan A']);
+        expect(titles(row(root, 'Planner'))).toEqual(['Private work', '#51 Plan A']);
 
         click(toggle(coder));
-        expect(titles(coder)).toEqual(['#31 First', '#40 Running']);
+        expect(titles(coder)).toEqual(['#40 Running', '#31 First']);
         expect(load$).toHaveBeenCalledTimes(1);
     });
 
-    it('tells the state of each task of an agent that needs a person', async () => {
-        const root = await render(of([THREE_WAITING]));
+    it('changes a row by itself and keeps the expanded tasks and the filter', async () => {
+        const root = await render(of([THREE_WAITING, TWO_WAITING_BUSY, IDLE]));
+        filterBy(root, 'Needs you');
+        click(toggle(row(root, 'Coder')));
 
-        const states = row(root, 'Coder').cells[2].querySelectorAll('app-agent-state');
-        expect(Array.from(states, state => state.textContent?.trim())).toEqual([
-            'Needs you',
-            'Working'
-        ]);
+        receive({ ...THREE_WAITING, working: null, isBusy: false });
+        expect(titles(row(root, 'Coder'))).toEqual(['#31 First', '#32 Second', '#33 Third']);
+
+        receive({ ...IDLE, state: 'waiting', waiting: [issue(80, 'New plan', APPROVAL)] });
+        expect(names(root)).toEqual(['Coder', 'Planner', 'Tester']);
+        expect(titles(row(root, 'Tester'))).toEqual(['#80 New plan']);
+
+        receive({ ...THREE_WAITING, state: 'idle', isBusy: false, waiting: [], working: null });
+        expect(names(root)).toEqual(['Planner', 'Tester']);
+        expect(summary(root)?.textContent?.trim()).toBe('3 agents · 1 running · 0 queued');
+        expect(load$).toHaveBeenCalledTimes(1);
+    });
+
+    it.each([1280, 390])('links the chat of the user at %i px', async width => {
+        const chat = { idIssuePublic: null, issueTitle: null, stage: 'chat', idConversation: 12 };
+        const root = await render(
+            of([
+                agent(3, {
+                    state: 'working',
+                    isBusy: true,
+                    working: issue(0, '', { ...chat, conversationTitle: LONG_TITLE })
+                }),
+                agent(5, {
+                    state: 'working',
+                    isBusy: true,
+                    working: issue(0, '', { ...chat, idProject: null, conversationTitle: '' })
+                })
+            ]),
+            width
+        );
+
+        const named = row(root, 'Builder').querySelector('a');
+        expect(named?.getAttribute('href')).toBe('/agent-chat/12');
+        expect(named?.textContent?.trim()).toBe(LONG_TITLE);
+        expect(titles(row(root, 'Tester'))).toEqual(['New conversation']);
+        expect(row(root, 'Tester').querySelector('.agent-work__meta')?.textContent).toContain(
+            'Chat'
+        );
+        expect(isShown(named)).toBe(true);
+        expect(overflowingBoxes(root)).toEqual([]);
     });
 
     it.each([1280, 390])('says private where the work is hidden at %i px', async width => {
         const root = await render(of([TWO_WAITING_BUSY, BUSY]), width);
 
-        const hidden = row(root, 'Planner').querySelector('[data-testid="agents-hidden-work"]');
-        expect(hidden?.querySelector('app-agent-state')?.textContent?.trim()).toBe('Working');
-        expect(hidden?.querySelector('button')?.textContent?.trim()).toBe('Private work');
+        expect(titles(row(root, 'Planner'))).toEqual(['Private work', '#51 Plan A']);
+        expect(reasons(row(root, 'Planner'))).toEqual(['Working', 'Waiting for approval']);
         const busy = row(root, 'Scout');
         expect(busy.cells[1].textContent?.trim()).toBe('Working');
-        expect(busy.cells[2].textContent?.trim()).toBe('Private work');
+        expect(titles(busy)).toEqual(['Private work']);
+        expect(reasons(busy)).toEqual(['Working']);
         expect(isShown(busy.cells[2])).toBe(true);
-        expect(busy.cells[2].querySelector('svg')).not.toBeNull();
         expect(await tooltipOf(busy.cells[2].querySelector('button'))).toBe(
-            'The agent works in a project you cannot see, or in an agent chat.'
+            en.AGENT.WORK.PRIVATE_HINT
         );
+    });
+
+    it.each([
+        ['waiting_others', { isHiddenWaiting: true }, 'Needs others'],
+        ['failed', { isHiddenFailed: true }, 'Failed']
+    ])('tells the state of hidden work that is %s', async (state, hidden, label) => {
+        const root = await render(of([agent(4, { state, ...hidden })]));
+        const scout = row(root, 'Scout');
+
+        expect(scout.cells[1].textContent?.trim()).toBe(label);
+        expect(titles(scout)).toEqual(['Private work']);
+        expect(reasons(scout)).toEqual([label]);
+        expect(toggle(scout)).toBeNull();
+    });
+
+    it.each([1280, 390])('sets the tasks of an agent apart by space at %i px', async width => {
+        const root = await render(of([THREE_WAITING]), width);
+        const coder = row(root, 'Coder');
+        click(toggle(coder));
+
+        const works = Array.from(coder.querySelectorAll<HTMLElement>('app-agent-work'));
+        const rem = parseFloat(getComputedStyle(document.documentElement).fontSize);
+        expect(works).toHaveLength(4);
+        for (const [i, work] of works.entries()) {
+            const title = work.querySelector('.agent-work__title')!.getBoundingClientRect();
+            const meta = work.querySelector('.agent-work__meta')!.getBoundingClientRect();
+            expect(getComputedStyle(work).borderTopWidth).toBe('0px');
+            expect(meta.top - title.bottom).toBeLessThanOrEqual(2);
+            if (i > 0) {
+                const previous = works[i - 1].getBoundingClientRect();
+                expect(title.top - previous.bottom).toBeCloseTo(rem, 0);
+            }
+        }
     });
 
     it('names an agent it does not know by its number', async () => {
@@ -487,7 +577,9 @@ describe('AgentsPage (browser)', () => {
         const title = long.querySelector<HTMLElement>('.agent-work__title')!;
         expect(title.scrollWidth).toBeGreaterThan(title.clientWidth);
         expect(isShown(root.querySelector('.page-header h2'))).toBe(true);
-        for (const reason of long.querySelectorAll<HTMLElement>('.agent-work__reason')) {
+        for (const reason of long.querySelectorAll<HTMLElement>(
+            '.agent-work__status app-agent-state'
+        )) {
             expect(reason.scrollWidth).toBeLessThanOrEqual(reason.clientWidth);
         }
     });
@@ -502,7 +594,9 @@ describe('AgentsPage (browser)', () => {
             expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(390);
             expect(overflowingBoxes(root)).toEqual([]);
             expect(smallTargets(root, 44, 'button')).toEqual([]);
-            for (const reason of root.querySelectorAll<HTMLElement>('.agent-work__reason')) {
+            for (const reason of root.querySelectorAll<HTMLElement>(
+                '.agent-work__status app-agent-state'
+            )) {
                 expect(isShown(reason)).toBe(true);
                 expect(reason.scrollWidth).toBeLessThanOrEqual(reason.clientWidth);
             }

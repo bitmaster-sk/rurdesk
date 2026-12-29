@@ -13,10 +13,27 @@
 
 .agent-work__meta {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
-    gap: 0.5rem;
+    column-gap: 1rem;
     color: var(--ui-color-text-muted);
     font-size: var(--font-size-s);
+}
+
+.agent-work__status {
+    display: flex;
+    align-items: center;
+    gap: 0.25rem;
+    max-width: 100%;
+}
+
+// Takes a line of its own where the state leaves too little room.
+.agent-work__details {
+    display: flex;
+    flex: 1 1 18rem;
+    align-items: center;
+    gap: 0.5rem;
+    min-width: 0;
     white-space: nowrap;
     overflow: hidden;
 }
@@ -24,10 +41,6 @@
 .agent-work__part + .agent-work__part::before {
     content: '·';
     margin-right: 0.5rem;
-}
-
-.agent-work__state {
-    flex-shrink: 0;
 }
 
 // Shrinks long before the stage name does.
@@ -53,12 +66,20 @@
     vertical-align: text-bottom;
 }
 
-.agent-work__reason {
-    display: flex;
+.agent-work__private {
+    display: inline-flex;
     align-items: center;
-    gap: 0.25rem;
-    font-size: var(--font-size-s);
-    overflow-wrap: anywhere;
+    height: 1lh;
+    vertical-align: top;
+    // The lock is centred above the dot of the state and the text starts at the same edge.
+    gap: 2px;
+    margin-left: -4px;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--ui-color-text-muted);
+    font: inherit;
+    cursor: help;
 }
 
 .agent-work__hint {
@@ -87,5 +108,14 @@
         width: 44px;
         height: 44px;
         margin: calc((16px - 44px) / 2);
+    }
+
+    .agent-work__title:has(.agent-work__private) {
+        overflow: visible;
+    }
+
+    .agent-work__private {
+        height: 44px;
+        margin-block: calc((1lh - 44px) / 2);
     }
 }

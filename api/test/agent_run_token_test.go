@@ -281,7 +281,7 @@ func TestRunToken_DiesWithTheAttempt(t *testing.T) {
 			_, err := fx.app.Pool.Exec(context.Background(),
 				`UPDATE agent.task SET last_heartbeat_at = now() - interval '11 minutes' WHERE id_task = $1`, stage.IdTask)
 			require.NoError(t, err)
-			injector.GetSweep().HeartbeatSweepOnce(context.Background())
+			injector.GetHeartbeatSweep().TickOnce(context.Background())
 		},
 		"cancel": func(t *testing.T, fx *runGitRepoFixture, run *model.AgentRun, _ startedStage) {
 			require.Equal(t, http.StatusOK, fx.status(t, "POST", fmt.Sprintf("/api/private/agent/run/%d/cancel", run.IdRun), "{}", fx.token))

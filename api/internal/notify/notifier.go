@@ -39,6 +39,7 @@ const (
 	// a new message, and a turn the agent took up.
 	SubjectAgentConversation     NoticeSubject = "agent_conversation"
 	SubjectAgentConversationTurn NoticeSubject = "agent_conversation_turn"
+	SubjectAgentFleet            NoticeSubject = "agent_fleet"
 )
 
 const (
@@ -165,6 +166,12 @@ func (nc *NotifyConnection) trySend(b []byte) {
 	}
 }
 
+func (nc *NotifyConnection) isOpen() bool {
+	nc.mu.Lock()
+	defer nc.mu.Unlock()
+	return !nc.closed
+}
+
 func NewNotifier() *Notifier {
 	n := &Notifier{
 		conns:   make(map[int64]map[*NotifyConnection]bool),
@@ -225,6 +232,22 @@ func (n *Notifier) targetsFor(notice *Notice) []*NotifyConnection {
 		}
 	}
 	return targets
+}
+
+func (n *Notifier) ConnectedUserIds() []int64 {
+	n.RLock()
+	defer n.RUnlock()
+
+	idsUser := make([]int64, 0, len(n.conns))
+	for idUser, conns := range n.conns {
+		for conn := range conns {
+			if conn.isOpen() {
+				idsUser = append(idsUser, idUser)
+				break
+			}
+		}
+	}
+	return idsUser
 }
 
 func (n *Notifier) Remove(nc *NotifyConnection) {

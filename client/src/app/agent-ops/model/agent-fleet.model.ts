@@ -1,10 +1,13 @@
 export interface AgentFleetWork {
-    idProject: number;
+    idProject: number | null;
     /** Null for release notes, which carry a release name instead. */
     idIssuePublic: number | null;
     issueTitle: string | null;
     idRelease: number | null;
     releaseName: string | null;
+    /** Set only for a chat of the user. */
+    idConversation: number | null;
+    conversationTitle: string | null;
     stage: string;
     /** Finished stretches of work, without the wait for a person. */
     elapsedMs: number;
@@ -17,6 +20,7 @@ export interface AgentFleetWork {
 
 export interface AgentFleetItem {
     idUserAgent: number;
+    /** The state, isBusy and queueCount count all work, also what the user may not see. */
     state: string;
     isBusy: boolean;
     /** Number of runs that are ready to start. */
@@ -27,4 +31,13 @@ export interface AgentFleetItem {
     failed: AgentFleetWork[];
     /** Null also when the agent works on something the user may not see. */
     working: AgentFleetWork | null;
+    isHiddenWaiting: boolean;
+    isHiddenFailed: boolean;
+}
+
+export interface AgentFleetNotice {
+    /** The agents are the whole fleet and replace the known ones. */
+    isFull: boolean;
+    agents: AgentFleetItem[];
+    idsRemoved: number[];
 }

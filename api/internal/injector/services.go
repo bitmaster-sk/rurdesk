@@ -841,15 +841,15 @@ func GetRunKinds() *agent.RunKinds {
 	return instance.(*agent.RunKinds)
 }
 
-func GetSweep() *agent.Sweep {
-	instance, _ := di.GetWithNew("sweep", func() (any, error) {
-		return agent.NewSweep(
+func GetHeartbeatSweep() *agent.HeartbeatSweep {
+	instance, _ := di.GetWithNew("heartbeat-sweep", func() (any, error) {
+		return agent.NewHeartbeatSweep(
 			GetAgentTaskRepository(),
 			GetAgentRunRepository(),
 			GetRunKinds(),
 		), nil
 	})
-	return instance.(*agent.Sweep)
+	return instance.(*agent.HeartbeatSweep)
 }
 
 func GetScheduler() *agent.Scheduler {
@@ -1576,9 +1576,16 @@ func GetFleetReader() *agent.FleetReader {
 	return instance.(*agent.FleetReader)
 }
 
+func GetFleetNotifier() *agent.FleetNotifier {
+	instance, _ := di.GetWithNew("agent-fleet-notifier", func() (any, error) {
+		return agent.NewFleetNotifier(GetFleetReader(), GetAclService(), GetNotifier()), nil
+	})
+	return instance.(*agent.FleetNotifier)
+}
+
 func GetAgentFleetController() *controller.AgentFleetController {
 	instance, _ := di.GetWithNew("agent-fleet-controller", func() (any, error) {
-		return controller.NewAgentFleetController(GetFleetReader(), GetAclService()), nil
+		return controller.NewAgentFleetController(GetFleetReader(), GetFleetNotifier(), GetAclService()), nil
 	})
 	return instance.(*controller.AgentFleetController)
 }
