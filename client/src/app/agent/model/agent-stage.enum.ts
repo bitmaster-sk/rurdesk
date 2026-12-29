@@ -5,7 +5,8 @@ export enum AgentStage {
     ImplementationPlan = 'implementation_plan',
     Implementation = 'implementation',
     ReleaseNotes = 'release_notes',
-    Chat = 'chat'
+    Chat = 'chat',
+    Default = 'default'
 }
 
 export const STAGE_LABELS: Record<AgentStage, string> = {
@@ -15,5 +16,6 @@ export const STAGE_LABELS: Record<AgentStage, string> = {
     [AgentStage.ImplementationPlan]: 'AGENT.STAGE.IMPLEMENTATION_PLAN',
     [AgentStage.Implementation]: 'AGENT.STAGE.IMPLEMENTATION',
     [AgentStage.ReleaseNotes]: 'AGENT.STAGE.RELEASE_NOTES',
-    [AgentStage.Chat]: 'AGENT.STAGE.CHAT'
+    [AgentStage.Chat]: 'AGENT.STAGE.CHAT',
+    [AgentStage.Default]: 'AGENT.STAGE.DEFAULT'
 };

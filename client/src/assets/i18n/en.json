@@ -67,9 +67,12 @@
         },
         "DEFAULT_FROM_RUN": "Default: {{effort}} (from this run)",
         "DEFAULT_FROM_AGENT": "Default: {{effort}} (from agent {{name}})",
-        "DEFAULT_FROM_SETTINGS": "Default: {{effort}} (from Rurdesk settings)",
         "DEFAULT_FROM_MODEL": "Default: from the model",
-        "USE_DEFAULT": "Use default",
+        "NOT_AVAILABLE": "not available",
+        "UNAVAILABLE_FROM_RUN": "Default: model decides. This run is set to {{effort}}, which this model does not have.",
+        "UNAVAILABLE_FROM_AGENT": "Default: model decides. Agent {{name}} is set to {{effort}}, which this model does not have.",
+        "UNAVAILABLE_CHOICE": "Model decides. Set to {{effort}}, which this model does not have.",
+        "DEFAULT": "Default",
         "RAN_WITH": "Effort"
     },
     "ONBOARDING": {
@@ -160,7 +163,8 @@
             "IMPLEMENTATION_PLAN": "Implementation plan",
             "IMPLEMENTATION": "Implementation",
             "RELEASE_NOTES": "Release notes",
-            "CHAT": "Chat"
+            "CHAT": "Chat",
+            "DEFAULT": "Default"
         },
         "STATE": {
             "WORKING": "Working",
@@ -194,7 +198,8 @@
         },
         "RUN_KIND": {
             "ISSUE": "Development",
-            "RELEASE_NOTES": "Release notes"
+            "RELEASE_NOTES": "Release notes",
+            "CHAT": "Agent chat"
         },
         "SIDEBAR": {
             "TITLE": "Agent Run",
@@ -1583,8 +1588,9 @@
         "agent_conversation_not_retryable": "There is no failed answer to retry.",
         "agent_conversation_not_answering": "The agent is no longer answering.",
         "agent_model_not_offered": "The agent's gateway does not offer this model.",
+        "agent_effort_unknown": "This thinking effort does not exist.",
         "agent_conversation_draft_pending": "A task draft is already being prepared.",
-        "agent_conversation_busy": "The agent is answering. Change the model once it is done.",
+        "agent_conversation_busy": "The agent is answering. Change the model or the effort once it is done.",
         "registration_closed": "Registration is closed. Ask an admin to create your account.",
         "conflict": "Conflict",
         "state_in_use": "This state is still in use — choose where to move its references",
@@ -1702,11 +1708,17 @@
         "GATEWAY_URL": "Gateway URL",
         "GATEWAY_URL_PLACEHOLDER": "https://gateway.internal:8080",
         "FROM_SETTINGS": "{{value}} · settings",
-        "STAGE_DEFAULTS": "Agent defaults per stage",
+        "FROM_DEFAULT_ABOVE": "From the default effort above",
+        "MODEL": "Model",
+        "MODEL_OF_GATEWAY": "Default of the gateway",
+        "MODEL_FROM_GATEWAY": "Default model of the gateway",
+        "MODEL_UNAVAILABLE": "The gateway does not offer {{model}}. The agent runs on {{used}}.",
+        "EFFORT_AFTER_REPORT": "Model and thinking effort can be set after the gateway signs in and reports its models.",
+        "EFFORT_NO_LEVELS": "This model has no effort levels to choose from. For another model, pick the effort in the task or conversation.",
+        "DETAILED_SETTINGS": "Detailed settings",
+        "STAGE_DEFAULTS": "Agent defaults",
         "STAGE_DEFAULTS_HINT": "Empty fields use the app settings.",
         "TURN_LIMIT": "Turn limit",
-        "MODELS": "Models offered by the gateway",
-        "MODEL_DEFAULT": "default",
         "MODELS_NOT_REPORTED": "The gateway has not reported its models yet. Restart it to report them.",
         "GATEWAY_CREATE": "Register gateway",
         "GATEWAY_REGENERATE": "Regenerate token",
@@ -2100,8 +2112,11 @@
         "MODEL": "Model",
         "MODEL_DEFAULT": "Default ({{model}})",
         "MODEL_GATEWAY": "gateway model",
+        "EFFORT_DEFAULT": "Default effort ({{effort}})",
+        "EFFORT_MODEL": "model decides",
+        "EFFORT_UNAVAILABLE": "Model decides ({{effort}} not available)",
         "CONVERSATION_SETTINGS": "Conversation settings",
-        "SETTINGS_LOCKED": "The model can change once the agent has answered.",
+        "SETTINGS_LOCKED": "The model and the effort can change once the agent has answered.",
         "STATUS": {
             "IDLE": "Available",
             "ANSWERING": "Agent is answering…",

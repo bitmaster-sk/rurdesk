@@ -20,6 +20,7 @@ import {
     UserCreatedEvent
 } from '../../model/admin-user.model';
 import { CreateAgentGatewayReq } from '../../model/agent-gateway.model';
+import { AgentRunDefaultsMode } from '../../constants/agent-run-defaults-mode.enum';
 import { AgentStageDefaultsFormBuilder } from '../../util/agent-stage-defaults-form';
 import { SettingsStore } from 'src/app/core/settings/settings.store';
 
@@ -45,6 +46,7 @@ export class CreateUserDialogComponent {
     public readonly visible = model<boolean>(false);
     public readonly created = output<UserCreatedEvent>();
 
+    protected readonly AgentRunDefaultsMode = AgentRunDefaultsMode;
     protected readonly isSaving = signal(false);
 
     protected readonly form = this.fb.group({
@@ -55,7 +57,7 @@ export class CreateUserDialogComponent {
         password: ['', [Validators.minLength(5), Validators.maxLength(100)]],
         // Optional: when set on an agent, its gateway is created in the same step.
         gatewayUrl: ['', [Validators.maxLength(2000)]],
-        stageDefaults: AgentStageDefaultsFormBuilder.build(false),
+        stageDefaults: AgentStageDefaultsFormBuilder.buildForAgent(),
         colorAvatarBg: [Color.randomAvatarBg()],
         avatarInitials: ['', [Validators.maxLength(2)]]
     });

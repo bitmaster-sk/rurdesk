@@ -145,4 +145,38 @@ test.describe('agent chat', () => {
         // A saved draft is an ordinary issue: nobody, the agent included, works on it.
         expect(saved.assignedTo ?? null).toBeNull();
     });
+
+    test('starts a conversation with a thinking effort and changes it', async ({
+        page,
+        request,
+        baseURL
+    }) => {
+        const user = await createUser(request, baseURL!, 'agent-chat-effort');
+        await Interaction.login(page, user);
+        const idProject = await Interaction.createBlankProject(page, PROJECT_NAME);
+        const adminToken = await tokenOf(request, baseURL!, {
+            name: 'E2E Admin',
+            email: 'e2e-admin@example.com',
+            password: 'Passw0rd!23'
+        });
+        await createStubGatewayAgent(request, baseURL!, adminToken, idProject, 'chat-effort');
+
+        await page.goto(`/project/${idProject}/issue/view/table`);
+        await page.getByTestId('agent-chat-menu').click();
+        await page.getByTestId('chat-list-new').click();
+        await page.waitForURL(/\/agent-chat\?.*new=1/);
+        await page.getByTestId('chat-effort-high').click();
+        await page.getByTestId('new-conversation-start').click();
+        await page.waitForURL(/\/agent-chat\/\d+/);
+
+        const effort = page.getByTestId('chat-effort-select');
+        await expect(effort).toContainText('High');
+
+        await effort.click();
+        await page.getByRole('option', { name: 'Low' }).click();
+        await expect(effort).toContainText('Low');
+
+        await page.reload();
+        await expect(effort).toContainText('Low');
+    });
 });

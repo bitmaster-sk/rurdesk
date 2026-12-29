@@ -99,14 +99,14 @@ full workflow with the project's default skills.
 One agent can run tasks on different models, so you do not need a second agent
 for a cheaper or a stronger model. The dialog lists the models the agent's
 gateway offers (its `MODELS`, see [Models](./gateway.md#models)) with the
-gateway's default picked. Pick another one for the whole run, for example a
+agent's default picked. Pick another one for the whole run, for example a
 cheap local model for a trivial task and a strong one for an architecture change.
 
 The dialog lists the stages in the order they run. A closed stage shows a summary
 of its skills, model, thinking effort and turn limit; open it to change them. Each stage can
 override the run's model, so the design can run on a stronger model than the
 brainstorming. A stage without its own choice runs the run's model, and a run
-without a choice runs the gateway's default.
+without a choice runs the agent's default.
 
 While the run is going, each stage that has not started yet shows the same
 form as the dialog in its card on the run card. Changes save as you make them,
@@ -118,12 +118,19 @@ The dialog offers only the models the gateway reported when it last started. A
 gateway that has never reported (an older version, or one that has not started
 since the upgrade) shows no model choice and runs its own default. If the
 gateway stops offering a model between assigning and running a stage, the stage
-runs the gateway's default and its stage card shows a warning naming both
+runs the agent's default and its stage card shows a warning naming both
 models.
 
 Each stage card shows the model the stage ran with. The run block shows the model
 picked for the run, or the models its stages ran with when none was picked. When
 a run used more than one model, the run block lists its **Tokens by model**.
+
+The agent's default model is the first of these that is set and that its gateway
+offers (there is no default model for all agents, because each gateway offers its
+own models):
+
+1. the agent's own model, picked in its edit dialog in **Admin → Users**;
+2. the default of the gateway, `MODEL_DEFAULT`.
 
 ### Turn limits
 
@@ -160,24 +167,43 @@ The effort comes from the first of these that is set:
    run card;
 2. the effort for the whole run, picked under **Thinking effort for all stages**
    when you assign the agent;
-3. the agent's effort for that stage, set when you create the agent or later in
-   its edit dialog in **Admin → Users**;
-4. the app settings for that stage in **Admin → Settings → Agents and AI**.
+3. the agent's effort for that stage;
+4. the agent's default effort.
+
+[Agent chat](./agent-chat.md#thinking-effort) has its own effort in the agent.
+
+The agent's efforts are in its edit dialog in **Admin → Users**. You can set them
+once its gateway has signed in and reported its models. The effort under the model
+is the agent's default. It applies to everything the agent does and offers the
+levels of its default model; under **Detailed settings** you can set a different
+one per stage, for release notes and for chat. An empty field shows in grey what
+applies, and the **?** next to it says where that comes from. Picking another
+model clears the efforts it does not have. With the default filled in, a single stage cannot be returned to the model's own
+default. If the default model has no levels, the agent's efforts cannot be set
+for its other models either; pick the effort on the task or in the conversation.
 
 Nothing is set out of the box, so a stage runs with the model's own default
-until you pick an effort somewhere. Under the levels the stage says what it gets
-when you pick none, for example *Default: High (from agent Kimi)* or
-*Default: from the model*. For the whole run, hover the **?** next to
-**Thinking effort for all stages** to see what each stage of the run gets.
-Stages with the same default share one line. The inherited level has an outline. Click a level to
-override it, and click it again or **Use default** to go back.
+until you pick an effort somewhere. While you pick none, **Default** is
+selected. Hover the **?** next to **Thinking effort** to see what that means, for
+example *Default: High (from agent Kimi)* or *Default: from the model*. The **?**
+next to **Thinking effort for all stages** shows what each stage of the run gets;
+stages with the same default share one line. Click a level to override the
+default, and **Default** to go back.
 
-Not every model thinks. Rurdesk ships a list of models known to have no
-thinking, taken from the [models.dev](https://models.dev) catalog, and a gateway
-that runs local Ollama models reports which of them do not think. For those
-models the effort choice is hidden. A model on neither list is offered the
-choice. When an effort set for the run or the agent reaches a model without
-thinking, the stage runs without one and its card shows no effort. The effort of
+Not every model has all four levels. Rurdesk ships a list of models with their
+levels, taken from the [models.dev](https://models.dev) catalog, and offers only
+the levels the stage's model has. An admin can
+[refresh the list](../getting-started/configuration.md#refreshing-the-list-of-ai-models).
+The choice is hidden for a model that does not think or has no levels to choose
+from; a gateway that runs local Ollama models reports which of them do not think.
+A model the list does not know, and every local Ollama model that thinks, is
+offered all four.
+
+When the effort that applies is a level the model does not have, Rurdesk sends
+none and the model decides. It does not look for a similar level or for the next
+setting in the order. The **?** says so before the stage starts, for example *Default:
+model decides. Agent Kimi is set to Medium, which this model does not have.* The
+card of such a stage shows no effort. The effort of
 the whole run is shown next to its model in the run block.
 
 ### Taking the task away from the agent
@@ -348,7 +374,7 @@ had and the row says the rest was dropped.
 
 Both settings apply to the next batch of thinking; no restart is needed.
 
-![Admin application settings, with the thinking retention toggle, the per-stage KB limit and the agent defaults per stage](../../site/assets/img/admin-settings.png)
+![Admin application settings, with the thinking retention toggle, the per-stage KB limit and the turn limits per stage](../../site/assets/img/admin-settings.png)
 
 > Thinking text can quote source code and tool output, exactly like a design or
 > plan comment. It is visible to every member of the project, so treat it with

@@ -1,3 +1,4 @@
+import { AGENT_EFFORTS } from 'src/app/agent/constants/agent-effort.constants';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { FormsModule } from '@angular/forms';
 import { TranslateModule } from '@ngx-translate/core';
@@ -23,6 +24,7 @@ const ROW: AgentStagePlanEditorRow = {
     effort: null,
     inheritedEffort: null,
     isThinkingSupported: true,
+    effortLevels: AGENT_EFFORTS,
     lock: null
 };
 
@@ -129,5 +131,13 @@ describe('AgentStagePlanFormComponent (browser)', () => {
         fixture.detectChanges();
 
         expect(root.querySelector('app-agent-effort-picker')).toBeNull();
+    });
+
+    it('offers only the levels the model of the stage has', () => {
+        fixture.componentRef.setInput('row', { ...ROW, effortLevels: [AgentEffort.High] });
+        fixture.detectChanges();
+
+        expect(root.querySelector('[data-testid="stage-effort-design-high"]')).not.toBeNull();
+        expect(root.querySelector('[data-testid="stage-effort-design-medium"]')).toBeNull();
     });
 });

@@ -25,7 +25,7 @@ import {
     AgentConversationSettings
 } from '../../model/agent-conversation.model';
 
-/** Title, agent, agent status, model, tokens and the projects a conversation reads. */
+/** Title, agent, agent status, model, effort, tokens and the projects a conversation reads. */
 @Component({
     selector: 'app-conversation-header',
     templateUrl: './conversation-header.component.html',
@@ -43,7 +43,7 @@ export class ConversationHeaderComponent {
     public readonly attachProject = output<number>();
     public readonly detachProject = output<number>();
     public readonly pinChange = output<boolean>();
-    /** The owner picked another model; it cannot change while the agent answers. */
+    /** The owner picked another model or effort; they cannot change while the agent answers. */
     public readonly settingsChange = output<AgentConversationSettings>();
     public readonly deleteConversation = output<void>();
 
@@ -106,9 +106,10 @@ export class ConversationHeaderComponent {
         AgentChatStatusConverter.toStatus(this.detail().agentStatus)
     );
 
-    // A new object for every detail, so a reload after a refused change shows the stored model again.
+    // A new object for every detail, so a reload after a refused change shows the stored settings again.
     protected readonly settings = computed<AgentConversationSettings>(() => {
-        return { model: this.detail().conversation.model };
+        const { model, effort } = this.detail().conversation;
+        return { model, effort };
     });
 
     protected readonly isAnswering = computed(

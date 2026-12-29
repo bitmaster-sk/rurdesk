@@ -1,3 +1,4 @@
+import { AGENT_EFFORTS } from 'src/app/agent/constants/agent-effort.constants';
 import { AgentEffortPickerComponent } from '../agent-effort-picker/agent-effort-picker.component';
 import { AgentEffortHintComponent } from '../agent-effort-hint/agent-effort-hint.component';
 import { AgentEffortLabelComponent } from '../agent-effort-label/agent-effort-label.component';
@@ -35,6 +36,7 @@ const PLAN_ROW: AgentStagePlanEditorRow = {
     effort: null,
     inheritedEffort: null,
     isThinkingSupported: true,
+    effortLevels: AGENT_EFFORTS,
     lock: null
 };
 

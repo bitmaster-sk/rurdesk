@@ -66,6 +66,7 @@
             </div>
             <app-agent-run-defaults-fields
                 idPrefix="cu"
+                [mode]="AgentRunDefaultsMode.Create"
                 [inherited]="settingsStore.agentStageDefaults()"
             />
         }

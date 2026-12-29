@@ -23,18 +23,19 @@ func parseStageExecutePayload(event WebhookEvent) (Task, error) {
 	}
 
 	task := Task{
-		IdRun:          event.IdRun,
-		IdIssue:        event.IdIssue,
-		IdUserAgent:    event.IdUserAgent,
-		IdProject:      event.IdProject,
-		IdTask:         payload.IdTask,
-		Stage:          payload.Stage,
-		AttemptNo:      payload.AttemptNo,
-		PrBranch:       payload.PrBranch,
-		RequestedModel: payload.Model,
-		MaxTurns:       payload.MaxTurns,
-		Effort:         payload.Effort,
-		RunToken:       payload.RunToken,
+		IdRun:             event.IdRun,
+		IdIssue:           event.IdIssue,
+		IdUserAgent:       event.IdUserAgent,
+		IdProject:         event.IdProject,
+		IdTask:            payload.IdTask,
+		Stage:             payload.Stage,
+		AttemptNo:         payload.AttemptNo,
+		PrBranch:          payload.PrBranch,
+		RequestedModel:    payload.Model,
+		MaxTurns:          payload.MaxTurns,
+		Effort:            payload.Effort,
+		IsEffortConfirmed: payload.IsEffortConfirmed,
+		RunToken:          payload.RunToken,
 	}
 
 	if payload.Repo != nil {

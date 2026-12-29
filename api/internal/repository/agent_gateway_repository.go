@@ -20,13 +20,13 @@ func NewAgentGatewayRepository(pool *pgxpool.Pool) *AgentGatewayRepository {
 }
 
 const agentGatewayColumns = `id_gateway, id_user_agent, gateway_url, webhook_secret,
-	models, model_default, models_reported_at, max_turns_limit, stage_defaults, models_without_thinking, created_at`
+	models, model_default, model_override, models_reported_at, max_turns_limit, stage_defaults, models_without_thinking, created_at`
 
 func scanAgentGateway(row pgx.Row) (*model.AgentGateway, error) {
 	gw := &model.AgentGateway{}
 	err := row.Scan(
 		&gw.IdGateway, &gw.IdUserAgent, &gw.GatewayUrl, &gw.WebhookSecret,
-		&gw.Models, &gw.ModelDefault, &gw.ModelsReportedAt, &gw.MaxTurnsLimit, &gw.StageDefaults, &gw.ModelsWithoutThinking, &gw.CreatedAt,
+		&gw.Models, &gw.ModelDefault, &gw.ModelOverride, &gw.ModelsReportedAt, &gw.MaxTurnsLimit, &gw.StageDefaults, &gw.ModelsWithoutThinking, &gw.CreatedAt,
 	)
 	if err != nil {
 		return nil, fmt.Errorf("scanning agent gateway: %w", err)
@@ -81,10 +81,10 @@ func (r *AgentGatewayRepository) Update(ctx context.Context, idUserAgent int64, 
 	db := extctx.GetDb(ctx, r.pool)
 	row := db.QueryRow(ctx, `
 		UPDATE agent.gateway
-		SET gateway_url = $2, stage_defaults = $3
+		SET gateway_url = $2, stage_defaults = $3, model_override = NULLIF($4, '')
 		WHERE id_user_agent = $1
 		RETURNING `+agentGatewayColumns,
-		idUserAgent, req.GatewayUrl, req.StoredStageDefaults(),
+		idUserAgent, req.GatewayUrl, req.StoredStageDefaults(), req.ModelOverride,
 	)
 	gw, err := scanAgentGateway(row)
 	if errors.Is(err, pgx.ErrNoRows) {

@@ -4,7 +4,6 @@ import { AgentStage } from '../model/agent-stage.enum';
 export enum AgentEffortOrigin {
     Run = 'run',
     Agent = 'agent',
-    Settings = 'settings',
     Model = 'model'
 }
 
@@ -17,4 +16,5 @@ export interface AgentEffortInherited {
 export interface AgentStageEffortInherited {
     stage: AgentStage;
     inherited: AgentEffortInherited;
+    levels: readonly AgentEffort[];
 }

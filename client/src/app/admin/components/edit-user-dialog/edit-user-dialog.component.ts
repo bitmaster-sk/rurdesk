@@ -9,12 +9,13 @@ import {
     output,
     signal
 } from '@angular/core';
-import { toSignal } from '@angular/core/rxjs-interop';
+import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { FormBuilder, Validators } from '@angular/forms';
 import { forkJoin, map } from 'rxjs';
 import { ToastNotificationService } from 'src/app/core/toast-notification.service';
 import { Color } from 'src/app/shared/color/color';
 import { Initials } from 'src/app/shared/avatar/initials';
+import { AgentEffortConverter } from 'src/app/agent/converter/agent-effort.converter';
 import { AdminSsoApi } from '../../api/admin-sso.api.service';
 import { AdminUserApi } from '../../api/admin-user.api.service';
 import { AgentGatewayApi } from '../../api/agent-gateway.api.service';
@@ -22,6 +23,7 @@ import { AdminUpdateUserReq, AdminUser } from '../../model/admin-user.model';
 import { AgentGateway, CreateAgentGatewayReq } from '../../model/agent-gateway.model';
 import { SsoIdentity } from '../../model/admin-sso.model';
 import { ApiError } from 'src/app/shared/model/api-error.model';
+import { AgentRunDefaultsMode } from '../../constants/agent-run-defaults-mode.enum';
 import { AgentStageDefaultsFormBuilder } from '../../util/agent-stage-defaults-form';
 import { SettingsStore } from 'src/app/core/settings/settings.store';
 
@@ -49,6 +51,7 @@ export class EditUserDialogComponent {
     public readonly visible = model<boolean>(false);
     public readonly updated = output<void>();
 
+    protected readonly AgentRunDefaultsMode = AgentRunDefaultsMode;
     protected readonly isSaving = signal(false);
     protected readonly identities = signal<SsoIdentity[]>([]);
     protected readonly moveTarget = signal<number | null>(null);
@@ -78,13 +81,6 @@ export class EditUserDialogComponent {
     // The agent's existing gateway, loaded on open. null = agent has none yet
     // (URL is then managed in the keys window, not here).
     protected readonly gateway = signal<AgentGateway | null>(null);
-    protected readonly gatewayModels = computed(() => {
-        const gateway = this.gateway();
-        return (gateway?.models ?? []).map(model => ({
-            model,
-            isDefault: model === gateway?.modelDefault
-        }));
-    });
 
     protected readonly form = this.fb.group({
         name: ['', [Validators.required, Validators.maxLength(250)]],
@@ -94,11 +90,25 @@ export class EditUserDialogComponent {
         isAdmin: [false],
         isBreakGlass: [false],
         gatewayUrl: ['', [Validators.maxLength(2000)]],
-        stageDefaults: AgentStageDefaultsFormBuilder.build(false),
+        modelOverride: [null as string | null],
+        stageDefaults: AgentStageDefaultsFormBuilder.buildForAgent(),
         colorAvatarBg: [''],
         avatarInitials: ['', [Validators.maxLength(2)]],
         newPassword: ['', [Validators.minLength(5), Validators.maxLength(100)]]
     });
+
+    protected readonly chosenModel = toSignal(this.form.controls.modelOverride.valueChanges, {
+        initialValue: null
+    });
+    protected readonly usedModel = computed(() => {
+        const chosen = this.chosenModel();
+        return chosen && this.gateway()?.models.includes(chosen)
+            ? chosen
+            : (this.gateway()?.modelDefault ?? null);
+    });
+    protected readonly effortLevels = computed(() =>
+        AgentEffortConverter.levels(this.usedModel(), this.gateway())
+    );
 
     private readonly nameValue = toSignal(this.form.controls.name.valueChanges, {
         initialValue: ''
@@ -107,6 +117,14 @@ export class EditUserDialogComponent {
     protected readonly autoInitials = computed(() => Initials.fromName(this.nameValue() ?? ''));
 
     public constructor() {
+        this.form.controls.modelOverride.valueChanges
+            .pipe(takeUntilDestroyed())
+            .subscribe(() =>
+                AgentStageDefaultsFormBuilder.dropUnavailableEfforts(
+                    this.form.controls.stageDefaults,
+                    this.effortLevels()
+                )
+            );
         // Re-seed the form whenever a different user is opened for editing.
         effect(() => {
             const user = this.user();
@@ -135,6 +153,7 @@ export class EditUserDialogComponent {
                     this.gateway.set(gw);
                     if (gw) {
                         gatewayUrl.setValue(gw.gatewayUrl);
+                        this.form.controls.modelOverride.setValue(gw.modelOverride);
                         AgentStageDefaultsFormBuilder.patch(
                             this.form.controls.stageDefaults,
                             gw.stageDefaults
@@ -186,6 +205,7 @@ export class EditUserDialogComponent {
         const gw = this.gateway();
         const gatewayReq: CreateAgentGatewayReq = {
             gatewayUrl: value.gatewayUrl!.trim(),
+            modelOverride: value.modelOverride ?? null,
             stageDefaults: AgentStageDefaultsFormBuilder.toOptions(this.form.controls.stageDefaults)
         };
         const calls: ReturnType<AdminUserApi['update$']>[] = [
@@ -217,6 +237,7 @@ export class EditUserDialogComponent {
     private isGatewayChanged(gw: AgentGateway, req: CreateAgentGatewayReq): boolean {
         return (
             req.gatewayUrl !== gw.gatewayUrl ||
+            req.modelOverride !== gw.modelOverride ||
             !AgentStageDefaultsFormBuilder.isEqual(req.stageDefaults ?? {}, gw.stageDefaults)
         );
     }

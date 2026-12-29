@@ -7,6 +7,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/bitmaster-sk/rurdesk/api/internal/aimodel"
 	"github.com/bitmaster-sk/rurdesk/api/internal/constants"
 	"github.com/bitmaster-sk/rurdesk/api/internal/errs"
 	"github.com/bitmaster-sk/rurdesk/api/internal/model"
@@ -18,6 +19,8 @@ type AgentTaskConfig struct {
 	MaxTurns     int
 	FallbackFrom *string
 	Effort       *string
+	// IsEffortConfirmed: the model is known to have the level.
+	IsEffortConfirmed bool
 }
 
 type AgentTaskConfigService struct {
@@ -46,45 +49,101 @@ func (s *AgentTaskConfigService) stageDefault(gw *model.AgentGateway, stage stri
 	}
 	return model.AgentStageDefault{
 		MaxTurns: capTurns(maxTurns, gw),
-		Effort:   effortDefault(agentDefault.Effort, s.settings.AgentEffort(stage)),
+		Effort:   s.effortDefault(gw, stage),
 	}
 }
 
-func effortDefault(agentEffort *string, settingsEffort string) model.AgentEffortDefault {
-	switch {
-	case agentEffort != nil:
+func (s *AgentTaskConfigService) ChatEffortDefault(gw *model.AgentGateway) model.AgentEffortDefault {
+	return s.effortDefault(gw, constants.StageChat)
+}
+
+func (s *AgentTaskConfigService) effortDefault(gw *model.AgentGateway, stage string) model.AgentEffortDefault {
+	agentEffort := gw.StageDefaults[stage].Effort
+	if agentEffort == nil {
+		agentEffort = gw.StageDefaults[constants.StageDefaultsAll].Effort
+	}
+	if agentEffort != nil {
 		return model.AgentEffortDefault{Effort: agentEffort, Source: constants.EffortSourceAgent}
-	case settingsEffort != "":
-		return model.AgentEffortDefault{Effort: &settingsEffort, Source: constants.EffortSourceSettings}
 	}
 	return model.AgentEffortDefault{Source: constants.EffortSourceModel}
 }
 
-func (s *AgentTaskConfigService) ModelsWithoutThinking(ctx context.Context, gw *model.AgentGateway) ([]string, error) {
+// ModelDefault is the model the agent runs on when nobody picks one: the one chosen for it, or the one its
+// gateway reported when there is none or the gateway does not offer it.
+func (s *AgentTaskConfigService) ModelDefault(gw *model.AgentGateway) *string {
+	if gw.ModelOverride != nil && gw.IsSupportedModel(*gw.ModelOverride) {
+		return gw.ModelOverride
+	}
+	return gw.ModelDefault
+}
+
+func (s *AgentTaskConfigService) ModelChoices(gw *model.AgentGateway) model.AgentModelChoices {
+	choices := model.AgentModelChoices{Models: gw.Models, ModelDefault: s.ModelDefault(gw)}
+	if choices.Models == nil {
+		choices.Models = []string{}
+	}
+	return choices
+}
+
+// LoadModelEfforts tells what the tracker knows about the models the gateway offers.
+func (s *AgentTaskConfigService) LoadModelEfforts(ctx context.Context, gw *model.AgentGateway) (model.AgentEffortChoices, error) {
 	names := make([]string, len(gw.Models))
 	for index, id := range gw.Models {
-		names[index] = ModelName(id)
+		names[index] = aimodel.Name(id)
 	}
-	known, err := s.aiModelRepo.LoadNamesWithoutThinking(ctx, names)
+	namesWithoutThinking, err := s.aiModelRepo.LoadNamesWithoutThinking(ctx, names)
 	if err != nil {
-		return nil, err
+		return model.AgentEffortChoices{}, err
 	}
-	return FilterModelsWithoutThinking(gw.Models, known, gw.ModelsWithoutThinking), nil
-}
-
-func FilterModelsWithoutThinking(models, knownNames, reported []string) []string {
-	without := []string{}
-	for _, id := range models {
-		if slices.Contains(knownNames, ModelName(id)) || slices.Contains(reported, id) {
-			without = append(without, id)
+	effortsByName, err := s.aiModelRepo.LoadEffortsByName(ctx, names)
+	if err != nil {
+		return model.AgentEffortChoices{}, err
+	}
+	effortsByModel := map[string][]string{}
+	for _, id := range gw.Models {
+		if slices.Contains(namesWithoutThinking, aimodel.Name(id)) || slices.Contains(gw.ModelsWithoutThinking, id) {
+			effortsByModel[id] = []string{}
+			continue
+		}
+		// A local Ollama model can share its name with a cloud one but handles the effort differently.
+		if efforts, ok := effortsByName[aimodel.Name(id)]; ok && !strings.HasPrefix(id, "ollama/") {
+			effortsByModel[id] = efforts
 		}
 	}
-	return without
+	return model.AgentEffortChoices{EffortsByModel: effortsByModel}, nil
 }
 
-// Must match ModelsSnapshot.modelName in script/models-snapshot.mjs, which writes the names this is looked up against.
-func ModelName(id string) string {
-	return strings.ToLower(id[strings.LastIndex(id, "/")+1:])
+// LoadChatModels is what the chat offers for the agent; a nil gateway offers nothing.
+func (s *AgentTaskConfigService) LoadChatModels(ctx context.Context, gw *model.AgentGateway) (model.AgentChatChoices, error) {
+	if gw == nil {
+		gw = &model.AgentGateway{}
+	}
+	efforts, err := s.LoadModelEfforts(ctx, gw)
+	if err != nil {
+		return model.AgentChatChoices{}, err
+	}
+	return model.AgentChatChoices{
+		AgentModelChoices:  s.ModelChoices(gw),
+		AgentEffortChoices: efforts,
+		EffortDefault:      s.ChatEffortDefault(gw),
+	}, nil
+}
+
+// ResolveEffort returns the effort to send to the model, nil leaving it to the model, and whether the
+// model is known to have that level. The client shows the same decision before the run
+// (AgentEffortConverter), so keep the two alike.
+func ResolveEffort(efforts model.AgentEffortChoices, chosenModel, effort *string) (*string, bool) {
+	if effort == nil || chosenModel == nil {
+		return effort, false
+	}
+	levels, isKnown := efforts.EffortsByModel[*chosenModel]
+	if !isKnown {
+		return effort, false
+	}
+	if !slices.Contains(levels, *effort) {
+		return nil, false
+	}
+	return effort, true
 }
 
 func (s *AgentTaskConfigService) ApplyToOverviews(ctx context.Context, entries []*model.AgentOverview) error {
@@ -101,10 +160,10 @@ func (s *AgentTaskConfigService) ApplyToOverviews(ctx context.Context, entries [
 		if !ok {
 			gateway = &model.AgentGateway{Models: []string{}}
 		}
-		entry.AgentModelChoices = gateway.ModelChoices()
+		entry.AgentModelChoices = s.ModelChoices(gateway)
 		entry.MaxTurnsLimit = gateway.MaxTurnsLimit
 		entry.DefaultsByStage = s.GetStageDefaults(gateway)
-		entry.ModelsWithoutThinking, err = s.ModelsWithoutThinking(ctx, gateway)
+		entry.AgentEffortChoices, err = s.LoadModelEfforts(ctx, gateway)
 		if err != nil {
 			return err
 		}
@@ -142,10 +201,10 @@ func (s *AgentTaskConfigService) ValidateChoices(gateway *model.AgentGateway, ch
 	return nil
 }
 
-func (s *AgentTaskConfigService) BuildAgentTaskConfig(plan model.AgentStagePlan, stage string, gw *model.AgentGateway, modelsWithoutThinking []string) AgentTaskConfig {
+func (s *AgentTaskConfigService) BuildAgentTaskConfig(plan model.AgentStagePlan, stage string, gw *model.AgentGateway, efforts model.AgentEffortChoices) AgentTaskConfig {
 	entry := stageEntry(plan, stage)
 	stageDefault := s.stageDefault(gw, stage)
-	taskConfig := AgentTaskConfig{MaxTurns: capTurns(entry.MaxTurns, gw), Effort: resolveEffort(plan, entry, stageDefault)}
+	taskConfig := AgentTaskConfig{MaxTurns: capTurns(entry.MaxTurns, gw), Effort: chosenEffort(plan, entry, stageDefault)}
 	if taskConfig.MaxTurns == 0 {
 		taskConfig.MaxTurns = stageDefault.MaxTurns
 	}
@@ -159,20 +218,18 @@ func (s *AgentTaskConfigService) BuildAgentTaskConfig(plan model.AgentStagePlan,
 	}
 	switch {
 	case requested == "":
-		taskConfig.Model = gw.ModelDefault
+		taskConfig.Model = s.ModelDefault(gw)
 	case gw.IsSupportedModel(requested):
 		taskConfig.Model = &requested
 	default:
-		taskConfig.Model = gw.ModelDefault
+		taskConfig.Model = s.ModelDefault(gw)
 		taskConfig.FallbackFrom = &requested
 	}
-	if taskConfig.Model != nil && slices.Contains(modelsWithoutThinking, *taskConfig.Model) {
-		taskConfig.Effort = nil
-	}
+	taskConfig.Effort, taskConfig.IsEffortConfirmed = ResolveEffort(efforts, taskConfig.Model, taskConfig.Effort)
 	return taskConfig
 }
 
-func resolveEffort(plan model.AgentStagePlan, entry model.AgentStagePlanEntry, stageDefault model.AgentStageDefault) *string {
+func chosenEffort(plan model.AgentStagePlan, entry model.AgentStagePlanEntry, stageDefault model.AgentStageDefault) *string {
 	for _, effort := range []string{entry.Effort, plan.Effort} {
 		if effort != "" {
 			return &effort

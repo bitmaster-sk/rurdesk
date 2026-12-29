@@ -3,15 +3,17 @@ package model
 import "encoding/json"
 
 type StageExecutePayload struct {
-	IdTask        int64            `json:"idTask"`
-	Stage         string           `json:"stage"`
-	AttemptNo     int              `json:"attemptNo"`
-	PrBranch      string           `json:"prBranch"`
-	Repo          *AgentRunGitRepo `json:"repo"`
-	Model         string           `json:"model"`
-	MaxTurns      int              `json:"maxTurns"`
-	Effort        string           `json:"effort"`
-	ContextBundle *ContextBundle   `json:"contextBundle"`
+	IdTask    int64            `json:"idTask"`
+	Stage     string           `json:"stage"`
+	AttemptNo int              `json:"attemptNo"`
+	PrBranch  string           `json:"prBranch"`
+	Repo      *AgentRunGitRepo `json:"repo"`
+	Model     string           `json:"model"`
+	MaxTurns  int              `json:"maxTurns"`
+	Effort    string           `json:"effort"`
+	// IsEffortConfirmed is set when the tracker knows the model has the effort level.
+	IsEffortConfirmed bool           `json:"isEffortConfirmed"`
+	ContextBundle     *ContextBundle `json:"contextBundle"`
 	// RunToken is the MCP token of this attempt; a chat turn's is scoped to its conversation.
 	RunToken string `json:"runToken"`
 }

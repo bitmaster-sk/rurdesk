@@ -65,6 +65,7 @@
     @if (agentModels(); as choices) {
         <app-chat-model-settings
             [choices]="choices"
+            [agentName]="choices.name"
             [settings]="settings()"
             (settingsChange)="settings.set($event)"
         />

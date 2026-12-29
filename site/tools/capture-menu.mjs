@@ -1210,7 +1210,7 @@ const SHOTS = [
         needsIssue: true,
         envIssue: "CAPTURE_RUN_ISSUE",
         promptLabel: "run issue",
-        desc: "Agent run card: run block, stage cards with design and implementation plan open",
+        desc: "Agent run card: run block, stage cards with design and implementation open",
         run: async (page, _c, shot) => {
             const card = await openRunCard(page, shot._issueId);
             const toggles = card.locator('[data-testid^="stage-card-toggle-"]');
@@ -1222,7 +1222,7 @@ const SHOTS = [
                     );
                 }
             }
-            const preferred = ["design", "implementation_plan"].filter((stage) =>
+            const preferred = ["design", "implementation"].filter((stage) =>
                 ranStages.includes(stage),
             );
             const openStages = preferred.length > 0 ? preferred : ["brainstorming"];
@@ -1350,13 +1350,11 @@ const SHOTS = [
         id: "admin-settings",
         file: "admin-settings.png",
         kind: "png",
-        desc: "Admin → application settings (thinking retention, agent turn limits)",
+        desc: "Admin → application settings, agents (thinking retention, agent turn limits)",
         run: async (page) => {
-            await gotoApp(page, `${BASE}/admin/settings`);
+            await gotoApp(page, `${BASE}/admin/settings/agents`);
             await settle(page);
-            await page.screenshot({
-                path: path.join(IMG, "admin-settings.png"),
-            });
+            await shoot(page, "admin-settings.png");
         },
     },
     {

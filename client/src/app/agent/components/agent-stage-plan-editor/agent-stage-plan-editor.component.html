@@ -88,7 +88,7 @@
                                 }
                                 ·
                             }
-                            @if (row.effort && row.isThinkingSupported) {
+                            @if (row.effort && row.effortLevels.includes(row.effort)) {
                                 <app-agent-effort-label
                                     class="font-semibold"
                                     [attr.data-testid]="'stage-plan-summary-effort-' + row.stage"

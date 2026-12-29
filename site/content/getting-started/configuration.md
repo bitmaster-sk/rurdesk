@@ -104,6 +104,33 @@ docker exec \
 > session cache invalidates tokens immediately. The only auth-adjacent variables
 > are `ALLOWED_WS_ORIGINS` (above) and `GIT_INTEGRATION_ENCRYPTION_KEY`.
 
+### Refreshing the list of AI models
+
+Rurdesk ships a list of AI models that says which of them think and which
+[thinking efforts](../agentic-workflow/agents.md#thinking-effort) they have. An
+update of Rurdesk brings a newer list. To add new models without an update, run:
+
+```bash
+docker exec <container> admin sync-models
+#   synced 3120 model(s): 41 added, 7 changed
+```
+
+The command downloads the catalog from [models.dev](https://models.dev). Nothing
+else in Rurdesk calls that address, and the command runs only when you start it.
+The change applies at once, without a restart. On a server without internet
+access, download `https://models.dev/api.json` elsewhere, copy it into the
+container and pass the file:
+
+```bash
+docker cp api.json <container>:/tmp/api.json
+docker exec <container> admin sync-models --source /tmp/api.json
+```
+
+An incomplete or damaged catalog changes nothing and the command ends with an
+error. An update of Rurdesk does not overwrite models you have synced later than
+its own list was made. When the release notes say that the list is read in a new
+way, run the command again after the update.
+
 ### Password hashing cost
 
 Passwords and agent secrets are hashed with bcrypt at cost 10. `BCRYPT_COST`

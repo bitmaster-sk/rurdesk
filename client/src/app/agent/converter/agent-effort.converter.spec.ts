@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest';
+import { AGENT_EFFORTS } from '../constants/agent-effort.constants';
+import { AgentEffortChoices } from '../model/agent-effort-choices.model';
 import { AgentEffortConverter } from './agent-effort.converter';
 import { AgentEffortOrigin } from '../entity/agent-effort.entity';
 import { AgentEffort, AgentEffortSource } from '../model/agent-effort.enum';
@@ -12,7 +14,7 @@ const defaults: AgentDefaultsByStage = {
     },
     [AgentStage.Design]: {
         maxTurns: 250,
-        effort: { effort: AgentEffort.Medium, source: AgentEffortSource.Settings }
+        effort: { effort: null, source: AgentEffortSource.Model }
     },
     [AgentStage.Implementation]: {
         maxTurns: 500,
@@ -36,12 +38,6 @@ describe('AgentEffortConverter.toInherited', () => {
         ).toEqual({ effort: null, origin: AgentEffortOrigin.Model, agentName: 'Kimi' });
     });
 
-    it('names the Rurdesk settings as the source of a settings default', () => {
-        expect(
-            AgentEffortConverter.toInherited(AgentStage.Design, null, defaults, 'Kimi')?.origin
-        ).toBe(AgentEffortOrigin.Settings);
-    });
-
     it('knows nothing before the defaults are loaded', () => {
         expect(AgentEffortConverter.toInherited(AgentStage.Design, null, null, 'Kimi')).toBeNull();
         expect(
@@ -51,28 +47,72 @@ describe('AgentEffortConverter.toInherited', () => {
 });
 
 describe('AgentEffortConverter.isThinkingSupported', () => {
-    it('is false for a model on the list without thinking', () => {
-        expect(AgentEffortConverter.isThinkingSupported('openai/gpt-4o', ['openai/gpt-4o'])).toBe(
-            false
-        );
+    const efforts: AgentEffortChoices = { effortsByModel: { 'openai/gpt-4o': [] } };
+
+    it('is false for a model without levels', () => {
+        expect(AgentEffortConverter.isThinkingSupported('openai/gpt-4o', efforts)).toBe(false);
     });
 
     it('is true for an unknown model and when no model is known yet', () => {
-        expect(AgentEffortConverter.isThinkingSupported('ollama/qwen3:8b', ['openai/gpt-4o'])).toBe(
-            true
-        );
-        expect(AgentEffortConverter.isThinkingSupported(null, ['openai/gpt-4o'])).toBe(true);
+        expect(AgentEffortConverter.isThinkingSupported('ollama/qwen3:8b', efforts)).toBe(true);
+        expect(AgentEffortConverter.isThinkingSupported(null, efforts)).toBe(true);
+    });
+});
+
+// The same cases as TestResolveEffort in the API, which decides what is sent to the model.
+describe('AgentEffortConverter.levels', () => {
+    const efforts: AgentEffortChoices = {
+        effortsByModel: {
+            'openai/glm-5.3': [AgentEffort.Low, AgentEffort.High, AgentEffort.Max],
+            'openai/gpt-4o': []
+        }
+    };
+
+    it('offers the levels the model has', () => {
+        expect(AgentEffortConverter.levels('openai/glm-5.3', efforts)).toEqual([
+            AgentEffort.Low,
+            AgentEffort.High,
+            AgentEffort.Max
+        ]);
+    });
+
+    it('offers nothing when the model has no level to choose or does not think', () => {
+        expect(AgentEffortConverter.levels('openai/gpt-4o', efforts)).toEqual([]);
+    });
+
+    it('offers every level when the model or its levels are unknown', () => {
+        expect(AgentEffortConverter.levels('ollama/qwen3:8b', efforts)).toEqual(AGENT_EFFORTS);
+        expect(AgentEffortConverter.levels(null, efforts)).toEqual(AGENT_EFFORTS);
+        expect(AgentEffortConverter.levels('openai/glm-5.3', null)).toEqual(AGENT_EFFORTS);
+    });
+
+    it('keeps a choice only when the model has it', () => {
+        const levels = AgentEffortConverter.levels('openai/glm-5.3', efforts);
+
+        expect(AgentEffortConverter.toOffered(AgentEffort.High, levels)).toBe(AgentEffort.High);
+        expect(AgentEffortConverter.toOffered(AgentEffort.Medium, levels)).toBeNull();
+        expect(AgentEffortConverter.toOffered(null, levels)).toBeNull();
     });
 });
 
 describe('AgentEffortConverter.toHintKey', () => {
+    it('says the model decides when it lacks the inherited level', () => {
+        const hint = (origin: AgentEffortOrigin) =>
+            AgentEffortConverter.toHintKey(
+                { effort: AgentEffort.Medium, origin, agentName: 'Kimi' },
+                [AgentEffort.High]
+            );
+
+        expect(hint(AgentEffortOrigin.Run)).toBe('AGENT_EFFORT.UNAVAILABLE_FROM_RUN');
+        expect(hint(AgentEffortOrigin.Agent)).toBe('AGENT_EFFORT.UNAVAILABLE_FROM_AGENT');
+    });
+
     it('names where an inherited effort comes from', () => {
         const hint = (origin: AgentEffortOrigin) =>
             AgentEffortConverter.toHintKey({ effort: AgentEffort.High, origin, agentName: 'Kimi' });
 
         expect(hint(AgentEffortOrigin.Run)).toBe('AGENT_EFFORT.DEFAULT_FROM_RUN');
         expect(hint(AgentEffortOrigin.Agent)).toBe('AGENT_EFFORT.DEFAULT_FROM_AGENT');
-        expect(hint(AgentEffortOrigin.Settings)).toBe('AGENT_EFFORT.DEFAULT_FROM_SETTINGS');
     });
 
     it('leaves the effort to the model when nothing sets one', () => {

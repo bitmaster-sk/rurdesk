@@ -4,6 +4,11 @@ import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { of, throwError } from 'rxjs';
 import { page } from '@vitest/browser/context';
+import { AgentEffortHintComponent } from 'src/app/agent/components/agent-effort-hint/agent-effort-hint.component';
+import { AgentEffortLabelComponent } from 'src/app/agent/components/agent-effort-label/agent-effort-label.component';
+import { AgentEffortMeterComponent } from 'src/app/agent/components/agent-effort-meter/agent-effort-meter.component';
+import { AgentEffortPickerComponent } from 'src/app/agent/components/agent-effort-picker/agent-effort-picker.component';
+import { AgentEffort, AgentEffortSource } from 'src/app/agent/model/agent-effort.enum';
 import { Fixtures } from 'src/testing/fixtures';
 import { TablerIconStub } from 'src/testing/stubs';
 import { AgentRunApi } from '../../../agent/api/agent-run.api.service';
@@ -18,12 +23,17 @@ import { NewConversationComponent } from './new-conversation.component';
 const ADA: AgentConversationAgent = {
     ...Fixtures.agent({ idUser: 11, name: 'Ada Agent' }),
     models: ['anthropic/claude-opus', 'anthropic/claude-sonnet', 'ollama/llama3.3'],
-    modelDefault: 'anthropic/claude-sonnet'
+    modelDefault: 'anthropic/claude-sonnet',
+    ...Fixtures.agentChatEfforts({
+        effortsByModel: { 'anthropic/claude-opus': [AgentEffort.Low, AgentEffort.High] },
+        effortDefault: { effort: AgentEffort.Medium, source: AgentEffortSource.Agent }
+    })
 };
 const BOB: AgentConversationAgent = {
     ...Fixtures.agent({ idUser: 12, name: 'Bob Agent' }),
     models: ['openai/gpt-5'],
-    modelDefault: 'openai/gpt-5'
+    modelDefault: 'openai/gpt-5',
+    ...Fixtures.agentChatEfforts()
 };
 const ALPHA = Fixtures.project({ idProject: 1, name: 'Alpha' });
 const BETA = Fixtures.project({ idProject: 2, name: 'Beta' });
@@ -46,6 +56,10 @@ describe('NewConversationComponent (browser)', () => {
             declarations: [
                 NewConversationComponent,
                 ChatModelSettingsComponent,
+                AgentEffortHintComponent,
+                AgentEffortLabelComponent,
+                AgentEffortMeterComponent,
+                AgentEffortPickerComponent,
                 UserDropdownComponent,
                 AvatarComponent
             ],
@@ -65,6 +79,10 @@ describe('NewConversationComponent (browser)', () => {
 
         const translate = TestBed.inject(TranslateService);
         translate.setTranslation('en', {
+            AGENT_EFFORT: {
+                LEVEL: { LOW: 'Low', MEDIUM: 'Medium', HIGH: 'High', MAX: 'Max' },
+                DEFAULT_FROM_AGENT: 'Default: {{effort}} (from agent {{name}})'
+            },
             UI: { CLEAR: 'Clear', SEARCH: 'Search' },
             AGENT_CHAT: {
                 MAIN_PROJECT: 'main',
@@ -143,7 +161,8 @@ describe('NewConversationComponent (browser)', () => {
         expect(api.insert$).toHaveBeenCalledWith({
             idUserAgent: 12,
             idProject: null,
-            model: null
+            model: null,
+            effort: null
         });
         expect(created).toHaveBeenCalledWith({ idConversation: 5 });
     });
@@ -251,7 +270,8 @@ describe('NewConversationComponent (browser)', () => {
             expect(api.insert$).toHaveBeenCalledWith({
                 idUserAgent: 11,
                 idProject: 2,
-                model: null
+                model: null,
+                effort: null
             });
             expect(calls).toEqual(['create', 'attach 3', 'attach 1']);
             expect(api.insertProject$).toHaveBeenCalledWith(5, 3);
@@ -336,14 +356,17 @@ describe('NewConversationComponent (browser)', () => {
             fixture.detectChanges();
         }
 
-        it("presets the model to the agent's default and offers no effort", async () => {
+        it("presets the model and the effort to the agent's default", async () => {
             const fixture = await setup();
 
             expect(trigger(fixture, 'chat-model-select')!.textContent).toContain(
                 'Default (anthropic/claude-sonnet)'
             );
-            expect(fixture.nativeElement.querySelector('[data-testid^="chat-effort"]')).toBeNull();
-            expect(fixture.nativeElement.querySelector('.effort-picker__level')).toBeNull();
+            expect(
+                (fixture.nativeElement as HTMLElement)
+                    .querySelector('[data-testid="chat-effort-default"]')!
+                    .getAttribute('aria-pressed')
+            ).toBe('true');
         });
 
         it('creates the conversation with the picked model', async () => {
@@ -355,7 +378,26 @@ describe('NewConversationComponent (browser)', () => {
             expect(api.insert$).toHaveBeenCalledWith({
                 idUserAgent: 11,
                 idProject: null,
-                model: 'anthropic/claude-opus'
+                model: 'anthropic/claude-opus',
+                effort: null
+            });
+        });
+
+        it('creates the conversation with the picked effort', async () => {
+            const fixture = await setup();
+            pick(fixture, 'chat-model-select', 'anthropic/claude-opus');
+            (fixture.nativeElement as HTMLElement)
+                .querySelector<HTMLElement>('[data-testid="chat-effort-high"]')!
+                .click();
+            fixture.detectChanges();
+
+            submit(fixture);
+
+            expect(api.insert$).toHaveBeenCalledWith({
+                idUserAgent: 11,
+                idProject: null,
+                model: 'anthropic/claude-opus',
+                effort: AgentEffort.High
             });
         });
 

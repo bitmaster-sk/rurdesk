@@ -83,10 +83,12 @@ func IsEffort(effort string) bool {
 	return slices.Contains(Efforts, effort)
 }
 
+// StageDefaultsAll keys the default effort that covers every stage and the chat without their own.
+const StageDefaultsAll = "default"
+
 const (
-	EffortSourceAgent    = "agent"
-	EffortSourceSettings = "settings"
-	EffortSourceModel    = "model"
+	EffortSourceAgent = "agent"
+	EffortSourceModel = "model"
 )
 
 type StageDef struct {

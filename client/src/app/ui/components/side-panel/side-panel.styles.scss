@@ -11,11 +11,11 @@
 @use 'components/side-panel-show/side-panel-show.styles';
 
 .ui-side-panel {
-    flex: 0 0 16rem;
+    flex: 0 0 22rem;
     display: flex;
     flex-direction: column;
     // A long label wraps or is cut inside the panel, it never widens it.
-    width: 16rem;
+    width: 22rem;
     min-width: 0;
     min-height: 0;
     background: var(--ui-color-surface);
@@ -23,6 +23,14 @@
 
     &--hidden {
         display: none;
+    }
+}
+
+// A tablet has less room for the content beside the panel.
+@media (min-width: 769px) and (max-width: 1199px) and (pointer: coarse) {
+    .ui-side-panel {
+        flex-basis: 16rem;
+        width: 16rem;
     }
 }
 

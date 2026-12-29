@@ -497,7 +497,6 @@ describe('AgentDockComponent (browser)', () => {
             'AGENT.STAGE.BRAINSTORMING · AGENT_EFFORT.DEFAULT_FROM_AGENT\n' +
                 'AGENT.STAGE.DESIGN, AGENT.STAGE.IMPLEMENTATION_PLAN, AGENT.STAGE.IMPLEMENTATION · AGENT_EFFORT.DEFAULT_FROM_MODEL'
         );
-        expect(root.querySelector('[data-testid="effort-hint"]')).toBeNull();
 
         Dom.byTestId(root, 'agent-dock-short-workflow').click();
         fixture.detectChanges();
@@ -522,7 +521,7 @@ describe('AgentDockComponent (browser)', () => {
     it('drops the run effort once the run model has no thinking', async () => {
         const fixture = await setup(AgentDockKind.Skills, {
             ...WITH_MODELS,
-            modelsWithoutThinking: ['ollama/qwen3:8b']
+            effortsByModel: { 'ollama/qwen3:8b': [] }
         });
         const root = fixture.nativeElement as HTMLElement;
 
@@ -543,7 +542,7 @@ describe('AgentDockComponent (browser)', () => {
     it('drops the effort of a stage switched to a model without thinking', async () => {
         const fixture = await setup(AgentDockKind.Skills, {
             ...WITH_MODELS,
-            modelsWithoutThinking: ['ollama/qwen3:8b']
+            effortsByModel: { 'ollama/qwen3:8b': [] }
         });
         const root = fixture.nativeElement as HTMLElement;
         openAllStages(fixture);
@@ -560,6 +559,63 @@ describe('AgentDockComponent (browser)', () => {
             42,
             expect.objectContaining({ effortByStage: { implementation: AgentEffort.Low } })
         );
+    });
+
+    it('offers the levels of the run model and drops a choice another model lacks', async () => {
+        const fixture = await setup(AgentDockKind.Skills, {
+            ...WITH_MODELS,
+            effortsByModel: { 'ollama/qwen3:8b': [AgentEffort.Low] }
+        });
+        const root = fixture.nativeElement as HTMLElement;
+        openAllStages(fixture);
+
+        Dom.byTestId(root, 'agent-dock-run-effort-high').click();
+        Dom.byTestId(root, `stage-effort-${AgentStage.Design}-max`).click();
+        fixture.detectChanges();
+        await Dom.pick(fixture, 'agent-dock-run-model', 'ollama/qwen3:8b');
+        Dom.byTestId(root, 'agent-dock-assign').click();
+        fixture.detectChanges();
+
+        expect(Dom.byTestId(root, 'agent-dock-run-effort-high')).toBeNull();
+        expect(Dom.byTestId(root, 'agent-dock-run-effort-low')).not.toBeNull();
+        const body = agentRunApi.assignAgent$.mock.calls[0][2] as Record<string, unknown>;
+        expect(body).not.toHaveProperty('effort');
+        expect(body).not.toHaveProperty('effortByStage');
+    });
+
+    it('says the model decides where a stage model lacks the effort of the run', async () => {
+        const fixture = await setup(AgentDockKind.Skills, {
+            ...WITH_MODELS,
+            effortsByModel: { 'ollama/qwen3:8b': [AgentEffort.Low] }
+        });
+        const root = fixture.nativeElement as HTMLElement;
+        openAllStages(fixture);
+
+        Dom.byTestId(root, 'agent-dock-run-effort-high').click();
+        fixture.detectChanges();
+        await Dom.pick(fixture, `stage-model-${AgentStage.Design}`, 'ollama/qwen3:8b');
+
+        const hint = (stage: AgentStage) =>
+            Dom.byTestId(root, `stage-effort-${stage}-help`).getAttribute('aria-label');
+        expect(hint(AgentStage.Design)).toContain('AGENT_EFFORT.UNAVAILABLE_FROM_RUN');
+        expect(hint(AgentStage.Implementation)).toContain('AGENT_EFFORT.DEFAULT_FROM_RUN');
+    });
+
+    it('a paused run prefilled with a level its model lacks says the model decides', async () => {
+        agentRunApi.loadByIssue$ = vi.fn().mockReturnValue(
+            of({
+                ...RUN,
+                isParked: true,
+                stagePlan: { effort: AgentEffort.Medium, stages: [] }
+            })
+        );
+        const fixture = await setup(AgentDockKind.Skills, {
+            ...WITH_MODELS,
+            effortsByModel: { 'openai/kimi': [AgentEffort.High] }
+        });
+        const root = fixture.nativeElement as HTMLElement;
+
+        expect(Dom.byTestId(root, 'agent-dock-run-effort-unavailable')).not.toBeNull();
     });
 
     it('a paused run prefills its effort choices', async () => {

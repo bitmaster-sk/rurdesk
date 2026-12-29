@@ -5,83 +5,222 @@
     <legend class="ui-color-text px-1 text-sm font-semibold">
         {{ 'AGENT_API_KEY.STAGE_DEFAULTS' | translate }}
     </legend>
-    <div
-        class="grid grid-cols-[max-content_minmax(0,9rem)_minmax(0,1fr)] items-center gap-x-3 gap-y-3"
-    >
-        @for (group of groups; track group.label; let isFirst = $first) {
-            <span
-                class="ui-color-text-muted text-[0.7rem] font-bold tracking-wider uppercase"
-                [class]="
-                    isFirst
-                        ? ''
-                        : 'col-span-3 border-t border-dashed border-[var(--ui-surface-200)] pt-3'
-                "
-            >
-                {{ group.label | translate }}
-            </span>
-            @if (isFirst) {
-                <span class="ui-color-text-muted text-xs font-semibold">
-                    {{ 'AGENT_API_KEY.TURN_LIMIT' | translate }}
-                </span>
-                <span class="ui-color-text-muted text-xs font-semibold">
-                    {{ 'AGENT_EFFORT.LABEL' | translate }}
-                </span>
-            }
-            @for (stage of group.stages; track stage) {
-                <ng-container [formGroupName]="stage">
-                    <label
-                        class="pr-2 whitespace-nowrap"
-                        [for]="idPrefix() + '-' + stage + '-max-turns'"
-                    >
-                        {{ stageLabels[stage] | translate }}
+    @if (isEdit()) {
+        @if (modelOptions().length > 0) {
+            <div class="grid grid-cols-[minmax(0,1fr)_minmax(0,1.6fr)] items-center gap-3">
+                <span class="inline-flex min-w-0 items-center gap-1">
+                    <label [for]="idPrefix() + '-model'">
+                        {{ 'AGENT_API_KEY.MODEL' | translate }}
                     </label>
-                    <input
-                        uiInput
-                        [id]="idPrefix() + '-' + stage + '-max-turns'"
-                        type="number"
-                        min="1"
-                        formControlName="maxTurns"
-                        [attr.data-testid]="idPrefix() + '-' + stage + '-max-turns'"
-                        [placeholder]="turnsPlaceholder(stage)"
-                    />
+                    @if (chosenModel() === null && modelDefault()) {
+                        <app-agent-effort-hint
+                            [text]="'AGENT_API_KEY.MODEL_FROM_GATEWAY' | translate"
+                            [testId]="idPrefix() + '-model-help'"
+                        />
+                    }
+                </span>
+                @if (modelControl(); as control) {
                     <ui-select
                         class="min-w-0"
-                        [inputId]="idPrefix() + '-' + stage + '-effort'"
-                        [options]="efforts"
+                        [inputId]="idPrefix() + '-model'"
+                        [options]="modelOptions()"
                         [showClear]="true"
-                        [placeholder]="effortPlaceholder(stage)"
-                        [attr.aria-label]="
-                            ('AGENT_EFFORT.LABEL' | translate) +
-                            ', ' +
-                            (stageLabels[stage] | translate)
+                        [placeholder]="
+                            modelDefault() ?? ('AGENT_API_KEY.MODEL_OF_GATEWAY' | translate)
                         "
-                        [attr.data-testid]="idPrefix() + '-' + stage + '-effort'"
-                        formControlName="effort"
+                        [attr.data-testid]="idPrefix() + '-model'"
+                        [formControl]="control"
+                    />
+                }
+                @if (unavailableModel(); as model) {
+                    <span
+                        class="ui-color-text-muted col-span-full text-xs"
+                        [attr.data-testid]="idPrefix() + '-model-unavailable'"
                     >
-                        <ng-template #item let-effort>
-                            <ng-container
-                                [ngTemplateOutlet]="effortLabel"
-                                [ngTemplateOutletContext]="{ $implicit: effort }"
-                            />
-                        </ng-template>
-                        <ng-template #selectedItem let-effort>
-                            <ng-container
-                                [ngTemplateOutlet]="effortLabel"
-                                [ngTemplateOutletContext]="{ $implicit: effort }"
-                            />
-                        </ng-template>
-                    </ui-select>
-                </ng-container>
-            }
+                        {{
+                            'AGENT_API_KEY.MODEL_UNAVAILABLE'
+                                | translate: { model, used: usedModel() }
+                        }}
+                    </span>
+                }
+            </div>
+        } @else {
+            <span class="ui-color-text-muted text-xs">
+                {{ 'AGENT_API_KEY.MODELS_NOT_REPORTED' | translate }}
+            </span>
         }
-    </div>
-    @if (inherited()) {
+        <div class="grid grid-cols-[minmax(0,1fr)_minmax(0,1.6fr)] items-center gap-3">
+            <ng-container
+                [ngTemplateOutlet]="effortName"
+                [ngTemplateOutletContext]="{
+                    $implicit: defaultStage,
+                    label: 'AGENT_EFFORT.LABEL'
+                }"
+            />
+            <ng-container
+                [ngTemplateOutlet]="effortSelect"
+                [ngTemplateOutletContext]="{ $implicit: defaultStage }"
+            />
+        </div>
+    }
+    @if (effortNote(); as note) {
+        <span class="ui-color-text-muted text-xs">{{ note | translate }}</span>
+    }
+    @if (isEdit()) {
+        <details
+            class="overrides"
+            [open]="isOverridesOpen()"
+            [attr.data-testid]="idPrefix() + '-overrides'"
+        >
+            <summary
+                class="ui-color-text-muted inline-flex cursor-pointer items-center gap-1 text-sm"
+            >
+                <tabler-icon icon="chevron-right" [size]="14" />
+                {{ 'AGENT_API_KEY.DETAILED_SETTINGS' | translate }}
+            </summary>
+            <div class="pt-3">
+                <ng-container [ngTemplateOutlet]="stageGrid" />
+            </div>
+        </details>
+    } @else {
+        <ng-container [ngTemplateOutlet]="stageGrid" />
+    }
+    @if (hasInheritHint()) {
         <span class="ui-color-text-muted text-xs">
             {{ 'AGENT_API_KEY.STAGE_DEFAULTS_HINT' | translate }}
         </span>
     }
-</fieldset>
 
-<ng-template #effortLabel let-effort>
-    <app-agent-effort-label [effort]="effort" />
-</ng-template>
+    <ng-template #stageGrid>
+        <div
+            class="grid items-center gap-x-3 gap-y-3"
+            [class]="
+                isEdit()
+                    ? 'grid-cols-[minmax(0,max-content)_minmax(0,1fr)_minmax(0,1.3fr)]'
+                    : 'grid-cols-[max-content_minmax(0,1fr)]'
+            "
+        >
+            @for (group of groups(); track group.label; let isFirst = $first) {
+                <span
+                    class="ui-color-text-muted text-[0.7rem] font-bold tracking-wider uppercase"
+                    [class]="
+                        isFirst
+                            ? ''
+                            : 'col-span-full border-t border-dashed border-[var(--ui-surface-200)] pt-3'
+                    "
+                >
+                    {{ group.label | translate }}
+                </span>
+                @if (isFirst) {
+                    <span class="ui-color-text-muted text-xs font-semibold">
+                        {{ 'AGENT_API_KEY.TURN_LIMIT' | translate }}
+                    </span>
+                    @if (isEdit()) {
+                        <span class="ui-color-text-muted text-xs font-semibold">
+                            {{ 'AGENT_EFFORT.LABEL' | translate }}
+                        </span>
+                    }
+                }
+                @for (stage of group.stages; track stage) {
+                    @if (hasTurnLimit(stage)) {
+                        <span class="inline-flex min-w-0 items-center gap-1 pr-2">
+                            <label [for]="idPrefix() + '-' + stage + '-max-turns'">
+                                {{ stageLabel(stage) | translate }}
+                            </label>
+                            <ng-container
+                                [ngTemplateOutlet]="effortHelp"
+                                [ngTemplateOutletContext]="{ $implicit: stage }"
+                            />
+                        </span>
+                    } @else {
+                        <ng-container
+                            [ngTemplateOutlet]="effortName"
+                            [ngTemplateOutletContext]="{
+                                $implicit: stage,
+                                label: stageLabel(stage)
+                            }"
+                        />
+                    }
+                    @if (hasTurnLimit(stage)) {
+                        <ng-container [formGroupName]="stage">
+                            <input
+                                uiInput
+                                [id]="idPrefix() + '-' + stage + '-max-turns'"
+                                type="number"
+                                min="1"
+                                formControlName="maxTurns"
+                                [attr.data-testid]="idPrefix() + '-' + stage + '-max-turns'"
+                                [placeholder]="turnsPlaceholder(stage)"
+                            />
+                        </ng-container>
+                    }
+                    @if (isEdit()) {
+                        <ng-container
+                            [ngTemplateOutlet]="effortSelect"
+                            [ngTemplateOutletContext]="{ $implicit: stage }"
+                        />
+                    }
+                }
+            }
+        </div>
+    </ng-template>
+
+    <ng-template #effortName let-stage let-label="label">
+        <span class="inline-flex min-w-0 items-center gap-1">
+            <label [for]="idPrefix() + '-' + stage + '-effort'">{{ label | translate }}</label>
+            <ng-container
+                [ngTemplateOutlet]="effortHelp"
+                [ngTemplateOutletContext]="{ $implicit: stage }"
+            />
+        </span>
+    </ng-template>
+
+    <ng-template #effortHelp let-stage>
+        @if (isEffortInherited(stage)) {
+            <app-agent-effort-hint
+                [text]="effortSource(stage)"
+                [testId]="idPrefix() + '-' + stage + '-effort-help'"
+            />
+        }
+    </ng-template>
+
+    <ng-template #effortSelect let-stage>
+        <ng-container [formGroupName]="stage">
+            <ui-select
+                class="col-start-[-2] min-w-0"
+                [inputId]="idPrefix() + '-' + stage + '-effort'"
+                [options]="efforts(stage)"
+                [showClear]="!isLocked(stage)"
+                [placeholder]="effortPlaceholder(stage)"
+                [attr.aria-label]="
+                    ('AGENT_EFFORT.LABEL' | translate) + ', ' + (stageLabel(stage) | translate)
+                "
+                [attr.data-testid]="idPrefix() + '-' + stage + '-effort'"
+                formControlName="effort"
+            >
+                <ng-template #item let-effort>
+                    <app-agent-effort-label [effort]="effort" />
+                    @if (!isAvailable(effort)) {
+                        <span class="ui-color-text-muted ml-1">
+                            ({{ 'AGENT_EFFORT.NOT_AVAILABLE' | translate }})
+                        </span>
+                    }
+                </ng-template>
+                <ng-template #selectedItem let-effort>
+                    <app-agent-effort-label [effort]="effort" />
+                </ng-template>
+            </ui-select>
+        </ng-container>
+        @if (unavailableEffort(stage); as effort) {
+            <span
+                class="ui-color-text-muted col-span-full text-xs"
+                [attr.data-testid]="idPrefix() + '-' + stage + '-unavailable'"
+            >
+                {{
+                    'AGENT_EFFORT.UNAVAILABLE_CHOICE'
+                        | translate: { effort: effortLabels[effort] | translate }
+                }}
+            </span>
+        }
+    </ng-template>
+</fieldset>

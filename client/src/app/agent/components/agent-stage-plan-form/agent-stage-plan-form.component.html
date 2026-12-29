@@ -64,6 +64,7 @@
     @if (row().isThinkingSupported) {
         <app-agent-effort-picker
             [effort]="row().effort"
+            [levels]="row().effortLevels"
             [inherited]="row().inheritedEffort"
             [size]="size()"
             [testId]="'stage-effort-' + row().stage"

@@ -254,13 +254,14 @@ type chatEvent struct {
 	IdProject int64  `json:"idProject"`
 	Event     string `json:"event"`
 	Payload   struct {
-		IdTask        int64           `json:"idTask"`
-		Stage         string          `json:"stage"`
-		RunToken      string          `json:"runToken"`
-		Model         *string         `json:"model"`
-		Effort        *string         `json:"effort"`
-		Repo          json.RawMessage `json:"repo"`
-		ContextBundle struct {
+		IdTask            int64           `json:"idTask"`
+		Stage             string          `json:"stage"`
+		RunToken          string          `json:"runToken"`
+		Model             *string         `json:"model"`
+		Effort            *string         `json:"effort"`
+		IsEffortConfirmed bool            `json:"isEffortConfirmed"`
+		Repo              json.RawMessage `json:"repo"`
+		ContextBundle     struct {
 			Project *struct {
 				IdProject int64 `json:"idProject"`
 			} `json:"project"`

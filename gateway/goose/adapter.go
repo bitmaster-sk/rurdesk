@@ -72,6 +72,11 @@ func (a *GooseAdapter) Run(ctx context.Context, task common.Task) (common.RunSta
 		return stats, fmt.Errorf("writing goose config: %w", err)
 	}
 
+	provider, err := prepareProvider(gooseConfigDir(), task)
+	if err != nil {
+		return stats, err
+	}
+
 	stageMarker := stageMarkerPath(task.IdTask)
 	if err := os.Remove(stageMarker); err != nil && !errors.Is(err, os.ErrNotExist) {
 		return stats, fmt.Errorf("clearing stage marker: %w", err)
@@ -103,7 +108,7 @@ func (a *GooseAdapter) Run(ctx context.Context, task common.Task) (common.RunSta
 		// ceiling.
 		"--max-turns", fmt.Sprintf("%d", task.MaxTurns),
 		// Provider override (also set via env; the flag wins and is explicit).
-		"--provider", task.Model.Provider,
+		"--provider", provider,
 		"--model", task.Model.Name,
 		"-i", "-",
 	}
@@ -119,7 +124,7 @@ func (a *GooseAdapter) Run(ctx context.Context, task common.Task) (common.RunSta
 	killLeftovers := common.StopGracefully(cmd, common.ProcessKillGrace, stageTempDir)
 	defer killLeftovers()
 	cmd.Dir = task.WorktreePath
-	cmd.Env = childEnv(a.cfg.Goose, task.Model.Provider, task.Effort, task.AgentGitToken(), task.WorktreePath, stageMarker, task.Environment)
+	cmd.Env = childEnv(a.cfg.Goose, provider, task.Effort, task.AgentGitToken(), task.WorktreePath, stageMarker, task.Environment)
 	cmd.Env = append(cmd.Env, task.GitIdentityEnv()...)
 	cmd.Env = append(cmd.Env, "TMPDIR="+stageTempDir)
 	// The prompt must never be an argument: the agent's own `pkill -f <word>` would match it and kill goose.
@@ -137,7 +142,7 @@ func (a *GooseAdapter) Run(ctx context.Context, task common.Task) (common.RunSta
 	log.Info().
 		Int64("idRun", task.IdRun).
 		Str("stage", task.Stage).
-		Str("provider", task.Model.Provider).
+		Str("provider", provider).
 		Str("model", task.Model.Name).
 		Str("mcpURL", mcpURL).
 		Int("maxTurns", task.MaxTurns).

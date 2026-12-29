@@ -35,14 +35,35 @@ back to the list.
   answers from its own knowledge only.
 - **Agent**. You get the agents that are members of the main project. The agent
   cannot be changed later; to ask another one, start a new conversation.
-- **Model**. The gateway's default unless you pick another one. You can change
+- **Model**. The [agent's default](./agents.md#choosing-the-model) unless you pick another one. You can change
   it later in the header, except while the agent is answering.
+- **Thinking effort**. How much the model thinks before it answers. You can
+  change it later in the header, like the model.
 
 ![New conversation form](../../site/assets/img/agent-chat-new.png)
 
 After the first message the main project is fixed. Context projects can still be
 added and removed in the header. The agent reads only what **both you and the
 agent** may read in those projects.
+
+### Thinking effort
+
+You are offered only the levels the chosen model has. When you pick none, the
+conversation uses the first of these that is set:
+
+1. the agent's effort for chat;
+2. the agent's default effort.
+
+An admin sets them in the agent's edit dialog in **Admin → Users**. If
+none is set, the model decides. The **?** next to **Thinking effort** says which
+level applies and where it comes from.
+
+A level the model does not have is not replaced by a similar one: the model
+decides, and the form tells you so. A model without levels to choose from has no
+choice at all. If you switch to a model that does not have the level you picked,
+your pick is dropped and the default applies.
+
+See [Thinking effort](./agents.md#thinking-effort) for what the levels mean.
 
 ## Asking
 
@@ -59,7 +80,7 @@ agent** may read in those projects.
 - A stopped or failed answer keeps its **Thinking** pill, so you can see how far
   the agent got.
 - The header shows the agent, its state, the tokens and the cost of the
-  conversation, the model and the projects. On a phone it shows the agent and its
+  conversation, the model, the thinking effort and the projects. On a phone it shows the agent and its
   state; the rest is in **Conversation settings** in the **⋮** menu, with pin and
   delete beside it.
 

@@ -20,4 +20,33 @@
             />
         </div>
     }
+    @if (isThinkingSupported()) {
+        @if (isCompact()) {
+            <div class="chat-model-settings-field" [uiTooltip]="effortHint()">
+                <label class="sr-only" for="chat-effort-select">
+                    {{ 'AGENT_EFFORT.LABEL' | translate }}
+                </label>
+                <ui-select
+                    data-testid="chat-effort-select"
+                    inputId="chat-effort-select"
+                    optionLabel="label"
+                    optionValue="value"
+                    [size]="size()"
+                    [options]="effortOptions()"
+                    [formControl]="effortControl"
+                />
+            </div>
+        } @else {
+            <app-agent-effort-picker
+                class="chat-model-settings-field"
+                testId="chat-effort"
+                size="medium"
+                [effort]="shown().effort"
+                [levels]="effortLevels()"
+                [inherited]="effortInherited()"
+                [isDisabled]="isDisabled()"
+                (effortPicked)="onPickEffort($event)"
+            />
+        }
+    }
 </div>

@@ -83,6 +83,7 @@ export class AgentDockComponent implements OnInit {
     protected readonly isRunThinkingSupported = computed(() =>
         this.isThinkingSupported(this.runModelValue())
     );
+    protected readonly runEffortLevels = computed(() => this.effortLevels(this.runModelValue()));
     protected readonly runEffortHint = computed(() => {
         const defaultsByStage = this.overview()?.defaultsByStage ?? null;
         const stages = this.stages
@@ -94,7 +95,9 @@ export class AgentDockComponent implements OnInit {
                     defaultsByStage,
                     this.agent().name
                 );
-                return inherited ? [{ stage, inherited }] : [];
+                return inherited
+                    ? [{ stage, inherited, levels: this.effortLevels(this.stageOrRunModel(stage)) }]
+                    : [];
             });
         return stages.length > 0 ? this.effortHint.describeStages(stages) : null;
     });
@@ -115,6 +118,7 @@ export class AgentDockComponent implements OnInit {
                 this.agent().name
             ),
             isThinkingSupported: this.isStageThinkingSupported(stage),
+            effortLevels: this.effortLevels(this.stageOrRunModel(stage)),
             lock: this.isSkipped(stage) ? AgentStagePlanEditorLock.Skipped : null
         }))
     );
@@ -160,9 +164,12 @@ export class AgentDockComponent implements OnInit {
 
     protected onPickRunModel(model: string | null): void {
         this.runModel.set(model);
-        if (!this.isThinkingSupported(this.runModelValue())) {
-            this.runEffort.set(null);
-        }
+        this.runEffort.set(
+            AgentEffortConverter.toOffered(this.runEffort(), this.runEffortLevels())
+        );
+        this.stages
+            .filter(stage => this.stageModel(stage) === null)
+            .forEach(stage => this.dropUnavailableEffort(stage));
     }
 
     protected onPickRunEffort(effort: AgentEffort | null): void {
@@ -175,14 +182,27 @@ export class AgentDockComponent implements OnInit {
     }
 
     private isThinkingSupported(model: string | null): boolean {
-        return AgentEffortConverter.isThinkingSupported(
-            model,
-            this.overview()?.modelsWithoutThinking ?? []
-        );
+        return AgentEffortConverter.isThinkingSupported(model, this.overview());
     }
 
     private isStageThinkingSupported(stage: AgentStage): boolean {
-        return this.isThinkingSupported(this.stageModel(stage) ?? this.runModelValue());
+        return this.isThinkingSupported(this.stageOrRunModel(stage));
+    }
+
+    private stageOrRunModel(stage: AgentStage): string | null {
+        return this.stageModel(stage) ?? this.runModelValue();
+    }
+
+    private effortLevels(model: string | null): readonly AgentEffort[] {
+        return AgentEffortConverter.levels(model, this.overview());
+    }
+
+    private dropUnavailableEffort(stage: AgentStage): void {
+        const effort = this.effortByStage()[stage] ?? null;
+        const levels = this.effortLevels(this.stageOrRunModel(stage));
+        if (effort !== null && AgentEffortConverter.toOffered(effort, levels) === null) {
+            this.onPickStageEffort(stage, null);
+        }
     }
 
     private stageModel(stage: AgentStage): string | null {
@@ -192,9 +212,7 @@ export class AgentDockComponent implements OnInit {
     protected onPickStageModel(stage: AgentStage, model: string | null): void {
         const rest = omit(this.modelByStage(), stage);
         this.modelByStage.set(model === null ? rest : { ...rest, [stage]: model });
-        if (!this.isStageThinkingSupported(stage)) {
-            this.onPickStageEffort(stage, null);
-        }
+        this.dropUnavailableEffort(stage);
     }
 
     private stageTurns(stage: AgentStage): number | null {

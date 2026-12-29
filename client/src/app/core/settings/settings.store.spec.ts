@@ -1,5 +1,4 @@
 import { Fixtures } from 'src/testing/fixtures';
-import { AgentEffort } from 'src/app/agent/model/agent-effort.enum';
 import { AgentStage } from 'src/app/agent/model/agent-stage.enum';
 import { Injector, runInInjectionContext } from '@angular/core';
 import { of } from 'rxjs';
@@ -36,7 +35,7 @@ describe('SettingsStore', () => {
             agentThinkingMaxKb: 2048,
             attachmentMaxSizeMb: 40,
             agentStageDefaults: Fixtures.appAgentStageDefaults({
-                [AgentStage.ReleaseNotes]: { maxTurns: 60, effort: AgentEffort.Low }
+                [AgentStage.ReleaseNotes]: { maxTurns: 60 }
             }),
             wikiAlwaysTokenLimit: 12000,
             plantUmlServerUrl: 'http://puml:8080'
@@ -46,10 +45,7 @@ describe('SettingsStore', () => {
         expect(store.kanbanPageSize()).toBe(30);
         expect(store.ganttBacklogPageSize()).toBe(40);
         expect(store.userApiKeyLimit()).toBe(25);
-        expect(store.agentStageDefaults()[AgentStage.ReleaseNotes]).toEqual({
-            maxTurns: 60,
-            effort: AgentEffort.Low
-        });
+        expect(store.agentStageDefaults()[AgentStage.ReleaseNotes]).toEqual({ maxTurns: 60 });
     });
 
     it('enables plantuml only when a server url is configured', () => {

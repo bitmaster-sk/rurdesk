@@ -48,6 +48,7 @@ import {
 } from '../../entity/agent-stage-card.entity';
 import { RunWikiStage } from '../../entity/run-wiki-context.entity';
 import { AgentRunStatsStore } from '../../store/agent-run-stats.store';
+import { AgentEffort } from '../../model/agent-effort.enum';
 import { AgentEffortConverter } from '../../converter/agent-effort.converter';
 
 @Component({
@@ -193,6 +194,7 @@ export class AgentRunCardComponent {
                     this.agentName()
                 ),
                 isThinkingSupported: this.isThinkingSupported(entry.model),
+                effortLevels: this.effortLevels(entry.model),
                 lock: entry.skip ? AgentStagePlanEditorLock.Skipped : null
             })
         );
@@ -333,7 +335,10 @@ export class AgentRunCardComponent {
     protected onPickStageModel(change: AgentStagePlanModelPick): void {
         const entry = this.stagePlanEntry(change.stage);
         if (entry) {
-            const effort = this.isThinkingSupported(change.model) ? entry.effort : null;
+            const effort = AgentEffortConverter.toOffered(
+                entry.effort,
+                this.effortLevels(change.model)
+            );
             this.saveStagePlanEntry({ ...entry, model: change.model, effort });
         }
     }
@@ -441,7 +446,10 @@ export class AgentRunCardComponent {
     private cardPlan(run: AgentRun): AgentStageCardPlanEntry[] {
         const loaded = this.runStagePlan()?.stages;
         if (loaded) {
-            return loaded;
+            return loaded.map(entry => ({
+                ...entry,
+                effort: AgentEffortConverter.toOffered(entry.effort, this.effortLevels(entry.model))
+            }));
         }
         return (run.stagePlan?.stages ?? []).map(entry => ({
             name: entry.name,
@@ -454,12 +462,20 @@ export class AgentRunCardComponent {
     }
 
     private isThinkingSupported(stageModel: string | null): boolean {
-        const stagePlan = this.runStagePlan();
-        const model =
-            stageModel ?? (this.run()?.stagePlan?.model || stagePlan?.modelDefault || null);
         return AgentEffortConverter.isThinkingSupported(
-            model,
-            stagePlan?.modelsWithoutThinking ?? []
+            this.stageOrRunModel(stageModel),
+            this.runStagePlan()
+        );
+    }
+
+    private effortLevels(stageModel: string | null): readonly AgentEffort[] {
+        return AgentEffortConverter.levels(this.stageOrRunModel(stageModel), this.runStagePlan());
+    }
+
+    private stageOrRunModel(stageModel: string | null): string | null {
+        return (
+            stageModel ??
+            (this.run()?.stagePlan?.model || this.runStagePlan()?.modelDefault || null)
         );
     }
 

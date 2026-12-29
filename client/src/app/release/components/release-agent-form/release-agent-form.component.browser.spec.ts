@@ -40,10 +40,10 @@ async function setup(modelDefault = 'sonnet') {
                         of([
                             {
                                 idUserAgent: 6,
-                                models: ['opus', 'sonnet'],
+                                models: ['opus', 'sonnet', 'haiku'],
                                 modelDefault,
                                 ...Fixtures.agentStageDefaults({
-                                    modelsWithoutThinking: ['opus'],
+                                    effortsByModel: { opus: [], haiku: [AgentEffort.High] },
                                     defaultsByStage: {
                                         [AgentStage.Design]: Fixtures.stageDefault(90),
                                         [AgentStage.ReleaseNotes]: Fixtures.stageDefault(40)
@@ -153,5 +153,29 @@ describe('ReleaseAgentFormComponent', () => {
         expect(started).toHaveBeenCalledWith(
             expect.not.objectContaining({ effortByStage: expect.anything() })
         );
+    });
+
+    it('drops the effort once a model without that level is picked', async () => {
+        const { form, started } = await setup();
+
+        form['idUserAgent'].setValue(6);
+        form['onEffortPicked'](AgentEffort.Medium);
+        form['onModelPicked']('haiku');
+        form['onStart']();
+
+        expect(form['row']().effortLevels).toEqual([AgentEffort.High]);
+        expect(form['row']().effort).toBeNull();
+        expect(started).toHaveBeenCalledWith(
+            expect.not.objectContaining({ effortByStage: expect.anything() })
+        );
+    });
+
+    it('drops the effort when the model of the newly chosen agent does not have it', async () => {
+        const { form } = await setup('haiku');
+
+        form['onEffortPicked'](AgentEffort.Medium);
+        form['idUserAgent'].setValue(6);
+
+        expect(form['row']().effort).toBeNull();
     });
 });

@@ -1,10 +1,11 @@
 import { Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { userEvent } from 'vitest/browser';
+import { page, userEvent } from 'vitest/browser';
 import { afterEach, describe, expect, it } from 'vitest';
 import { TablerIconComponent } from '@tabler/icons-angular';
 import { TranslateModule } from '@ngx-translate/core';
 import { UiModule } from '../../ui.module';
+import { applyTouchStyles } from 'src/testing/touch';
 // The tokens and the panel's global styles; the geometry under test is expressed in CSS.
 import 'src/styles.scss';
 
@@ -109,7 +110,24 @@ describe('UiSidePanelComponent', () => {
         detect();
 
         const panel = element.querySelector<HTMLElement>('ui-side-panel')!;
-        expect(panel.getBoundingClientRect().width).toBe(16 * rem());
+        expect(panel.getBoundingClientRect().width).toBe(22 * rem());
+    });
+
+    it.each([
+        [820, 16],
+        [1199, 16],
+        [1200, 22]
+    ])('on a %i px wide touch screen is %i rem wide', async (width, expected) => {
+        await page.viewport(width, 800);
+        const { element } = setup();
+        const restore = applyTouchStyles();
+        try {
+            const panel = element.querySelector<HTMLElement>('ui-side-panel')!;
+            expect(panel.getBoundingClientRect().width).toBe(expected * rem());
+        } finally {
+            restore();
+            await page.viewport(1280, 800);
+        }
     });
 
     it('clamps a long label to two lines and names it in full on hover', () => {

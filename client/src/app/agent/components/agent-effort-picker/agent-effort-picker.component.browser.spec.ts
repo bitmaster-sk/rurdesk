@@ -34,13 +34,22 @@ describe('AgentEffortPickerComponent (browser)', () => {
         return root.querySelector(`[data-testid="effort-${effort}"]`) as HTMLButtonElement;
     }
 
-    it('offers the four levels in order', () => {
+    function byDefault(): HTMLButtonElement {
+        return root.querySelector('[data-testid="effort-default"]') as HTMLButtonElement;
+    }
+
+    function help(): string | null | undefined {
+        return root.querySelector('[data-testid="effort-help"]')?.getAttribute('aria-label');
+    }
+
+    it('offers the default and the four levels in order', () => {
         fixture.detectChanges();
 
         const labels = [...root.querySelectorAll('.effort-picker__level')].map(button =>
             button.textContent?.trim()
         );
         expect(labels).toEqual([
+            'AGENT_EFFORT.DEFAULT',
             'AGENT_EFFORT.LEVEL.LOW',
             'AGENT_EFFORT.LEVEL.MEDIUM',
             'AGENT_EFFORT.LEVEL.HIGH',
@@ -66,18 +75,21 @@ describe('AgentEffortPickerComponent (browser)', () => {
         expect(picked).toHaveBeenCalledWith(null);
     });
 
-    it('offers the way back to the default only once a level is chosen', () => {
+    it('presses the default until a level is chosen and goes back to it', () => {
         fixture.detectChanges();
-        expect(root.querySelector('[data-testid="effort-reset"]')).toBeNull();
+        expect(byDefault().getAttribute('aria-pressed')).toBe('true');
+        byDefault().click();
+        expect(picked).not.toHaveBeenCalled();
 
         fixture.componentRef.setInput('effort', AgentEffort.Low);
         fixture.detectChanges();
-        (root.querySelector('[data-testid="effort-reset"]') as HTMLElement).click();
+        expect(byDefault().getAttribute('aria-pressed')).toBe('false');
+        byDefault().click();
 
         expect(picked).toHaveBeenCalledWith(null);
     });
 
-    it('outlines the inherited level and names where it comes from', () => {
+    it('names where the default comes from behind a help icon', () => {
         fixture.componentRef.setInput('inherited', {
             effort: AgentEffort.High,
             origin: AgentEffortOrigin.Agent,
@@ -85,64 +97,55 @@ describe('AgentEffortPickerComponent (browser)', () => {
         });
         fixture.detectChanges();
 
-        expect(level(AgentEffort.High).classList).toContain('effort-picker__level--inherited');
+        expect(help()).toBe('AGENT_EFFORT.DEFAULT_FROM_AGENT');
         expect(level(AgentEffort.High).getAttribute('aria-pressed')).toBe('false');
-        expect(root.querySelector('[data-testid="effort-hint"]')?.textContent).toContain(
-            'AGENT_EFFORT.DEFAULT_FROM_AGENT'
-        );
     });
 
-    it('stops outlining the inherited level once the stage overrides it', () => {
-        fixture.componentRef.setInput('inherited', {
-            effort: AgentEffort.High,
-            origin: AgentEffortOrigin.Run,
-            agentName: null
-        });
-        fixture.componentRef.setInput('effort', AgentEffort.Low);
-        fixture.detectChanges();
-
-        expect(root.querySelector('.effort-picker__level--inherited')).toBeNull();
-    });
-
-    it('explains the default behind a help icon', () => {
+    it('shows the hint of the parent instead', () => {
         fixture.detectChanges();
         expect(root.querySelector('[data-testid="effort-help"]')).toBeNull();
 
         fixture.componentRef.setInput('hint', 'Default: from the model');
         fixture.detectChanges();
 
-        expect(root.querySelector('[data-testid="effort-help"]')?.getAttribute('aria-label')).toBe(
-            'Default: from the model'
-        );
-    });
-});
-
-describe('AgentEffortHintComponent (browser)', () => {
-    beforeEach(async () => {
-        await TestBed.configureTestingModule({
-            imports: [TranslateModule.forRoot()],
-            declarations: [AgentEffortHintComponent]
-        }).compileComponents();
+        expect(help()).toBe('Default: from the model');
     });
 
-    function hint(origin: AgentEffortOrigin, effort: AgentEffort | null): string {
-        const fixture = TestBed.createComponent(AgentEffortHintComponent);
-        fixture.componentRef.setInput('inherited', { effort, origin, agentName: 'Kimi' });
+    it('offers only the levels of the model', () => {
+        fixture.componentRef.setInput('levels', [AgentEffort.Low, AgentEffort.High]);
         fixture.detectChanges();
-        return (fixture.nativeElement as HTMLElement).textContent?.trim() ?? '';
-    }
 
-    it('names the source of the default', () => {
-        expect(hint(AgentEffortOrigin.Run, AgentEffort.Max)).toBe('AGENT_EFFORT.DEFAULT_FROM_RUN');
-        expect(hint(AgentEffortOrigin.Agent, AgentEffort.High)).toBe(
-            'AGENT_EFFORT.DEFAULT_FROM_AGENT'
-        );
-        expect(hint(AgentEffortOrigin.Settings, AgentEffort.Medium)).toBe(
-            'AGENT_EFFORT.DEFAULT_FROM_SETTINGS'
-        );
+        expect(level(AgentEffort.Low)).not.toBeNull();
+        expect(level(AgentEffort.Medium)).toBeNull();
+        expect(level(AgentEffort.Max)).toBeNull();
     });
 
-    it('leaves it to the model when nothing sets an effort', () => {
-        expect(hint(AgentEffortOrigin.Model, null)).toBe('AGENT_EFFORT.DEFAULT_FROM_MODEL');
+    it('names a stored choice the model does not have and keeps the way back', () => {
+        fixture.componentRef.setInput('levels', [AgentEffort.High]);
+        fixture.componentRef.setInput('effort', AgentEffort.Medium);
+        fixture.componentRef.setInput('inherited', {
+            effort: AgentEffort.High,
+            origin: AgentEffortOrigin.Agent,
+            agentName: 'Kimi'
+        });
+        fixture.detectChanges();
+
+        expect(root.querySelector('[data-testid="effort-unavailable"]')?.textContent).toContain(
+            'AGENT_EFFORT.UNAVAILABLE_CHOICE'
+        );
+        expect(level(AgentEffort.High).getAttribute('aria-pressed')).toBe('false');
+        byDefault().click();
+        expect(picked).toHaveBeenCalledWith(null);
+    });
+
+    it('cannot be changed while it is disabled', () => {
+        fixture.componentRef.setInput('effort', AgentEffort.Low);
+        fixture.componentRef.setInput('isDisabled', true);
+        fixture.detectChanges();
+
+        level(AgentEffort.High).click();
+        byDefault().click();
+
+        expect(picked).not.toHaveBeenCalled();
     });
 });

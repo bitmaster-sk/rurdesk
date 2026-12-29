@@ -5,11 +5,14 @@
 // Commands:
 //
 //	rotate-git-key   re-encrypt stored git integration tokens with a new key
+//	sync-models      refresh what the app knows about AI models from models.dev
 package main
 
 import (
 	"context"
 	"encoding/base64"
+	"errors"
+	"flag"
 	"fmt"
 	"os"
 	"strings"
@@ -27,6 +30,15 @@ func main() {
 	switch os.Args[1] {
 	case "rotate-git-key":
 		if err := rotateGitKey(context.Background()); err != nil {
+			fmt.Fprintf(os.Stderr, "error: %v\n", err)
+			os.Exit(1)
+		}
+	case "sync-models":
+		err := syncModels(context.Background(), os.Args[2:], os.Stdout)
+		if errors.Is(err, flag.ErrHelp) {
+			return
+		}
+		if err != nil {
 			fmt.Fprintf(os.Stderr, "error: %v\n", err)
 			os.Exit(1)
 		}
@@ -51,6 +63,12 @@ Commands:
                    the new key from NEW_ENCRYPTION_KEY; prompts (masked) for any
                    that are unset. Database connection uses the DATABASE_* env
                    vars (same as the app).
+  sync-models      Refresh which AI models think and which effort levels they
+                   have from the models.dev catalog.
+                     --source <url|file>  read the catalog from here instead of
+                                          https://models.dev/api.json
+                     --migration <dir>    write a migration into the directory
+                                          instead of the database
 `)
 }
 

@@ -17,6 +17,8 @@ interface EditUserDialogInternals {
     form: EditUserDialogComponent['form'];
     onSubmit(): void;
     autoInitials(): string;
+    effortLevels(): readonly AgentEffort[];
+    usedModel(): string | null;
 }
 
 const GATEWAY: AgentGateway = {
@@ -24,10 +26,15 @@ const GATEWAY: AgentGateway = {
     idUserAgent: 8,
     gatewayUrl: 'http://gw:9090',
     createdAt: '2026-10-01T00:00:00Z',
-    models: ['openai/kimi'],
+    models: ['openai/kimi', 'openai/glm'],
     modelDefault: 'openai/kimi',
     modelsReportedAt: '2026-10-17T00:00:00Z',
     maxTurnsLimit: null,
+    modelOverride: null,
+    effortsByModel: {
+        'openai/kimi': [AgentEffort.Low, AgentEffort.High],
+        'openai/glm': [AgentEffort.Low]
+    },
     stageDefaults: {
         [AgentStage.Brainstorming]: { maxTurns: 120 },
         [AgentStage.Design]: { effort: AgentEffort.High }
@@ -51,7 +58,10 @@ describe('EditUserDialogComponent — gateway turn limits (browser)', () => {
                 },
                 { provide: AdminSsoApi, useValue: { loadIdentities$: () => of([]) } },
                 { provide: ToastNotificationService, useValue: { showError: vi.fn() } },
-                { provide: SettingsStore, useValue: { agentStageDefaults: () => ({}) } }
+                {
+                    provide: SettingsStore,
+                    useValue: { agentStageDefaults: () => ({}) }
+                }
             ]
         })
             .overrideComponent(EditUserDialogComponent, { set: { template: '' } })
@@ -95,6 +105,7 @@ describe('EditUserDialogComponent — gateway turn limits (browser)', () => {
 
         expect(updateGateway).toHaveBeenCalledWith(8, {
             gatewayUrl: 'http://gw:9090',
+            modelOverride: null,
             stageDefaults: {
                 [AgentStage.Brainstorming]: { maxTurns: 120, effort: null },
                 [AgentStage.Design]: { maxTurns: null, effort: AgentEffort.High },
@@ -112,6 +123,7 @@ describe('EditUserDialogComponent — gateway turn limits (browser)', () => {
 
         expect(updateGateway).toHaveBeenCalledWith(8, {
             gatewayUrl: 'http://gw:9090',
+            modelOverride: null,
             stageDefaults: { [AgentStage.Design]: { maxTurns: null, effort: AgentEffort.High } }
         });
     });
@@ -132,6 +144,45 @@ describe('EditUserDialogComponent — gateway turn limits (browser)', () => {
                 }
             })
         );
+    });
+
+    it('saves a changed default effort of the agent', () => {
+        const dialog = open();
+
+        stage(dialog, AgentStage.Default).effort.setValue(AgentEffort.Low);
+        dialog.onSubmit();
+
+        expect(updateGateway).toHaveBeenCalledWith(8, {
+            gatewayUrl: 'http://gw:9090',
+            modelOverride: null,
+            stageDefaults: {
+                [AgentStage.Brainstorming]: { maxTurns: 120, effort: null },
+                [AgentStage.Design]: { maxTurns: null, effort: AgentEffort.High },
+                [AgentStage.Default]: { maxTurns: null, effort: AgentEffort.Low }
+            }
+        });
+    });
+
+    it('offers the levels of the default model', () => {
+        expect(open().effortLevels()).toEqual([AgentEffort.Low, AgentEffort.High]);
+    });
+
+    it('saves the default model of the agent and drops the levels it lacks', () => {
+        const dialog = open();
+
+        dialog.form.controls.modelOverride.setValue('openai/glm');
+        dialog.onSubmit();
+
+        expect(dialog.effortLevels()).toEqual([AgentEffort.Low]);
+        expect(updateGateway).toHaveBeenCalledWith(8, {
+            gatewayUrl: 'http://gw:9090',
+            modelOverride: 'openai/glm',
+            stageDefaults: { [AgentStage.Brainstorming]: { maxTurns: 120, effort: null } }
+        });
+    });
+
+    it('without its own model the agent runs on the one of the gateway', () => {
+        expect(open().usedModel()).toBe('openai/kimi');
     });
 
     it('leaves the gateway alone when nothing about it changed', () => {
@@ -158,7 +209,10 @@ describe('EditUserDialogComponent — avatar initials (browser)', () => {
                 },
                 { provide: AdminSsoApi, useValue: { loadIdentities$: () => of([]) } },
                 { provide: ToastNotificationService, useValue: { showError: vi.fn() } },
-                { provide: SettingsStore, useValue: { agentStageDefaults: () => ({}) } }
+                {
+                    provide: SettingsStore,
+                    useValue: { agentStageDefaults: () => ({}) }
+                }
             ]
         })
             .overrideComponent(EditUserDialogComponent, { set: { template: '' } })
@@ -234,7 +288,10 @@ describe('EditUserDialogComponent — admin sets a password (browser)', () => {
                 { provide: AgentGatewayApi, useValue: { load$: () => of(null), update$: vi.fn() } },
                 { provide: AdminSsoApi, useValue: { loadIdentities$: () => of([]) } },
                 { provide: ToastNotificationService, useValue: { showError: vi.fn() } },
-                { provide: SettingsStore, useValue: { agentStageDefaults: () => ({}) } }
+                {
+                    provide: SettingsStore,
+                    useValue: { agentStageDefaults: () => ({}) }
+                }
             ]
         })
             .overrideComponent(EditUserDialogComponent, { set: { template: '' } })
@@ -342,7 +399,10 @@ describe('EditUserDialogComponent — SSO identity (browser)', () => {
                 { provide: AgentGatewayApi, useValue: { load$: () => of(null), update$: vi.fn() } },
                 { provide: AdminSsoApi, useValue: ssoApi },
                 { provide: ToastNotificationService, useValue: { showError: vi.fn() } },
-                { provide: SettingsStore, useValue: { agentStageDefaults: () => ({}) } }
+                {
+                    provide: SettingsStore,
+                    useValue: { agentStageDefaults: () => ({}) }
+                }
             ]
         })
             .overrideComponent(EditUserDialogComponent, { set: { template: '' } })
@@ -438,7 +498,10 @@ describe('EditUserDialogComponent — break-glass (browser)', () => {
                 { provide: AgentGatewayApi, useValue: { load$: () => of(null), update$: vi.fn() } },
                 { provide: AdminSsoApi, useValue: { loadIdentities$: () => of([]) } },
                 { provide: ToastNotificationService, useValue: { showError: vi.fn() } },
-                { provide: SettingsStore, useValue: { agentStageDefaults: () => ({}) } }
+                {
+                    provide: SettingsStore,
+                    useValue: { agentStageDefaults: () => ({}) }
+                }
             ]
         })
             .overrideComponent(EditUserDialogComponent, { set: { template: '' } })

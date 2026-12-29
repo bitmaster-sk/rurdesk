@@ -29,6 +29,7 @@ type AgentConversationService struct {
 	gatewayRepo *repository.AgentGatewayRepository
 	projectRepo *repository.ProjectRepository
 	acl         *AclService
+	taskConfig  *AgentTaskConfigService
 }
 
 func NewAgentConversationService(
@@ -40,6 +41,7 @@ func NewAgentConversationService(
 	gatewayRepo *repository.AgentGatewayRepository,
 	projectRepo *repository.ProjectRepository,
 	acl *AclService,
+	taskConfig *AgentTaskConfigService,
 ) *AgentConversationService {
 	return &AgentConversationService{
 		pool:        pool,
@@ -50,6 +52,7 @@ func NewAgentConversationService(
 		gatewayRepo: gatewayRepo,
 		projectRepo: projectRepo,
 		acl:         acl,
+		taskConfig:  taskConfig,
 	}
 }
 
@@ -60,8 +63,11 @@ func (s *AgentConversationService) CreateConversation(ctx context.Context, owner
 	if err := s.checkAgent(ctx, req.IdUserAgent); err != nil {
 		return nil, err
 	}
-	chatModel := nonEmpty(req.Model)
+	chatModel, effort := nonEmpty(req.Model), nonEmpty(req.Effort)
 	if err := s.checkModelChoice(ctx, req.IdUserAgent, chatModel); err != nil {
+		return nil, err
+	}
+	if err := checkEffort(effort); err != nil {
 		return nil, err
 	}
 	if req.IdProject != nil {
@@ -72,7 +78,7 @@ func (s *AgentConversationService) CreateConversation(ctx context.Context, owner
 		return nil, err
 	}
 
-	idConversation, err := s.repo.InsertConversation(ctx, owner.IdUser, req.IdUserAgent, req.IdProject, chatModel)
+	idConversation, err := s.repo.InsertConversation(ctx, owner.IdUser, req.IdUserAgent, req.IdProject, chatModel, effort)
 	if err != nil {
 		return nil, err
 	}
@@ -120,7 +126,7 @@ func (s *AgentConversationService) RemoveProject(ctx context.Context, owner *mod
 
 // LoadAgents lists the agents the owner can chat with: active agents with a
 // gateway that are members of the project, or of any project the owner can see, each with the
-// models its gateway offers.
+// models its gateway offers and their efforts.
 func (s *AgentConversationService) LoadAgents(ctx context.Context, owner *model.User, idProject *int64) ([]*model.AgentConversationAgent, error) {
 	var idsProject []int64
 	if idProject != nil {
@@ -165,7 +171,11 @@ func (s *AgentConversationService) LoadAgents(ctx context.Context, owner *model.
 		if gateway == nil {
 			continue
 		}
-		agents = append(agents, &model.AgentConversationAgent{User: *candidate, AgentModelChoices: gateway.ModelChoices()})
+		chatModels, err := s.taskConfig.LoadChatModels(ctx, gateway)
+		if err != nil {
+			return nil, err
+		}
+		agents = append(agents, &model.AgentConversationAgent{User: *candidate, AgentChatChoices: chatModels})
 	}
 	slices.SortFunc(agents, func(left, right *model.AgentConversationAgent) int {
 		return cmp.Or(cmp.Compare(left.Name, right.Name), cmp.Compare(left.IdUser, right.IdUser))
@@ -184,6 +194,14 @@ func (s *AgentConversationService) checkModelChoice(ctx context.Context, idUserA
 	}
 	if chatModel != nil && !gateway.IsSupportedModel(*chatModel) {
 		return errs.ErrAgentChatModelNotOffered.WithMessage("the agent does not offer the model " + *chatModel)
+	}
+	return nil
+}
+
+// checkEffort takes any known level: one the model lacks is stored but never sent.
+func checkEffort(effort *string) error {
+	if effort != nil && !constants.IsEffort(*effort) {
+		return errs.ErrAgentEffortUnknown.WithMessage("effort must be one of " + strings.Join(constants.Efforts, ", "))
 	}
 	return nil
 }
@@ -267,19 +285,26 @@ func (s *AgentConversationService) SetPinned(ctx context.Context, owner *model.U
 	return s.repo.SetPinned(ctx, idConversation, isPinned)
 }
 
-// UpdateSettings replaces the model the agent answers with. It is refused while a turn runs (the agent
-// is answering); a queued turn picks the new model up when it starts. The same model as stored changes nothing.
+// UpdateSettings replaces the model and the effort the agent answers with. It is refused while a turn runs
+// (the agent is answering); a queued turn picks the new ones up when it starts. The stored ones change nothing.
 func (s *AgentConversationService) UpdateSettings(ctx context.Context, owner *model.User, idConversation int64, req model.UpdateAgentConversationSettingsReq) error {
 	return extctx.RunInTx(ctx, s.pool, func(ctx context.Context) error {
 		conversation, err := s.loadOwned(ctx, owner, idConversation, true)
 		if err != nil {
 			return err
 		}
-		chatModel := nonEmpty(req.Model)
-		if equalOptional(conversation.Model, chatModel) {
+		chatModel, effort := nonEmpty(req.Model), nonEmpty(req.Effort)
+		isSameModel := equalOptional(conversation.Model, chatModel)
+		if isSameModel && equalOptional(conversation.Effort, effort) {
 			return nil
 		}
-		if err := s.checkModelChoice(ctx, conversation.IdUserAgent, chatModel); err != nil {
+		// A stored model the gateway dropped must not block a change of the effort.
+		if !isSameModel {
+			if err := s.checkModelChoice(ctx, conversation.IdUserAgent, chatModel); err != nil {
+				return err
+			}
+		}
+		if err := checkEffort(effort); err != nil {
 			return err
 		}
 		// Locking the run waits out a turn the scheduler is activating.
@@ -290,7 +315,7 @@ func (s *AgentConversationService) UpdateSettings(ctx context.Context, owner *mo
 		if run != nil && run.Phase == constants.PhaseInProgress {
 			return errs.ErrAgentConversationBusy
 		}
-		return s.repo.SetSettings(ctx, idConversation, chatModel)
+		return s.repo.SetSettings(ctx, idConversation, chatModel, effort)
 	})
 }
 
@@ -329,6 +354,10 @@ func (s *AgentConversationService) LoadDetail(ctx context.Context, owner *model.
 	if err != nil {
 		return nil, fmt.Errorf("loading gateway of agent %d: %w", conversation.IdUserAgent, err)
 	}
+	chatModels, err := s.taskConfig.LoadChatModels(ctx, gateway)
+	if err != nil {
+		return nil, err
+	}
 	stats := &model.RunStatsRes{AttemptsPerStage: map[string]int{}, TokensByModel: map[string]int{}}
 	if conversation.IdRun != nil {
 		if stats, err = s.taskRepo.StatsForRun(ctx, *conversation.IdRun); err != nil {
@@ -340,7 +369,7 @@ func (s *AgentConversationService) LoadDetail(ctx context.Context, owner *model.
 		Projects:     projects,
 		Agent:        agentUser,
 		AgentStatus:  status,
-		AgentModels:  gateway.ModelChoices(),
+		AgentModels:  chatModels,
 		Stats:        stats,
 	}, nil
 }

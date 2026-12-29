@@ -1,7 +1,5 @@
 package constants
 
-import "slices"
-
 // App settings keys (key/value rows in projects.app_settings).
 const (
 	SettingTablePageSize        = "pagination.table_page_size"
@@ -46,20 +44,12 @@ var KnownAppBoolSettings = map[string]bool{
 }
 
 // KnownAppStringSettings maps each known string setting to its default.
-var KnownAppStringSettings = withAgentEffortSettings(map[string]string{
+var KnownAppStringSettings = map[string]string{
 	SettingPlantUmlServerUrl: "",
-})
+}
 
 func SettingAgentMaxTurns(stage string) string {
 	return "agent.max_turns." + stage
-}
-
-func SettingAgentEffort(stage string) string {
-	return "agent.effort." + stage
-}
-
-func IsAgentEffortSetting(key string) bool {
-	return slices.ContainsFunc(SkillStages, func(stage string) bool { return SettingAgentEffort(stage) == key })
 }
 
 func withAgentMaxTurnsSettings(specs map[string]AppNumericSettingsSpec) map[string]AppNumericSettingsSpec {
@@ -71,11 +61,4 @@ func withAgentMaxTurnsSettings(specs map[string]AppNumericSettingsSpec) map[stri
 		specs[SettingAgentMaxTurns(stage)] = spec
 	}
 	return specs
-}
-
-func withAgentEffortSettings(defaults map[string]string) map[string]string {
-	for _, stage := range SkillStages {
-		defaults[SettingAgentEffort(stage)] = ""
-	}
-	return defaults
 }

@@ -134,7 +134,7 @@
                     </div>
                 </div>
             }
-        } @else if (gateway()) {
+        } @else if (gateway(); as agentGateway) {
             <div class="flex flex-col gap-1">
                 <label for="eu-gateway-url">{{ 'AGENT_API_KEY.GATEWAY_URL' | translate }}</label>
                 <input
@@ -146,27 +146,16 @@
             </div>
             <app-agent-run-defaults-fields
                 idPrefix="eu"
+                [mode]="AgentRunDefaultsMode.Edit"
                 [inherited]="settingsStore.agentStageDefaults()"
+                [stored]="agentGateway.stageDefaults"
+                [effortLevels]="effortLevels()"
+                [modelControl]="form.controls.modelOverride"
+                [models]="agentGateway.models"
+                [chosenModel]="chosenModel()"
+                [usedModel]="usedModel()"
+                [modelDefault]="agentGateway.modelDefault"
             />
-            <div class="flex flex-col gap-1" data-testid="eu-gateway-models">
-                <span>{{ 'AGENT_API_KEY.MODELS' | translate }}</span>
-                @if (gatewayModels().length > 0) {
-                    <ul class="ui-color-text-muted text-sm">
-                        @for (entry of gatewayModels(); track entry.model) {
-                            <li>
-                                {{ entry.model }}
-                                @if (entry.isDefault) {
-                                    ({{ 'AGENT_API_KEY.MODEL_DEFAULT' | translate }})
-                                }
-                            </li>
-                        }
-                    </ul>
-                } @else {
-                    <small class="ui-color-text-muted">
-                        {{ 'AGENT_API_KEY.MODELS_NOT_REPORTED' | translate }}
-                    </small>
-                }
-            </div>
         } @else {
             <small class="ui-color-text-muted">
                 {{ 'AGENT_API_KEY.GATEWAY_NONE' | translate }}

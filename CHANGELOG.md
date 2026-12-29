@@ -33,12 +33,33 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   number of queued runs. Failed and waiting tasks tell the reason and what to do about it;
   more of them are behind "+n more". The list can be filtered by state. Work you may not
   see is only marked as private.
+- **Thinking effort in Agent chat** — pick it when you start a conversation or later in the
+  header. Its default comes from the agent, and the form shows which one applies.
+- **Default effort of an agent** — one effort for everything the agent does, with optional
+  different ones per stage, for release notes and for chat. It is set in the agent's edit
+  dialog after its gateway signs in, no longer when the agent is created.
+- **Default model in Rurdesk** — choose the model an agent runs on when nobody picks one, in
+  the agent's edit dialog, without changing `MODEL_DEFAULT` and restarting the gateway.
+- **`admin sync-models`** — refreshes the list of AI models and their thinking efforts from
+  models.dev, or from a downloaded file, without an update of Rurdesk.
 
 ### Changed
 
 - **Claude subscription in the Claude Code gateway** — the documentation describes how to run
   an agent that only you use on your own Claude subscription, and which Anthropic terms
   apply. Agents that people share still need a Claude Console API key.
+- **Only the efforts a model has** — stages, release notes and chat offer the levels of the
+  chosen model. A level set in the agent or the run that the model does not have is no
+  longer sent; the model decides and the form says so. This affects **Max** on models
+  without it, such as `gpt-5.5` or `gemini-3.7-flash`, which Goose used to run on their
+  highest level. `anthropic/claude-opus-4-5` with **Max** now runs in Goose without
+  thinking. Check the efforts of your agents after the update.
+- **Efforts apply on Ollama Cloud** — Goose ignored the effort of models such as glm or
+  deepseek there. After you update the gateway, efforts you have already set take effect
+  and change the length, cost and quality of the runs. Update the tracker first.
+- **Default efforts belong to the agent** — **Admin → Settings → Agents and AI** has turn
+  limits only, because agents differ in their models and efforts. The update deletes the
+  efforts set there; set them in the agents.
 - **Failed agent stage** — the banner shows what the error means and what to do about it
   together with the raw message, not just the message.
 - **New task in a dialog** — a new or cloned task opens in a dialog instead of its own

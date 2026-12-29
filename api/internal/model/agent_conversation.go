@@ -4,8 +4,8 @@ import "time"
 
 // AgentConversation is a user's private chat with an agent. IdProject is the main
 // project (its repo is the agent's code context); IdsProjectContext are extra
-// projects whose tasks and wiki the agent may read. Model is what the
-// agent answers with; nil is the gateway's default model.
+// projects whose tasks and wiki the agent may read. Model and Effort are what the
+// agent answers with; nil is the default.
 type AgentConversation struct {
 	IdConversation     int64      `json:"idConversation"     db:"id_conversation"`
 	IdUser             int64      `json:"idUser"             db:"id_user"`
@@ -21,6 +21,7 @@ type AgentConversation struct {
 	ReadAt             *time.Time `json:"readAt"             db:"read_at"`
 	PinnedAt           *time.Time `json:"pinnedAt"           db:"pinned_at"`
 	Model              *string    `json:"model"              db:"model"`
+	Effort             *string    `json:"effort"             db:"effort"`
 	LastAgentMessageAt *time.Time `json:"lastAgentMessageAt" db:"last_agent_message_at"`
 	CreatedAt          time.Time  `json:"createdAt"          db:"created_at"`
 	UpdatedAt          time.Time  `json:"updatedAt"          db:"updated_at"`
@@ -40,22 +41,24 @@ type AgentConversationMessage struct {
 	CreatedAt      time.Time `json:"createdAt"      db:"created_at"`
 }
 
-// CreateAgentConversationReq: an empty Model means the default.
+// CreateAgentConversationReq: an empty Model or Effort means the default.
 type CreateAgentConversationReq struct {
 	IdUserAgent int64   `json:"idUserAgent" binding:"required"`
 	IdProject   *int64  `json:"idProject"`
 	Model       *string `json:"model"`
+	Effort      *string `json:"effort"`
 }
 
-// UpdateAgentConversationSettingsReq replaces the model; null or empty means the default.
+// UpdateAgentConversationSettingsReq replaces the model and the effort; missing, null or empty means the default.
 type UpdateAgentConversationSettingsReq struct {
-	Model *string `json:"model"`
+	Model  *string `json:"model"`
+	Effort *string `json:"effort"`
 }
 
 // AgentConversationAgent is an agent the owner can chat with, with the models it offers.
 type AgentConversationAgent struct {
 	User
-	AgentModelChoices
+	AgentChatChoices
 }
 
 // CreateAgentConversationTaskDraftReq names the agent answer the task draft is about.
@@ -101,7 +104,7 @@ type AgentConversationDetail struct {
 	Projects     []AgentConversationProject `json:"projects"`
 	Agent        *User                      `json:"agent"`
 	AgentStatus  AgentStatus                `json:"agentStatus"`
-	AgentModels  AgentModelChoices          `json:"agentModels"`
+	AgentModels  AgentChatChoices           `json:"agentModels"`
 	Stats        *RunStatsRes               `json:"stats"`
 }
 

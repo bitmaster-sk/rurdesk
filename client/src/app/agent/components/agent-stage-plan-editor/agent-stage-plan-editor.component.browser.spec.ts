@@ -1,3 +1,4 @@
+import { AGENT_EFFORTS } from 'src/app/agent/constants/agent-effort.constants';
 import { AgentEffortPickerComponent } from '../agent-effort-picker/agent-effort-picker.component';
 import { AgentEffortHintComponent } from '../agent-effort-hint/agent-effort-hint.component';
 import { AgentEffortLabelComponent } from '../agent-effort-label/agent-effort-label.component';
@@ -36,6 +37,7 @@ function row(
         effort: null,
         inheritedEffort: null,
         isThinkingSupported: true,
+        effortLevels: AGENT_EFFORTS,
         lock: null,
         ...overrides
     };
@@ -150,5 +152,18 @@ describe('AgentStagePlanEditorComponent (browser)', () => {
         );
         expect(Dom.byTestId(root, `stage-plan-toggle-${AgentStage.Design}`)).toBeNull();
         expect(Dom.byTestId(root, `stage-plan-summary-${AgentStage.Design}`)).toBeNull();
+    });
+
+    it('leaves a stored effort the model does not have out of the summary', () => {
+        fixture.componentRef.setInput('skills', SKILLS);
+        fixture.componentRef.setInput('rows', [
+            row(AgentStage.Design, {
+                effort: AgentEffort.Medium,
+                effortLevels: [AgentEffort.High]
+            })
+        ]);
+        fixture.detectChanges();
+
+        expect(Dom.byTestId(root, 'stage-plan-summary-effort-design')).toBeNull();
     });
 });

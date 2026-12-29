@@ -18,7 +18,7 @@ const agentConversationColumns = `cnv.id_conversation, cnv.id_user, cnv.id_user_
 	coalesce((SELECT array_agg(cpr.id_project ORDER BY cpr.id_project)
 	          FROM agent.conversation_project cpr
 	          WHERE cpr.id_conversation = cnv.id_conversation), '{}') AS ids_project_context,
-	cnv.id_run, cnv.title, cnv.head_commit, cnv.is_locked, cnv.task_draft_request, cnv.task_draft_message_id, cnv.read_at, cnv.pinned_at, cnv.model, cnv.last_agent_message_at,
+	cnv.id_run, cnv.title, cnv.head_commit, cnv.is_locked, cnv.task_draft_request, cnv.task_draft_message_id, cnv.read_at, cnv.pinned_at, cnv.model, cnv.effort, cnv.last_agent_message_at,
 	cnv.created_at, cnv.updated_at`
 
 // conversationMessageQuery reads the messages a query names `msg` in a WITH clause. A turn has
@@ -42,13 +42,13 @@ func NewAgentConversationRepository(pool *pgxpool.Pool) *AgentConversationReposi
 	return &AgentConversationRepository{pool: pool}
 }
 
-func (r *AgentConversationRepository) InsertConversation(ctx context.Context, idUser, idUserAgent int64, idProject *int64, chatModel *string) (int64, error) {
+func (r *AgentConversationRepository) InsertConversation(ctx context.Context, idUser, idUserAgent int64, idProject *int64, chatModel, effort *string) (int64, error) {
 	var idConversation int64
 	err := extctx.GetDb(ctx, r.pool).QueryRow(ctx, `
-		INSERT INTO agent.conversation(id_user, id_user_agent, id_project, model)
-		VALUES ($1, $2, $3, $4)
+		INSERT INTO agent.conversation(id_user, id_user_agent, id_project, model, effort)
+		VALUES ($1, $2, $3, $4, $5)
 		RETURNING id_conversation`,
-		idUser, idUserAgent, idProject, chatModel,
+		idUser, idUserAgent, idProject, chatModel, effort,
 	).Scan(&idConversation)
 	if err != nil {
 		return 0, fmt.Errorf("inserting agent conversation: %w", err)
@@ -167,13 +167,13 @@ func (r *AgentConversationRepository) SetPinned(ctx context.Context, idConversat
 	return nil
 }
 
-// SetSettings stores the model the agent answers with; like reading, it leaves updated_at alone.
-func (r *AgentConversationRepository) SetSettings(ctx context.Context, idConversation int64, chatModel *string) error {
+// SetSettings stores the model and the effort the agent answers with; like reading, it leaves updated_at alone.
+func (r *AgentConversationRepository) SetSettings(ctx context.Context, idConversation int64, chatModel, effort *string) error {
 	if _, err := extctx.GetDb(ctx, r.pool).Exec(ctx, `
-		UPDATE agent.conversation SET model = $2 WHERE id_conversation = $1`,
-		idConversation, chatModel,
+		UPDATE agent.conversation SET model = $2, effort = $3 WHERE id_conversation = $1`,
+		idConversation, chatModel, effort,
 	); err != nil {
-		return fmt.Errorf("setting model of conversation %d: %w", idConversation, err)
+		return fmt.Errorf("setting model and effort of conversation %d: %w", idConversation, err)
 	}
 	return nil
 }
