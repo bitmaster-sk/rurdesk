@@ -53,26 +53,14 @@ func (r *ProjectRepository) DeleteProject(ctx context.Context, idProject int64) 
 	return nil
 }
 
-func (r *ProjectRepository) LoadProjects(ctx context.Context, idUser int64) ([]*model.Project, error) {
+func (r *ProjectRepository) LoadProjects(ctx context.Context, idsProject []int64) ([]*model.Project, error) {
 	db := extctx.GetDb(ctx, r.pool)
 	rows, err := db.Query(ctx, `
 		SELECT prj.id_project, prj.name, prj.color, prj.id_state_default, prj.id_severity_default, prj.id_issue_type_default
-		FROM 
-			projects.project prj
-		WHERE prj.id_project IN (
-			SELECT pru.id_project 
-			FROM 
-				projects.project_user pru
-			WHERE pru.id_user = $1
-		) OR prj.id_project IN (
-			SELECT prt.id_project 
-			FROM 
-				projects.project_team prt
-				INNER JOIN users.user_team ust ON ust.id_team = prt.id_team
-			WHERE ust.id_user = $1
-		)
+		FROM projects.project prj
+		WHERE prj.id_project = ANY($1)
 		ORDER BY prj.name
-	`, idUser)
+	`, idsProject)
 	if err != nil {
 		return nil, fmt.Errorf("querying projects: %w", err)
 	}
@@ -83,23 +71,35 @@ func (r *ProjectRepository) LoadProjects(ctx context.Context, idUser int64) ([]*
 	return projects, nil
 }
 
-// LoadAllProjects returns every project regardless of membership, for global
-// instance admins who are implicit owners of all projects.
-func (r *ProjectRepository) LoadAllProjects(ctx context.Context) ([]*model.Project, error) {
-	db := extctx.GetDb(ctx, r.pool)
-	rows, err := db.Query(ctx, `
-		SELECT prj.id_project, prj.name, prj.color, prj.id_state_default, prj.id_severity_default, prj.id_issue_type_default
-		FROM projects.project prj
-		ORDER BY prj.name
-	`)
+func (r *ProjectRepository) LoadVisibleProjectIdsByUsers(ctx context.Context, idsUser []int64) (map[int64][]int64, error) {
+	rows, err := extctx.GetDb(ctx, r.pool).Query(ctx, `
+		SELECT pru.id_user, pru.id_project
+		FROM projects.project_user pru
+		WHERE pru.id_user = ANY($1)
+		UNION
+		SELECT ust.id_user, prt.id_project
+		FROM projects.project_team prt
+		INNER JOIN users.user_team ust ON ust.id_team = prt.id_team
+		WHERE ust.id_user = ANY($1)
+		UNION
+		SELECT usr.id_user, prj.id_project
+		FROM users.user usr
+		CROSS JOIN projects.project prj
+		WHERE usr.id_user = ANY($1) AND usr.is_admin
+	`, idsUser)
 	if err != nil {
-		return nil, fmt.Errorf("querying all projects: %w", err)
+		return nil, fmt.Errorf("querying visible projects: %w", err)
 	}
-	projects, err := pgx.CollectRows(rows, pgx.RowToAddrOfStructByName[model.Project])
+	idsProject := map[int64][]int64{}
+	var idUser, idProject int64
+	_, err = pgx.ForEachRow(rows, []any{&idUser, &idProject}, func() error {
+		idsProject[idUser] = append(idsProject[idUser], idProject)
+		return nil
+	})
 	if err != nil {
-		return nil, fmt.Errorf("collecting all projects: %w", err)
+		return nil, fmt.Errorf("reading visible projects: %w", err)
 	}
-	return projects, nil
+	return idsProject, nil
 }
 
 func (r *ProjectRepository) CountProjects(ctx context.Context) (int, error) {
@@ -108,18 +108,6 @@ func (r *ProjectRepository) CountProjects(ctx context.Context) (int, error) {
 		return 0, fmt.Errorf("counting projects: %w", err)
 	}
 	return total, nil
-}
-
-func (r *ProjectRepository) LoadProjectsIds(ctx context.Context, idUser int64) ([]int64, error) {
-	projects, err := r.LoadProjects(ctx, idUser)
-	if err != nil {
-		return nil, err
-	}
-	ids := make([]int64, len(projects))
-	for i, p := range projects {
-		ids[i] = p.IdProject
-	}
-	return ids, nil
 }
 
 func (r *ProjectRepository) LoadProjectsMembers(ctx context.Context, idsProject []int64) ([]*model.User, error) {

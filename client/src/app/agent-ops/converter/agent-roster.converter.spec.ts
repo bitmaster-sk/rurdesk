@@ -22,6 +22,8 @@ const ISSUE: AgentFleetWork = {
     issueTitle: 'Agents roster',
     idRelease: null,
     releaseName: null,
+    idConversation: null,
+    conversationTitle: null,
     stage: 'design',
     elapsedMs: 60_000,
     runningSince: null,
@@ -47,6 +49,15 @@ const RELEASE: AgentFleetWork = {
     stage: 'release_notes'
 };
 
+const CHAT: AgentFleetWork = {
+    ...ISSUE,
+    idIssuePublic: null,
+    issueTitle: null,
+    idConversation: 12,
+    conversationTitle: 'How does the login work?',
+    stage: 'chat'
+};
+
 const QUESTION: AgentFleetWork = { ...ISSUE, waitReason: 'answer' };
 const MERGE: AgentFleetWork = { ...ISSUE, idIssuePublic: 7, waitReason: 'merge' };
 
@@ -59,6 +70,8 @@ function fleetRow(row: Partial<AgentFleetItem>): AgentFleetItem {
         waiting: [],
         failed: [],
         working: null,
+        isHiddenWaiting: false,
+        isHiddenFailed: false,
         ...row
     };
 }
@@ -93,6 +106,22 @@ describe('AgentRosterConverter', () => {
         ]);
     });
 
+    it('orders an agent that needs others among those that need the user', () => {
+        const order = (state: string) =>
+            AgentRosterConverter.toRows(
+                [
+                    fleetRow({ idUserAgent: 5, state: 'waiting' }),
+                    fleetRow({ idUserAgent: 6, state }),
+                    fleetRow({ idUserAgent: 7, state: 'working', isBusy: true })
+                ],
+                USERS,
+                PROJECTS
+            ).map(row => row.idUserAgent);
+
+        expect(order('waiting')).toEqual([6, 5, 7]);
+        expect(order('waiting_others')).toEqual([6, 5, 7]);
+    });
+
     it('takes the avatar of the agent from the users', () => {
         const row = toRow({});
 
@@ -107,6 +136,7 @@ describe('AgentRosterConverter', () => {
             {
                 number: 319,
                 title: 'Agents roster',
+                untitled: null,
                 link: '/project/1/issue/319',
                 project: 'RuRdesk',
                 state: AgentState.Waiting,
@@ -121,7 +151,6 @@ describe('AgentRosterConverter', () => {
             }
         ]);
         expect(row.working).toBeNull();
-        expect(row.isHiddenWork).toBe(false);
     });
 
     it.each([
@@ -198,14 +227,18 @@ describe('AgentRosterConverter', () => {
             project: 'Web shop',
             state: AgentState.Working
         });
-        expect(row.isHiddenWork).toBe(false);
     });
 
-    it('leaves the state of the work to the agent when it only works', () => {
+    it('marks the running task also when the agent only works', () => {
         const row = toRow({ state: 'working', isBusy: true, working: ISSUE });
 
         expect(row.exceptions).toEqual([]);
-        expect(row.working).toMatchObject({ number: 319, state: null, reason: null, hint: null });
+        expect(row.working).toMatchObject({
+            number: 319,
+            state: AgentState.Working,
+            reason: null,
+            hint: null
+        });
     });
 
     it('passes the time, the silence of the work and the queue on', () => {
@@ -223,14 +256,48 @@ describe('AgentRosterConverter', () => {
     });
 
     it.each(['working', 'waiting', 'failed'])(
-        'tells about work it may not show of an agent that is %s',
+        'tells about running work it may not show of an agent that is %s',
         state => {
             const row = toRow({ state, isBusy: true });
 
-            expect(row.isHiddenWork).toBe(true);
-            expect(row.working).toBeNull();
+            expect(row.working).toMatchObject({
+                isPrivate: true,
+                state: AgentState.Working,
+                title: '',
+                link: null,
+                reason: null
+            });
         }
     );
+
+    it('tells about failed and waiting work it may not show after what it shows', () => {
+        const row = toRow({
+            state: 'failed',
+            failed: [ISSUE],
+            waiting: [QUESTION],
+            isHiddenFailed: true,
+            isHiddenWaiting: true
+        });
+
+        expect(row.exceptions.map(work => [work.isPrivate ?? false, work.state])).toEqual([
+            [false, AgentState.Failed],
+            [true, AgentState.Failed],
+            [false, AgentState.Waiting],
+            [true, AgentState.WaitingOthers]
+        ]);
+        expect(row.mainExceptions.map(work => work.number)).toEqual([319, 319]);
+        expect(row.working).toBeNull();
+    });
+
+    it('has only the private work of an agent that needs somebody else', () => {
+        const row = toRow({ state: 'waiting_others', isHiddenWaiting: true });
+
+        expect(row.state).toBe(AgentState.WaitingOthers);
+        expect(row.mainExceptions).toMatchObject([
+            { isPrivate: true, state: AgentState.WaitingOthers }
+        ]);
+        expect(row.exceptions).toHaveLength(1);
+    });
 
     it('names and links the release instead of a task', () => {
         const row = toRow({ state: 'working', isBusy: true, working: RELEASE });
@@ -240,6 +307,30 @@ describe('AgentRosterConverter', () => {
             title: '1.4.0',
             link: '/project/2/release/14',
             project: 'Web shop'
+        });
+    });
+
+    it('names and links a chat of the user', () => {
+        const row = toRow({ state: 'working', isBusy: true, working: CHAT });
+
+        expect(row.working).toMatchObject({
+            number: null,
+            title: 'How does the login work?',
+            link: '/agent-chat/12',
+            project: 'RuRdesk',
+            stage: 'chat'
+        });
+    });
+
+    it('has a stand-in for the name of a new chat and no project for a global one', () => {
+        const working = { ...CHAT, idProject: null, conversationTitle: '' };
+        const row = toRow({ state: 'working', isBusy: true, working });
+
+        expect(row.working).toMatchObject({
+            title: '',
+            untitled: 'AGENT_CHAT.UNTITLED',
+            link: '/agent-chat/12',
+            project: null
         });
     });
 

@@ -16,6 +16,4 @@ export interface AgentRosterRow {
     /** The first failed and the first waiting one of the exceptions. */
     mainExceptions: AgentWorkView[];
     working: AgentWorkView | null;
-    /** The agent works on something the user may not see. */
-    isHiddenWork: boolean;
 }

@@ -3,26 +3,32 @@ package model
 import "time"
 
 type AgentFleetItem struct {
-	IdUserAgent int64  `json:"idUserAgent"`
-	State       string `json:"state"`
-	IsBusy      bool   `json:"isBusy"`
+	IdUserAgent int64 `json:"idUserAgent"`
+	// State, IsBusy and QueueCount count also the work the viewer may not see.
+	State  string `json:"state"`
+	IsBusy bool   `json:"isBusy"`
 	// QueueCount is the number of runs that are ready to start.
 	QueueCount int `json:"queueCount"`
 	// Waiting lists the work that waits for a person, newest run first and pull requests
 	// that wait for a merge last; never nil.
 	Waiting []AgentFleetWork `json:"waiting"`
 	// Failed lists the work whose latest run failed, newest run first; never nil.
-	Failed  []AgentFleetWork `json:"failed"`
-	Working *AgentFleetWork  `json:"working"`
+	Failed          []AgentFleetWork `json:"failed"`
+	Working         *AgentFleetWork  `json:"working"`
+	IsHiddenWaiting bool             `json:"isHiddenWaiting"`
+	IsHiddenFailed  bool             `json:"isHiddenFailed"`
 }
 
 type AgentFleetWork struct {
-	IdProject     int64   `json:"idProject"`
+	IdProject     *int64  `json:"idProject"`
 	IdIssuePublic *int64  `json:"idIssuePublic"`
 	IssueTitle    *string `json:"issueTitle"`
 	IdRelease     *int64  `json:"idRelease"`
 	ReleaseName   *string `json:"releaseName"`
-	Stage         string  `json:"stage"`
+	// IdConversation and ConversationTitle are set only for a chat of the viewer.
+	IdConversation    *int64  `json:"idConversation"`
+	ConversationTitle *string `json:"conversationTitle"`
+	Stage             string  `json:"stage"`
 	// ElapsedMs is the time of the finished attempts, without the wait for a person.
 	ElapsedMs int64 `json:"elapsedMs"`
 	// RunningSince is the start of the attempt that runs now.
@@ -31,6 +37,18 @@ type AgentFleetWork struct {
 	IsStale bool `json:"isStale"`
 	// WaitReason is one of constants.WaitReason*, nil for work that does not wait for a person.
 	WaitReason *string `json:"waitReason"`
+}
+
+type AgentFleetNotice struct {
+	// IsFull means that Agents is the whole fleet and replaces what the client has.
+	IsFull     bool              `json:"isFull"`
+	Agents     []*AgentFleetItem `json:"agents"`
+	IdsRemoved []int64           `json:"idsRemoved"`
+}
+
+type AgentProject struct {
+	IdUserAgent int64
+	IdProject   int64
 }
 
 // AgentFleetRun is one run an agent executes, or one that is queued, waits for a person or failed.
@@ -55,7 +73,9 @@ type AgentFleetRun struct {
 	IsPrClosed bool
 	Attempts   []TaskAttempt
 	// IdOwner is the user a chat run's conversation belongs to.
-	IdOwner *int64
+	IdOwner           *int64
+	IdConversation    *int64
+	ConversationTitle *string
 }
 
 // TaskAttempt is the part of an agent task that the time of its run is counted from.

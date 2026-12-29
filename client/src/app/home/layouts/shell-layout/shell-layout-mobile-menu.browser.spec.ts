@@ -7,6 +7,7 @@ import { Observable, of } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 import { AgentConversationUnreadStore } from 'src/app/agent-chat/store/agent-conversation-unread.store';
+import { AgentFleetStore } from 'src/app/agent-ops/store/agent-fleet.store';
 import { AuthStore } from 'src/app/auth/store/auth.store';
 import { CommandPaletteService } from 'src/app/core/command/command-palette.service';
 import { HotkeyService, RailToggleHandler } from 'src/app/core/command/hotkey.service';
@@ -134,6 +135,16 @@ describe('The menu under More', () => {
                     useValue: { count: signal(0), load: () => undefined }
                 },
                 {
+                    provide: AgentFleetStore,
+                    useValue: {
+                        working: signal(4),
+                        failed: signal(1),
+                        waiting: signal(2),
+                        reset: () => undefined,
+                        load: () => undefined
+                    }
+                },
+                {
                     provide: NotificationStore,
                     useValue: {
                         unreadCount: signal(0),
@@ -256,6 +267,13 @@ describe('The menu under More', () => {
             expect(box.height, control.outerHTML).toBeGreaterThanOrEqual(44);
             expect(box.right).toBeLessThanOrEqual(390);
         }
+    });
+
+    it('counts the agents that failed or need a person', async () => {
+        await openMenu();
+
+        expect(get('sidebar-agents-alert').textContent?.trim()).toBe('3');
+        expect(get('sidebar-agents-alert').getBoundingClientRect().right).toBeLessThanOrEqual(390);
     });
 
     it('keeps the focus inside', async () => {

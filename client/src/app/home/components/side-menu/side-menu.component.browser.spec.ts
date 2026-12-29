@@ -7,6 +7,7 @@ import { Observable, of } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 import { AgentConversationUnreadStore } from 'src/app/agent-chat/store/agent-conversation-unread.store';
+import { AgentFleetStore } from 'src/app/agent-ops/store/agent-fleet.store';
 import { CommandPaletteService } from 'src/app/core/command/command-palette.service';
 import { Message } from 'src/app/message/model/message.model';
 import { MessageUnreadStore } from 'src/app/message/store/message-unread.store';
@@ -15,6 +16,7 @@ import { TrackerControlVariant } from 'src/app/shared/tracker/constants/tracker-
 import { UiSheetGrabComponent } from 'src/app/ui/components/sheet-grab/sheet-grab.component';
 import { UiTooltipComponent } from 'src/app/ui/components/tooltip/tooltip.component';
 import { UiTooltipDirective } from 'src/app/ui/directives/tooltip.directive';
+import en from 'src/assets/i18n/en.json';
 import { TablerIconStub } from 'src/testing/stubs';
 import { applyTouchQueries, applyTouchStyles } from 'src/testing/touch';
 import { ProjectSwitcherVariant } from '../../constants/project-switcher-variant.enum';
@@ -22,6 +24,7 @@ import { ProjectContextStore } from '../../store/project-context.store';
 import { SideMenuComponent } from './side-menu.component';
 // The spacing tokens the row and overlay geometry depend on live in the global styles.
 import 'src/styles.scss';
+import 'src/tailwind.css';
 
 @Component({ selector: 'app-page-stub', template: '', standalone: true })
 class PageStub {}
@@ -68,7 +71,12 @@ class RowLabelLoader implements TranslateLoader {
         return of({
             NOTIFICATION: { TITLE: 'Notifications' },
             HOME: { MESSAGES: 'Messages' },
-            AGENT_OPS: { MENU_LABEL: 'Agents' },
+            AGENT_OPS: {
+                MENU_LABEL: 'Agents',
+                RUNNING: 'Running',
+                SUMMARY: en.AGENT_OPS.SUMMARY as unknown as string
+            },
+            AGENT: { STATE: en.AGENT.STATE as unknown as string },
             AGENT_CHAT: { MENU_LABEL: 'Agent chat' }
         });
     }
@@ -78,6 +86,20 @@ const COLLAPSED_KEY = 'sideMenuCollapsed';
 const TABLET_COLLAPSED_KEY = 'sideMenuCollapsedTablet';
 
 let railToggle: RailToggleHandler | null = null;
+
+const fleet = {
+    working: signal(0),
+    failed: signal(0),
+    waiting: signal(0),
+    reset: vi.fn(),
+    load: vi.fn()
+};
+
+function setFleet(working: number, failed: number, waiting: number): void {
+    fleet.working.set(working);
+    fleet.failed.set(failed);
+    fleet.waiting.set(waiting);
+}
 
 async function render(
     url: string,
@@ -134,6 +156,7 @@ async function render(
                 provide: AgentConversationUnreadStore,
                 useValue: { count: signal(1), load: () => undefined }
             },
+            { provide: AgentFleetStore, useValue: fleet },
             {
                 provide: HotkeyService,
                 useValue: {
@@ -170,6 +193,8 @@ describe('SideMenuComponent', () => {
     beforeEach(() => page.viewport(1280, 800));
 
     afterEach(async () => {
+        setFleet(0, 0, 0);
+        vi.clearAllMocks();
         localStorage.removeItem(COLLAPSED_KEY);
         localStorage.removeItem(TABLET_COLLAPSED_KEY);
         await page.viewport(1280, 800);
@@ -267,6 +292,130 @@ describe('SideMenuComponent', () => {
         element.querySelector<HTMLElement>('[data-testid="sidebar-notifications"]')?.click();
 
         expect(toggleNotifications).toHaveBeenCalled();
+    });
+
+    describe('agent counts', () => {
+        const row = (element: HTMLElement): HTMLElement =>
+            element.querySelector<HTMLElement>('[data-testid="sidebar-agents"]')!;
+        const summary = (): string[] =>
+            Array.from(
+                document.querySelectorAll('[data-testid="sidebar-agents-summary"] > div'),
+                line => line.textContent.trim().split(/\s+/).join(' ')
+            );
+        const alert = (element: HTMLElement): HTMLElement | null =>
+            element.querySelector<HTMLElement>('[data-testid="sidebar-agents-alert"]');
+        const text = (element: HTMLElement | null): string | undefined =>
+            element?.textContent?.trim();
+
+        it('forgets the agents of the previous user and loads them again', async () => {
+            await render('/table');
+
+            expect(fleet.reset).toHaveBeenCalledTimes(1);
+            expect(fleet.load).toHaveBeenCalledTimes(1);
+            expect(fleet.reset.mock.invocationCallOrder[0]).toBeLessThan(
+                fleet.load.mock.invocationCallOrder[0]
+            );
+        });
+
+        it('shows one number, of the agents that failed or need a person', async () => {
+            setFleet(4, 1, 2);
+            const element = await render('/table');
+
+            expect(text(row(element))).toBe('Agents 3');
+            expect(text(alert(element))).toBe('3');
+
+            setFleet(5, 0, 0);
+            await vi.waitFor(() => expect(alert(element)).toBeNull());
+        });
+
+        it('shows nothing for no agents and shortens large numbers', async () => {
+            const element = await render('/table');
+            expect(alert(element)).toBeNull();
+            expect(row(element).getAttribute('aria-label')).toBeNull();
+
+            setFleet(100, 60, 60);
+            await vi.waitFor(() => expect(text(alert(element))).toBe('99+'));
+        });
+
+        it('is red only when an agent failed', async () => {
+            setFleet(0, 1, 2);
+            const element = await render('/table');
+            const messages = element.querySelector('[data-testid="sidebar-messages"] .count')!;
+            const red = getComputedStyle(messages).backgroundColor;
+            expect(getComputedStyle(alert(element)!).backgroundColor).toBe(red);
+
+            setFleet(0, 0, 3);
+            await vi.waitFor(() =>
+                expect(getComputedStyle(alert(element)!).backgroundColor).not.toBe(red)
+            );
+        });
+
+        it.each([
+            [4, 1, 2, '4 running · 1 failed · 2 need you'],
+            [1, 0, 1, '1 running · 1 needs you'],
+            [0, 2, 0, '2 failed']
+        ])('explains %i, %i and %i in words', async (working, failed, waiting, words) => {
+            setFleet(working, failed, waiting);
+            const element = await render('/table');
+
+            expect(row(element).getAttribute('aria-label')).toBe(`Agents: ${words}`);
+            row(element).focus();
+            await vi.waitFor(() =>
+                expect(summary()).toEqual([
+                    `${failed} Failed`,
+                    `${waiting} Needs you`,
+                    `${working} Running`
+                ])
+            );
+        });
+
+        it('colours the states in the tooltip, mutes a zero and follows the changes', async () => {
+            setFleet(4, 1, 0);
+            const element = await render('/table');
+            row(element).focus();
+            await vi.waitFor(() => expect(summary()).toHaveLength(3));
+
+            const colours = Array.from(
+                document.querySelectorAll('[data-testid="sidebar-agents-summary"] > div'),
+                line => getComputedStyle(line.querySelector('b')!).color
+            );
+            expect(new Set(colours).size).toBe(3);
+            const muted = getComputedStyle(
+                document.querySelectorAll('[data-testid="sidebar-agents-summary"] > div')[1]
+            );
+            expect(Number(muted.opacity)).toBeLessThan(1);
+
+            setFleet(5, 0, 3);
+            await vi.waitFor(() =>
+                expect(summary()).toEqual(['0 Failed', '3 Needs you', '5 Running'])
+            );
+        });
+
+        it('keeps only the alert in the rail, whole on the icon', async () => {
+            setFleet(4, 60, 60);
+            const element = await render('/table', { isCollapsed: true });
+
+            const count = alert(element)!.getBoundingClientRect();
+            expect(text(alert(element))).toBe('99+');
+            expect(count.left).toBeGreaterThanOrEqual(menuOf(element).getBoundingClientRect().left);
+            expect(count.right).toBeLessThanOrEqual(row(element).getBoundingClientRect().right);
+            row(element).focus();
+            await vi.waitFor(() =>
+                expect(summary()).toEqual(['60 Failed', '60 Needs you', '4 Running'])
+            );
+            expect(tooltip()).toMatch(/^Agents/);
+        });
+
+        it('fits the name and the count into the full menu', async () => {
+            setFleet(100, 60, 60);
+            const element = await render('/table');
+
+            const name = row(element).querySelector('.text')!.getBoundingClientRect();
+            const loud = alert(element)!.getBoundingClientRect();
+            expect(name.right).toBeLessThanOrEqual(loud.left);
+            expect(loud.right).toBeLessThanOrEqual(row(element).getBoundingClientRect().right);
+            expect(row(element).scrollWidth).toBeLessThanOrEqual(row(element).clientWidth);
+        });
     });
 
     it('marks Messages, Agents or Agent chat as the current page on their routes', async () => {
@@ -472,6 +621,7 @@ describe('SideMenuComponent', () => {
         afterEach(() => restoreMouse());
 
         async function renderTablet(isCollapsed: boolean): Promise<HTMLElement> {
+            setFleet(100, 60, 60);
             localStorage.setItem(TABLET_COLLAPSED_KEY, isCollapsed ? '1' : '0');
             const element = await render('/table', { isOwner: true });
             fillScreen(element);

@@ -1,27 +1,13 @@
-import { Injector, runInInjectionContext, signal } from '@angular/core';
+import { Injector, runInInjectionContext } from '@angular/core';
 import { Observable, Subject, of, throwError } from 'rxjs';
-import { AgentState } from 'src/app/agent/constants/agent-state.enum';
-import { User } from 'src/app/auth/model/user.model';
-import { ProjectContextStore } from 'src/app/home/store/project-context.store';
-import { Project } from 'src/app/project/model/project.model';
-import { UserApi } from 'src/app/user/api/user.api.service';
+import { NoticeAction } from 'src/app/shared/notice/constant/notice-action.enum';
+import { NoticeSubject } from 'src/app/shared/notice/constant/notice-subject.enum';
+import { Notice } from 'src/app/shared/notice/model/notice.model';
+import { NoticeService } from 'src/app/shared/notice/notice.service';
 import { AgentFleetApi } from '../api/agent-fleet.api.service';
 import { AgentFleetStatus } from '../constants/agent-fleet-status.enum';
-import { AgentFleetItem, AgentFleetWork } from '../model/agent-fleet.model';
+import { AgentFleetItem, AgentFleetNotice } from '../model/agent-fleet.model';
 import { AgentFleetStore } from './agent-fleet.store';
-
-const WORK: AgentFleetWork = {
-    idProject: 1,
-    idIssuePublic: 319,
-    issueTitle: 'Agents roster',
-    idRelease: null,
-    releaseName: null,
-    stage: 'design',
-    elapsedMs: 0,
-    runningSince: null,
-    isStale: false,
-    waitReason: null
-};
 
 function agent(idUserAgent: number, row: Partial<AgentFleetItem> = {}): AgentFleetItem {
     return {
@@ -32,110 +18,192 @@ function agent(idUserAgent: number, row: Partial<AgentFleetItem> = {}): AgentFle
         waiting: [],
         failed: [],
         working: null,
+        isHiddenWaiting: false,
+        isHiddenFailed: false,
         ...row
     };
 }
 
-const FLEET = [agent(5, { state: 'working', isBusy: true, working: WORK })];
+const BUSY = { state: 'working', isBusy: true };
 
-const MIXED_FLEET = [
-    agent(1, { state: 'failed', isBusy: true, failed: [WORK], working: WORK, queueCount: 2 }),
-    agent(2, { state: 'waiting', isBusy: true, waiting: [WORK], working: WORK }),
-    agent(3, { state: 'working', isBusy: true, working: WORK, queueCount: 1 }),
-    agent(4, { state: 'queued', queueCount: 3 }),
-    agent(5),
-    agent(6)
-];
-
-const USERS = [{ idUser: 5, name: 'Coder' }] as User[];
-
-function buildStore(fleet$: () => Observable<AgentFleetItem[]>) {
-    const projects = signal<Project[]>([]);
+function build(load$: () => Observable<AgentFleetItem[]>) {
+    const agentFleet$ = new Subject<Notice<AgentFleetNotice>>();
+    const opened$ = new Subject<void>();
+    const loadFleet = vi.fn(load$);
     const injector = Injector.create({
         providers: [
-            { provide: AgentFleetApi, useValue: { load$: fleet$ } },
-            { provide: UserApi, useValue: { load$: () => of(USERS) } },
-            { provide: ProjectContextStore, useValue: { projects } }
+            { provide: AgentFleetApi, useValue: { load$: loadFleet } },
+            { provide: NoticeService, useValue: { agentFleet$, opened$ } }
         ]
     });
-    return { store: runInInjectionContext(injector, () => new AgentFleetStore()), projects };
+    const store = runInInjectionContext(injector, () => new AgentFleetStore());
+    const receive = (payload: Partial<AgentFleetNotice>) =>
+        agentFleet$.next({
+            subject: NoticeSubject.AgentFleet,
+            action: NoticeAction.Update,
+            payload: { isFull: false, agents: [], idsRemoved: [], ...payload }
+        });
+    return { store, receive, opened$, loadFleet };
+}
+
+function ids(store: AgentFleetStore): number[] {
+    return store.fleet().map(item => item.idUserAgent);
 }
 
 describe('AgentFleetStore', () => {
     it('is loading until the fleet arrives', () => {
         const response = new Subject<AgentFleetItem[]>();
-        const { store } = buildStore(() => response);
+        const { store } = build(() => response);
 
         store.load();
         expect(store.status()).toBe(AgentFleetStatus.Loading);
-        expect(store.rows()).toEqual([]);
 
-        response.next(FLEET);
-        response.complete();
+        response.next([agent(5)]);
         expect(store.status()).toBe(AgentFleetStatus.Ready);
-        expect(store.rows().map(row => row.name)).toEqual(['Coder']);
+        expect(ids(store)).toEqual([5]);
     });
 
     it('fails and loads again on the next attempt', () => {
         let response$: Observable<AgentFleetItem[]> = throwError(() => new Error('down'));
-        const { store } = buildStore(() => response$);
+        const { store } = build(() => response$);
 
         store.load();
         expect(store.status()).toBe(AgentFleetStatus.Failed);
 
-        response$ = of(FLEET);
+        const response = new Subject<AgentFleetItem[]>();
+        response$ = response;
         store.load();
+        expect(store.status()).toBe(AgentFleetStatus.Loading);
+        response.next([agent(5)]);
         expect(store.status()).toBe(AgentFleetStatus.Ready);
-        expect(store.rows()).toHaveLength(1);
     });
 
-    it('adds the name of a project that arrives after the fleet', () => {
-        const { store, projects } = buildStore(() => of(FLEET));
-
+    it('replaces the fleet with a whole one', () => {
+        const { store, receive } = build(() => of([agent(1), agent(2)]));
         store.load();
-        expect(store.rows()[0].working?.project).toBeNull();
 
-        const project: Project = { idProject: 1, name: 'RuRdesk', color: '#123456' };
-        projects.set([project]);
-        expect(store.rows()[0].working?.project).toBe('RuRdesk');
+        receive({ isFull: true, agents: [agent(3)] });
+
+        expect(ids(store)).toEqual([3]);
     });
 
-    it('counts the agents of every state', () => {
-        const { store } = buildStore(() => of(MIXED_FLEET));
-
+    it('adds, changes and removes the agents of a change', () => {
+        const { store, receive } = build(() => of([agent(1), agent(2), agent(3)]));
         store.load();
-        expect(store.filters()).toEqual([
-            { state: null, count: 6 },
-            { state: AgentState.Failed, count: 1 },
-            { state: AgentState.Waiting, count: 1 },
-            { state: AgentState.Working, count: 1 },
-            { state: AgentState.Queued, count: 1 },
-            { state: AgentState.Idle, count: 2 }
-        ]);
+
+        receive({ agents: [agent(2, BUSY), agent(4)], idsRemoved: [1] });
+
+        expect(ids(store).sort()).toEqual([2, 3, 4]);
+        expect(store.fleet().find(item => item.idUserAgent === 2)?.isBusy).toBe(true);
     });
 
-    it('sums up every busy agent and the whole queue', () => {
-        const { store } = buildStore(() => of(MIXED_FLEET));
-
+    it('loads again on a new connection and keeps what it shows meanwhile', () => {
+        const responses = [new Subject<AgentFleetItem[]>(), new Subject<AgentFleetItem[]>()];
+        const { store, opened$, loadFleet } = build(
+            () => responses[loadFleet.mock.calls.length - 1]
+        );
         store.load();
-        expect(store.summary()).toEqual({ agents: 6, running: 3, queued: 6 });
+        responses[0].next([agent(1)]);
+
+        opened$.next();
+        expect(loadFleet).toHaveBeenCalledTimes(2);
+        expect(store.status()).toBe(AgentFleetStatus.Ready);
+        expect(ids(store)).toEqual([1]);
+
+        responses[1].next([agent(2)]);
+        expect(ids(store)).toEqual([2]);
     });
 
-    it('filters the rows, not the counts, and keeps the filter for new data', () => {
-        const { store } = buildStore(() => of(MIXED_FLEET));
+    it('keeps the fleet when a later load fails', () => {
+        let response$: Observable<AgentFleetItem[]> = of([agent(1)]);
+        const { store } = build(() => response$);
         store.load();
-        const filters = store.filters();
-        const summary = store.summary();
 
-        store.filter.set(AgentState.Queued);
-        expect(store.shownRows().map(row => row.idUserAgent)).toEqual([4]);
-        expect(store.filters()).toEqual(filters);
-        expect(store.summary()).toEqual(summary);
+        response$ = throwError(() => new Error('down'));
+        store.load();
+
+        expect(store.status()).toBe(AgentFleetStatus.Ready);
+        expect(ids(store)).toEqual([1]);
+    });
+
+    it('recovers from a failed first load with a whole fleet', () => {
+        const { store, receive } = build(() => throwError(() => new Error('down')));
+        store.load();
+
+        receive({ agents: [agent(1)] });
+        expect(store.status()).toBe(AgentFleetStatus.Failed);
+
+        receive({ isFull: true, agents: [agent(1)] });
+        expect(store.status()).toBe(AgentFleetStatus.Ready);
+    });
+
+    it('does not take a change for the whole fleet', () => {
+        const { store, receive } = build(() => new Subject());
+        store.load();
+
+        receive({ agents: [agent(1)] });
+
+        expect(store.status()).toBe(AgentFleetStatus.Loading);
+    });
+
+    it('drops a response that a whole fleet overtook, not one overtaken by a change', () => {
+        const responses = [new Subject<AgentFleetItem[]>(), new Subject<AgentFleetItem[]>()];
+        const { store, receive, loadFleet } = build(
+            () => responses[loadFleet.mock.calls.length - 1]
+        );
 
         store.load();
-        expect(store.shownRows().map(row => row.idUserAgent)).toEqual([4]);
+        receive({ isFull: true, agents: [agent(1)] });
+        responses[0].next([agent(9)]);
+        expect(ids(store)).toEqual([1]);
 
-        store.filter.set(null);
-        expect(store.shownRows()).toHaveLength(6);
+        store.load();
+        receive({ agents: [agent(2)] });
+        responses[1].next([agent(1), agent(2, BUSY)]);
+        expect(ids(store)).toEqual([1, 2]);
+        expect(store.working()).toBe(1);
+    });
+
+    it('drops the response of an earlier load', () => {
+        const responses = [new Subject<AgentFleetItem[]>(), new Subject<AgentFleetItem[]>()];
+        const { store, loadFleet } = build(() => responses[loadFleet.mock.calls.length - 1]);
+
+        store.load();
+        store.load();
+        responses[1].next([agent(2)]);
+        responses[0].next([agent(1)]);
+
+        expect(ids(store)).toEqual([2]);
+    });
+
+    it('forgets the fleet and the pending response on reset', () => {
+        const responses = [new Subject<AgentFleetItem[]>(), new Subject<AgentFleetItem[]>()];
+        const { store, loadFleet } = build(() => responses[loadFleet.mock.calls.length - 1]);
+        store.load();
+        responses[0].next([agent(1, BUSY)]);
+        store.load();
+
+        store.reset();
+        expect(store.status()).toBe(AgentFleetStatus.Loading);
+        expect(store.working()).toBe(0);
+
+        responses[1].next([agent(1)]);
+        expect(ids(store)).toEqual([]);
+    });
+
+    it('counts busy, failed and waiting agents, not their work', () => {
+        const { store } = build(() =>
+            of([
+                agent(1, { state: 'failed', isBusy: true }),
+                agent(2, { state: 'waiting', isBusy: true }),
+                agent(3, { state: 'waiting' }),
+                agent(4, BUSY),
+                agent(5, { state: 'queued', queueCount: 3 }),
+                agent(6)
+            ])
+        );
+        store.load();
+
+        expect([store.working(), store.failed(), store.waiting()]).toEqual([3, 1, 2]);
     });
 });

@@ -3,21 +3,20 @@ import { AGENT_STATE_LABELS, AgentState } from 'src/app/agent/constants/agent-st
 import { AgentWorkView } from 'src/app/agent/entity/agent-work.entity';
 import { AgentFleetStatus } from '../../constants/agent-fleet-status.enum';
 import { AgentRosterRow } from '../../entity/agent-roster-row.entity';
-import { AgentFleetStore } from '../../store/agent-fleet.store';
+import { AgentRosterStore } from '../../store/agent-roster.store';
 
 @Component({
     selector: 'app-agents',
     templateUrl: './agents.page.html',
     styleUrls: ['./agents.page.scss'],
-    providers: [AgentFleetStore],
+    providers: [AgentRosterStore],
     standalone: false,
     changeDetection: ChangeDetectionStrategy.OnPush
 })
 export class AgentsPage implements OnInit {
-    protected readonly store = inject(AgentFleetStore);
+    protected readonly store = inject(AgentRosterStore);
 
     protected readonly AgentFleetStatus = AgentFleetStatus;
-    protected readonly AgentState = AgentState;
 
     /** Agents whose failed and waiting tasks are all shown. */
     private readonly idsExpanded = signal<ReadonlySet<number>>(new Set());
@@ -38,13 +37,8 @@ export class AgentsPage implements OnInit {
         return this.isExpanded(row) ? row.exceptions : row.mainExceptions;
     }
 
-    /** Running work comes first unless something else needs a person. */
-    protected isWorkFirst(row: AgentRosterRow): boolean {
-        return row.state === AgentState.Working;
-    }
-
     protected hasWork(row: AgentRosterRow): boolean {
-        return row.exceptions.length > 0 || row.isBusy;
+        return row.exceptions.length > 0 || row.working !== null;
     }
 
     protected onToggle(row: AgentRosterRow): void {

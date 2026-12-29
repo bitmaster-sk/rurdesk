@@ -23,39 +23,72 @@ func NewFleetReader(pool *pgxpool.Pool, repo *repository.AgentFleetRepository) *
 
 // Load returns an item for every agent of the viewer's projects, ordered by agent.
 func (f *FleetReader) Load(ctx context.Context, viewer model.RunViewer) ([]*model.AgentFleetItem, error) {
-	fleet := []*model.AgentFleetItem{}
+	fleets, err := f.LoadForViewers(ctx, []model.RunViewer{viewer})
+	if err != nil {
+		return nil, err
+	}
+	return fleets[0], nil
+}
+
+func (f *FleetReader) LoadForViewers(ctx context.Context, viewers []model.RunViewer) ([][]*model.AgentFleetItem, error) {
+	var agents []model.AgentProject
+	var runs []*model.AgentFleetRun
 	err := extctx.RunInReadTx(ctx, f.pool, func(ctx context.Context) error {
-		idsAgent, err := f.repo.LoadAgentIds(ctx, viewer.IdsProject)
-		if err != nil || len(idsAgent) == 0 {
+		var err error
+		agents, err = f.repo.LoadAgentProjects(ctx, viewedProjects(viewers))
+		if err != nil || len(agents) == 0 {
 			return err
 		}
-		runs, err := f.repo.LoadRuns(ctx, idsAgent)
+		idsAgent := make([]int64, len(agents))
+		for i, agent := range agents {
+			idsAgent[i] = agent.IdUserAgent
+		}
+		runs, err = f.repo.LoadRuns(ctx, slices.Compact(idsAgent))
 		if err != nil {
 			return err
 		}
-		if err := f.loadAttempts(ctx, viewer, runs); err != nil {
-			return err
-		}
-		runsByAgent := make(map[int64][]*model.AgentFleetRun, len(idsAgent))
-		for _, run := range runs {
-			runsByAgent[run.IdUserAgent] = append(runsByAgent[run.IdUserAgent], run)
-		}
-		for _, idAgent := range idsAgent {
-			fleet = append(fleet, buildFleetItem(viewer, idAgent, runsByAgent[idAgent]))
-		}
-		return nil
+		return f.loadAttempts(ctx, viewers, runs)
 	})
 	if err != nil {
 		return nil, err
 	}
-	return fleet, nil
+
+	runsByAgent := map[int64][]*model.AgentFleetRun{}
+	for _, run := range runs {
+		runsByAgent[run.IdUserAgent] = append(runsByAgent[run.IdUserAgent], run)
+	}
+	fleets := make([][]*model.AgentFleetItem, len(viewers))
+	for i, viewer := range viewers {
+		fleets[i] = buildFleet(viewer, agents, runsByAgent)
+	}
+	return fleets, nil
 }
 
-// loadAttempts fills in the attempts of the runs the viewer may see.
-func (f *FleetReader) loadAttempts(ctx context.Context, viewer model.RunViewer, runs []*model.AgentFleetRun) error {
+// buildFleet expects the agents ordered by agent.
+func buildFleet(viewer model.RunViewer, agents []model.AgentProject, runsByAgent map[int64][]*model.AgentFleetRun) []*model.AgentFleetItem {
+	fleet := []*model.AgentFleetItem{}
+	for _, agent := range agents {
+		isListed := len(fleet) > 0 && fleet[len(fleet)-1].IdUserAgent == agent.IdUserAgent
+		if !isListed && slices.Contains(viewer.IdsProject, agent.IdProject) {
+			fleet = append(fleet, buildFleetItem(viewer, agent.IdUserAgent, runsByAgent[agent.IdUserAgent]))
+		}
+	}
+	return fleet
+}
+
+func viewedProjects(viewers []model.RunViewer) []int64 {
+	idsProject := []int64{}
+	for _, viewer := range viewers {
+		idsProject = append(idsProject, viewer.IdsProject...)
+	}
+	slices.Sort(idsProject)
+	return slices.Compact(idsProject)
+}
+
+func (f *FleetReader) loadAttempts(ctx context.Context, viewers []model.RunViewer, runs []*model.AgentFleetRun) error {
 	idsRun := []int64{}
 	for _, run := range runs {
-		if isVisibleWork(viewer, run) {
+		if slices.ContainsFunc(viewers, func(viewer model.RunViewer) bool { return isVisibleWork(viewer, run) }) {
 			idsRun = append(idsRun, run.IdRun)
 		}
 	}
@@ -72,7 +105,6 @@ func (f *FleetReader) loadAttempts(ctx context.Context, viewer model.RunViewer, 
 	return nil
 }
 
-// buildFleetItem derives the state of one agent and the work the viewer may see from the agent's runs.
 func buildFleetItem(viewer model.RunViewer, idUserAgent int64, runs []*model.AgentFleetRun) *model.AgentFleetItem {
 	item := &model.AgentFleetItem{
 		IdUserAgent: idUserAgent,
@@ -80,6 +112,7 @@ func buildFleetItem(viewer model.RunViewer, idUserAgent int64, runs []*model.Age
 		Failed:      []model.AgentFleetWork{},
 	}
 	merges := []model.AgentFleetWork{}
+	isHiddenMerge := false
 
 	sorted := slices.Clone(runs)
 	slices.SortStableFunc(sorted, func(a, b *model.AgentFleetRun) int {
@@ -87,20 +120,17 @@ func buildFleetItem(viewer model.RunViewer, idUserAgent int64, runs []*model.Age
 	})
 
 	for _, run := range sorted {
+		isVisible := isVisibleWork(viewer, run)
 		if run.IsExecuting {
 			item.IsBusy = true
-		}
-		if !isVisibleWork(viewer, run) {
-			continue
-		}
-		if run.IsExecuting {
-			if item.Working == nil {
+			// Other visible work goes before a chat.
+			if isVisible && (item.Working == nil || (item.Working.IdConversation != nil && !constants.IsPrivateRunKind(run.Kind))) {
 				item.Working = fleetWork(run)
 				item.Working.IsStale = run.IsStale
 			}
 			continue
 		}
-		if isParked(run) {
+		if constants.IsPrivateRunKind(run.Kind) || isParked(run) {
 			continue
 		}
 		if run.Phase == constants.PhaseQueued || run.Phase == constants.PhaseInProgress {
@@ -110,31 +140,49 @@ func buildFleetItem(viewer model.RunViewer, idUserAgent int64, runs []*model.Age
 		if run.IsIssueFinal {
 			continue
 		}
-		work := fleetWork(run)
-		work.WaitReason = waitReason(run)
+		reason := waitReason(run)
 		switch {
-		case work.WaitReason == nil:
+		case reason == nil:
 			if run.Phase == constants.PhaseFailed {
-				item.Failed = append(item.Failed, *work)
+				item.IsHiddenFailed = addWork(&item.Failed, run, reason, isVisible) || item.IsHiddenFailed
 			}
-		case *work.WaitReason == constants.WaitReasonMerge:
-			merges = append(merges, *work)
+		case *reason == constants.WaitReasonMerge:
+			isHiddenMerge = addWork(&merges, run, reason, isVisible) || isHiddenMerge
 		default:
-			item.Waiting = append(item.Waiting, *work)
+			item.IsHiddenWaiting = addWork(&item.Waiting, run, reason, isVisible) || item.IsHiddenWaiting
 		}
 	}
 
-	item.State = fleetState(item, len(merges) > 0)
+	item.State = fleetState(item, len(merges) > 0 || isHiddenMerge)
+	if item.State == constants.AgentStateWaiting {
+		item.IsHiddenWaiting = item.IsHiddenWaiting || isHiddenMerge
+		// A visible pull request stops only an agent that has nothing else to do.
+		isIdle := !item.IsBusy && item.QueueCount == 0
+		if len(item.Waiting) == 0 && (len(merges) == 0 || !isIdle) {
+			item.State = constants.AgentStateWaitingOthers
+		}
+	}
 	item.Waiting = append(item.Waiting, merges...)
 	return item
+}
+
+// addWork adds the run to the works when the viewer may see it and tells whether it is hidden.
+func addWork(works *[]model.AgentFleetWork, run *model.AgentFleetRun, reason *string, isVisible bool) bool {
+	if !isVisible {
+		return true
+	}
+	work := fleetWork(run)
+	work.WaitReason = reason
+	*works = append(*works, *work)
+	return false
 }
 
 // fleetState expects item.Waiting without the pull requests that wait for a merge.
 func fleetState(item *model.AgentFleetItem, hasMerges bool) string {
 	switch {
-	case len(item.Failed) > 0:
+	case len(item.Failed) > 0 || item.IsHiddenFailed:
 		return constants.AgentStateFailed
-	case len(item.Waiting) > 0:
+	case len(item.Waiting) > 0 || item.IsHiddenWaiting:
 		return constants.AgentStateWaiting
 	case item.IsBusy:
 		return constants.AgentStateWorking
@@ -147,10 +195,9 @@ func fleetState(item *model.AgentFleetItem, hasMerges bool) string {
 	}
 }
 
-// isVisibleWork is false for every private run: it has no work to show, not even to its owner.
 func isVisibleWork(viewer model.RunViewer, run *model.AgentFleetRun) bool {
 	subject := model.RunSubject{Kind: run.Kind, IdProject: run.IdProject, IdOwner: run.IdOwner}
-	return viewer.Access(subject) == model.RunAccessFull && !constants.IsPrivateRunKind(run.Kind)
+	return viewer.Access(subject) == model.RunAccessFull && (run.IsExecuting || !constants.IsPrivateRunKind(run.Kind))
 }
 
 // isParked tells whether the issue of the run is no longer assigned to the agent.
@@ -181,14 +228,20 @@ func waitReason(run *model.AgentFleetRun) *string {
 
 func fleetWork(run *model.AgentFleetRun) *model.AgentFleetWork {
 	elapsedMs, runningSince := RunTime(run.Attempts)
+	if constants.IsPrivateRunKind(run.Kind) {
+		// All answers of a conversation share one run.
+		elapsedMs = 0
+	}
 	return &model.AgentFleetWork{
-		IdProject:     *run.IdProject,
-		IdIssuePublic: run.IdIssuePublic,
-		IssueTitle:    run.IssueTitle,
-		IdRelease:     run.IdRelease,
-		ReleaseName:   run.ReleaseName,
-		Stage:         run.Stage,
-		ElapsedMs:     elapsedMs,
-		RunningSince:  runningSince,
+		IdProject:         run.IdProject,
+		IdIssuePublic:     run.IdIssuePublic,
+		IssueTitle:        run.IssueTitle,
+		IdRelease:         run.IdRelease,
+		ReleaseName:       run.ReleaseName,
+		IdConversation:    run.IdConversation,
+		ConversationTitle: run.ConversationTitle,
+		Stage:             run.Stage,
+		ElapsedMs:         elapsedMs,
+		RunningSince:      runningSince,
 	}
 }

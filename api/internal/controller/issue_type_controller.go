@@ -36,21 +36,16 @@ func (itc *IssueTypeController) GetIssueTypes(c *gin.Context) {
 	ctx := c.Request.Context()
 	user, _ := extctx.GetUser(ctx)
 
-	projects, err := itc.acl.LoadVisibleProjects(ctx, user.IdUser)
+	idsProject, err := itc.acl.LoadVisibleProjectIds(ctx, user.IdUser)
 	if err != nil {
 		_ = c.Error(err)
 		c.Status(http.StatusInternalServerError)
 		return
 	}
-	if len(projects) == 0 {
+	if len(idsProject) == 0 {
 		c.JSON(http.StatusOK, []*model.IssueType{})
 		return
 	}
-	idsProject := make([]int64, len(projects))
-	for i, p := range projects {
-		idsProject[i] = p.IdProject
-	}
-
 	issueTypes, err := itc.issueTypeRepo.LoadIssueTypes(ctx, idsProject)
 	if err != nil {
 		_ = c.Error(err)

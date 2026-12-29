@@ -164,6 +164,35 @@ func TestDisconnect_ClosesEveryConnectionOfTheUser(t *testing.T) {
 	n.RUnlock()
 }
 
+func TestConnectedUserIds_ListsEachUserWithAnOpenConnectionOnce(t *testing.T) {
+	n := &Notifier{conns: make(map[int64]map[*NotifyConnection]bool)}
+	connection := func(idUser int64) *NotifyConnection {
+		return &NotifyConnection{idUser: idUser, send: make(chan []byte, 1)}
+	}
+	first, second, other := connection(1), connection(1), connection(2)
+	assert.Empty(t, n.ConnectedUserIds())
+
+	n.Add(first)
+	n.Add(second)
+	n.Add(other)
+	assert.ElementsMatch(t, []int64{1, 2}, n.ConnectedUserIds())
+
+	n.Remove(first)
+	assert.ElementsMatch(t, []int64{1, 2}, n.ConnectedUserIds())
+	n.Remove(second)
+	assert.Equal(t, []int64{2}, n.ConnectedUserIds())
+}
+
+func TestConnectedUserIds_SkipsAConnectionThatClosedBeforeItWasAdded(t *testing.T) {
+	n := &Notifier{conns: make(map[int64]map[*NotifyConnection]bool)}
+	conn := &NotifyConnection{idUser: 1, send: make(chan []byte, 1)}
+
+	n.Remove(conn)
+	n.Add(conn)
+
+	assert.Empty(t, n.ConnectedUserIds())
+}
+
 func TestSend_DeliversThroughListenLoop(t *testing.T) {
 	n := NewNotifier()
 	conn := &NotifyConnection{idUser: 1, send: make(chan []byte, 1)}

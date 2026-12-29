@@ -11,6 +11,19 @@ var _ notify.INotifier = (*Recorder)(nil)
 type Recorder struct {
 	mu      sync.Mutex
 	notices []*notify.Notice
+	idsUser []int64
+}
+
+func (r *Recorder) Connect(idsUser ...int64) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.idsUser = idsUser
+}
+
+func (r *Recorder) ConnectedUserIds() []int64 {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return append([]int64(nil), r.idsUser...)
 }
 
 func (r *Recorder) Send(notice *notify.Notice) {

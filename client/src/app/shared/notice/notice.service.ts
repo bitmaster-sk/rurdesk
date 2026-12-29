@@ -20,6 +20,7 @@ import {
     AgentConversationMessage,
     AgentConversationTurnNotice
 } from 'src/app/agent-chat/model/agent-conversation.model';
+import { AgentFleetNotice } from 'src/app/agent-ops/model/agent-fleet.model';
 
 @Injectable({
     providedIn: 'root'
@@ -70,6 +71,10 @@ export class NoticeService {
     public agentConversationTurn$: Observable<Notice<AgentConversationTurnNotice>> =
         this.agentConversationTurnSubject.asObservable();
 
+    private agentFleetSubject = new Subject<Notice<AgentFleetNotice>>();
+    public agentFleet$: Observable<Notice<AgentFleetNotice>> =
+        this.agentFleetSubject.asObservable();
+
     private participantSubject = new Subject<
         Notice<{ idIssue: number; participants: IssueParticipantModel[] }>
     >();
@@ -95,6 +100,10 @@ export class NoticeService {
 
     private releaseSubject = new Subject<Notice<Release>>();
     public release$: Observable<Notice<Release>> = this.releaseSubject.asObservable();
+
+    private openedSubject = new Subject<void>();
+    /** Emits on every new connection; notices sent before it may be missing. */
+    public opened$: Observable<void> = this.openedSubject.asObservable();
 
     private socket: WebSocket | null = null;
     private retryTimer: ReturnType<typeof setTimeout> | null = null;
@@ -135,7 +144,7 @@ export class NoticeService {
                 `${protocol}://${this.location.hostname}:${this.location.port}/api/private/ws`,
                 ['Authorization', token]
             );
-            socket.addEventListener('open', this.onOpen.bind(this));
+            socket.addEventListener('open', () => this.onOpen(socket));
             socket.addEventListener('close', () => this.onClose(socket));
             socket.addEventListener('message', evt => this.onMessage(socket, evt));
             socket.addEventListener('error', this.onError.bind(this));
@@ -153,7 +162,11 @@ export class NoticeService {
         }, this.RECONNECT_DELAY);
     }
 
-    private onOpen(): void {}
+    private onOpen(socket: WebSocket): void {
+        if (socket === this.socket) {
+            this.openedSubject.next();
+        }
+    }
 
     private onError(evt: Event): void {
         console.error(evt);
@@ -239,6 +252,9 @@ export class NoticeService {
                 this.agentConversationTurnSubject.next(
                     notice as Notice<AgentConversationTurnNotice>
                 );
+                break;
+            case NoticeSubject.AgentFleet:
+                this.agentFleetSubject.next(notice as Notice<AgentFleetNotice>);
                 break;
             case NoticeSubject.Participant:
                 this.participantSubject.next(

@@ -19,35 +19,31 @@ func NewAgentFleetRepository(pool *pgxpool.Pool) *AgentFleetRepository {
 	return &AgentFleetRepository{pool: pool}
 }
 
-// LoadAgentIds returns the active agents that are members of any of the projects, directly or through a team.
-func (r *AgentFleetRepository) LoadAgentIds(ctx context.Context, idsProject []int64) ([]int64, error) {
+func (r *AgentFleetRepository) LoadAgentProjects(ctx context.Context, idsProject []int64) ([]model.AgentProject, error) {
 	rows, err := extctx.GetDb(ctx, r.pool).Query(ctx, `
-		SELECT usr.id_user
-		FROM users.user usr
-		WHERE usr.is_agent
-		  AND usr.is_active
-		  AND (
-			usr.id_user IN (
-				SELECT pru.id_user
-				FROM projects.project_user pru
-				WHERE pru.id_project = ANY($1)
-			) OR usr.id_user IN (
-				SELECT ust.id_user
-				FROM projects.project_team prt
-				INNER JOIN users.user_team ust ON ust.id_team = prt.id_team
-				WHERE prt.id_project = ANY($1)
-			)
-		  )
-		ORDER BY usr.id_user
+		SELECT usr.id_user, member.id_project
+		FROM (
+			SELECT pru.id_user, pru.id_project
+			FROM projects.project_user pru
+			WHERE pru.id_project = ANY($1)
+			UNION
+			SELECT ust.id_user, prt.id_project
+			FROM projects.project_team prt
+			INNER JOIN users.user_team ust ON ust.id_team = prt.id_team
+			WHERE prt.id_project = ANY($1)
+		) member
+		INNER JOIN users.user usr ON usr.id_user = member.id_user
+		WHERE usr.is_agent AND usr.is_active
+		ORDER BY usr.id_user, member.id_project
 	`, idsProject)
 	if err != nil {
 		return nil, fmt.Errorf("querying fleet agents: %w", err)
 	}
-	ids, err := pgx.CollectRows(rows, pgx.RowTo[int64])
+	agents, err := pgx.CollectRows(rows, pgx.RowToStructByPos[model.AgentProject])
 	if err != nil {
 		return nil, fmt.Errorf("reading fleet agents: %w", err)
 	}
-	return ids, nil
+	return agents, nil
 }
 
 // LoadRuns returns the runs the agents execute and those that are queued, wait for a person or have a
@@ -85,7 +81,7 @@ func (r *AgentFleetRepository) LoadRuns(ctx context.Context, idsUserAgent []int6
 		       coalesce(fr.stage, last_task.stage, ''), coalesce(fr.is_stale, false),
 		       last_failure.from_phase IS NOT DISTINCT FROM $5,
 		       r.id_issue IS NOT NULL, i.id_issue_public, i.title, i.assigned_to, coalesce(st.final, false),
-		       rel.id_release, rel.name, conv.id_user
+		       rel.id_release, rel.name, conv.id_user, conv.id_conversation, conv.title
 		FROM fleet_run fr
 		JOIN agent.run r ON r.id_run = fr.id_run
 		LEFT JOIN issues.issue i ON i.id_issue = r.id_issue
@@ -116,7 +112,7 @@ func (r *AgentFleetRepository) LoadRuns(ctx context.Context, idsUserAgent []int6
 		err := row.Scan(&run.IdRun, &run.IdUserAgent, &run.Kind, &run.IdProject, &run.Phase, &run.IsExecuting, &run.Stage,
 			&run.IsStale, &run.IsPrClosed,
 			&run.HasIssue, &run.IdIssuePublic, &run.IssueTitle, &run.IdAssignee, &run.IsIssueFinal,
-			&run.IdRelease, &run.ReleaseName, &run.IdOwner)
+			&run.IdRelease, &run.ReleaseName, &run.IdOwner, &run.IdConversation, &run.ConversationTitle)
 		return run, err
 	})
 	if err != nil {

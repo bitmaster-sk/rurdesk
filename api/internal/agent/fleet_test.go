@@ -69,6 +69,18 @@ func fleetChatRun(idRun int64, idOwner int64, phase string) *model.AgentFleetRun
 		Phase:       phase,
 		Stage:       constants.StageChat,
 		IdOwner:     fleetId(idOwner),
+
+		IdConversation:    fleetId(300 + idRun),
+		ConversationTitle: fleetText("Chat title"),
+	}
+}
+
+func fleetChatWork(idRun int64) *model.AgentFleetWork {
+	return &model.AgentFleetWork{
+		IdProject:         fleetId(fleetVisible),
+		IdConversation:    fleetId(300 + idRun),
+		ConversationTitle: fleetText("Chat title"),
+		Stage:             constants.StageChat,
 	}
 }
 
@@ -91,7 +103,7 @@ func fleetReleaseRun(idRun int64, phase string) *model.AgentFleetRun {
 
 func fleetIssueWork(idRun int64) model.AgentFleetWork {
 	return model.AgentFleetWork{
-		IdProject:     fleetVisible,
+		IdProject:     fleetId(fleetVisible),
 		IdIssuePublic: fleetId(100 + idRun),
 		IssueTitle:    fleetText("Issue title"),
 		Stage:         constants.StageDesign,
@@ -100,7 +112,7 @@ func fleetIssueWork(idRun int64) model.AgentFleetWork {
 
 func fleetReleaseWork() model.AgentFleetWork {
 	return model.AgentFleetWork{
-		IdProject:   fleetVisible,
+		IdProject:   fleetId(fleetVisible),
 		IdRelease:   fleetId(14),
 		ReleaseName: fleetText("1.4.0"),
 		Stage:       constants.StageReleaseNotes,
@@ -132,6 +144,9 @@ func TestBuildFleetItem(t *testing.T) {
 		wantWaiting []model.AgentFleetWork
 		wantFailed  []model.AgentFleetWork
 		wantWorking *model.AgentFleetWork
+
+		wantHiddenWaiting bool
+		wantHiddenFailed  bool
 	}{
 		{
 			name:      "no runs",
@@ -163,14 +178,48 @@ func TestBuildFleetItem(t *testing.T) {
 			runs: []*model.AgentFleetRun{
 				fleetExecuting(fleetChatRun(1, fleetViewer, "")),
 			},
-			wantState: constants.AgentStateWorking,
-			wantBusy:  true,
+			wantState:   constants.AgentStateWorking,
+			wantBusy:    true,
+			wantWorking: fleetChatWork(1),
 		},
 		{
-			name: "idle chats of the viewer and of somebody else",
+			name: "executing chat of the viewer and an older executing issue run",
+			runs: []*model.AgentFleetRun{
+				fleetExecuting(fleetIssueRun(1, "")),
+				fleetExecuting(fleetChatRun(2, fleetViewer, "")),
+			},
+			wantState:   constants.AgentStateWorking,
+			wantBusy:    true,
+			wantWorking: work(1),
+		},
+		{
+			name: "executing chat of the viewer and older executing release notes",
+			runs: []*model.AgentFleetRun{
+				fleetExecuting(fleetReleaseRun(1, "")),
+				fleetExecuting(fleetChatRun(2, fleetViewer, "")),
+			},
+			wantState:   constants.AgentStateWorking,
+			wantBusy:    true,
+			wantWorking: releaseWork,
+		},
+		{
+			name: "executing chat of the viewer and an executing issue run in a hidden project",
+			runs: []*model.AgentFleetRun{
+				fleetExecuting(fleetChatRun(1, fleetViewer, "")),
+				fleetExecuting(fleetIssueRun(2, "", inProject(fleetHidden))),
+			},
+			wantState:   constants.AgentStateWorking,
+			wantBusy:    true,
+			wantWorking: fleetChatWork(1),
+		},
+		{
+			name: "chats that do not execute",
 			runs: []*model.AgentFleetRun{
 				fleetChatRun(1, fleetViewer, constants.PhaseAwaitingInput),
 				fleetChatRun(2, 8, constants.PhaseAwaitingInput),
+				fleetChatRun(3, fleetViewer, constants.PhaseQueued),
+				fleetChatRun(4, fleetViewer, constants.PhaseInProgress),
+				fleetChatRun(5, fleetViewer, constants.PhaseFailed),
 			},
 			wantState: constants.AgentStateIdle,
 		},
@@ -210,7 +259,9 @@ func TestBuildFleetItem(t *testing.T) {
 		{
 			name:      "awaiting run in a hidden project",
 			runs:      []*model.AgentFleetRun{fleetIssueRun(1, constants.PhaseAwaitingApproval, inProject(fleetHidden))},
-			wantState: constants.AgentStateIdle,
+			wantState: constants.AgentStateWaitingOthers,
+
+			wantHiddenWaiting: true,
 		},
 		{
 			name: "awaiting run in a hidden project and an executing run",
@@ -218,9 +269,44 @@ func TestBuildFleetItem(t *testing.T) {
 				fleetIssueRun(1, constants.PhaseAwaitingApproval, inProject(fleetHidden)),
 				fleetExecuting(fleetIssueRun(2, "")),
 			},
-			wantState:   constants.AgentStateWorking,
+			wantState:   constants.AgentStateWaitingOthers,
 			wantBusy:    true,
 			wantWorking: work(2),
+
+			wantHiddenWaiting: true,
+		},
+		{
+			name: "hidden awaiting run, a pull request and an executing run",
+			runs: []*model.AgentFleetRun{
+				fleetIssueRun(1, constants.PhaseAwaitingApproval, inProject(fleetHidden)),
+				fleetIssueRun(2, constants.PhasePrOpen),
+				fleetExecuting(fleetIssueRun(3, "")),
+			},
+			wantState:   constants.AgentStateWaitingOthers,
+			wantBusy:    true,
+			wantWaiting: []model.AgentFleetWork{fleetWaitingWork(2, constants.WaitReasonMerge)},
+			wantWorking: work(3),
+
+			wantHiddenWaiting: true,
+		},
+		{
+			name: "hidden awaiting run and a pull request the idle agent waits for",
+			runs: []*model.AgentFleetRun{
+				fleetIssueRun(1, constants.PhaseAwaitingApproval, inProject(fleetHidden)),
+				fleetIssueRun(2, constants.PhasePrOpen),
+			},
+			wantState:   constants.AgentStateWaiting,
+			wantWaiting: []model.AgentFleetWork{fleetWaitingWork(2, constants.WaitReasonMerge)},
+
+			wantHiddenWaiting: true,
+		},
+		{
+			name: "hidden runs of an issue in a final state and of one assigned to somebody else",
+			runs: []*model.AgentFleetRun{
+				fleetIssueRun(1, constants.PhaseAwaitingApproval, inProject(fleetHidden), issueFinal()),
+				fleetIssueRun(2, constants.PhaseFailed, inProject(fleetHidden), assignedTo(fleetId(8))),
+			},
+			wantState: constants.AgentStateIdle,
 		},
 		{
 			name:      "awaiting run of an issue assigned to somebody else",
@@ -262,6 +348,8 @@ func TestBuildFleetItem(t *testing.T) {
 			},
 			wantState:   constants.AgentStateWaiting,
 			wantWaiting: []model.AgentFleetWork{fleetWaitingWork(2, constants.WaitReasonApproval)},
+
+			wantHiddenWaiting: true,
 		},
 		{
 			name: "two executing visible runs",
@@ -321,7 +409,20 @@ func TestBuildFleetItem(t *testing.T) {
 		{
 			name:      "failed run in a hidden project",
 			runs:      []*model.AgentFleetRun{fleetIssueRun(1, constants.PhaseFailed, inProject(fleetHidden))},
-			wantState: constants.AgentStateIdle,
+			wantState: constants.AgentStateFailed,
+
+			wantHiddenFailed: true,
+		},
+		{
+			name: "failed run in a hidden project and an awaiting one",
+			runs: []*model.AgentFleetRun{
+				fleetIssueRun(1, constants.PhaseFailed, inProject(fleetHidden)),
+				fleetIssueRun(2, constants.PhaseAwaitingInput),
+			},
+			wantState:   constants.AgentStateFailed,
+			wantWaiting: []model.AgentFleetWork{fleetWaitingWork(2, constants.WaitReasonAnswer)},
+
+			wantHiddenFailed: true,
 		},
 		{
 			name:       "failed release notes run",
@@ -353,9 +454,17 @@ func TestBuildFleetItem(t *testing.T) {
 			wantWorking: work(2),
 		},
 		{
-			name: "queued runs the agent will not start or the viewer may not see",
+			name: "queued runs in a visible and in a hidden project",
 			runs: []*model.AgentFleetRun{
 				fleetIssueRun(1, constants.PhaseQueued, inProject(fleetHidden)),
+				fleetIssueRun(2, constants.PhaseQueued),
+			},
+			wantState: constants.AgentStateQueued,
+			wantQueue: 2,
+		},
+		{
+			name: "queued runs the agent will not start",
+			runs: []*model.AgentFleetRun{
 				fleetChatRun(2, fleetViewer, constants.PhaseQueued),
 				fleetIssueRun(3, constants.PhaseQueued, assignedTo(fleetId(8))),
 			},
@@ -429,8 +538,26 @@ func TestBuildFleetItem(t *testing.T) {
 				fleetIssueRun(1, constants.PhasePrOpen),
 				fleetIssueRun(2, constants.PhaseQueued, inProject(fleetHidden)),
 			},
-			wantState:   constants.AgentStateWaiting,
+			wantState:   constants.AgentStateQueued,
+			wantQueue:   1,
 			wantWaiting: []model.AgentFleetWork{fleetWaitingWork(1, constants.WaitReasonMerge)},
+		},
+		{
+			name:      "hidden pull request that waits for a merge",
+			runs:      []*model.AgentFleetRun{fleetIssueRun(1, constants.PhasePrOpen, inProject(fleetHidden))},
+			wantState: constants.AgentStateWaitingOthers,
+
+			wantHiddenWaiting: true,
+		},
+		{
+			name: "hidden pull request and an executing run",
+			runs: []*model.AgentFleetRun{
+				fleetIssueRun(1, constants.PhasePrOpen, inProject(fleetHidden)),
+				fleetExecuting(fleetIssueRun(2, "")),
+			},
+			wantState:   constants.AgentStateWorking,
+			wantBusy:    true,
+			wantWorking: work(2),
 		},
 		{
 			name: "pull requests go after the work that stops the agent",
@@ -470,8 +597,34 @@ func TestBuildFleetItem(t *testing.T) {
 				Waiting:     append([]model.AgentFleetWork{}, tt.wantWaiting...),
 				Failed:      append([]model.AgentFleetWork{}, tt.wantFailed...),
 				Working:     tt.wantWorking,
+
+				IsHiddenWaiting: tt.wantHiddenWaiting,
+				IsHiddenFailed:  tt.wantHiddenFailed,
 			}, item)
 		})
+	}
+}
+
+func TestBuildFleetItemTellsWhoTheAgentNeeds(t *testing.T) {
+	runs := []*model.AgentFleetRun{
+		fleetIssueRun(1, constants.PhaseAwaitingApproval),
+		fleetIssueRun(2, constants.PhasePrOpen, inProject(fleetHidden)),
+		fleetIssueRun(3, constants.PhaseQueued),
+		fleetExecuting(fleetChatRun(4, 8, "")),
+	}
+	for _, tt := range []struct {
+		idsProject []int64
+		wantState  string
+	}{
+		{[]int64{fleetVisible}, constants.AgentStateWaiting},
+		{[]int64{fleetHidden}, constants.AgentStateWaitingOthers},
+		{[]int64{fleetVisible, fleetHidden}, constants.AgentStateWaiting},
+	} {
+		item := buildFleetItem(model.RunViewer{IdUser: fleetViewer, IdsProject: tt.idsProject}, fleetAgent, runs)
+
+		assert.Equal(t, tt.wantState, item.State)
+		assert.True(t, item.IsBusy)
+		assert.Equal(t, 1, item.QueueCount)
 	}
 }
 
@@ -503,11 +656,28 @@ func TestBuildFleetItemTellsTheTimeOfTheWork(t *testing.T) {
 	}
 }
 
+func TestBuildFleetItemTellsOnlyTheTimeOfTheCurrentAnswerOfAChat(t *testing.T) {
+	start := time.Date(2026, 12, 28, 10, 0, 0, 0, time.UTC)
+	end := start.Add(time.Minute)
+	chat := fleetExecuting(fleetChatRun(1, fleetViewer, ""))
+	chat.IdProject = nil
+	chat.Attempts = []model.TaskAttempt{
+		{Status: constants.TaskStatusCompleted, StartedAt: &start, FinishedAt: &end},
+		{Status: constants.TaskStatusActive, StartedAt: &end},
+	}
+
+	item := buildFleetItem(model.RunViewer{IdUser: fleetViewer}, fleetAgent, []*model.AgentFleetRun{chat})
+
+	assert.Nil(t, item.Working.IdProject)
+	assert.Zero(t, item.Working.ElapsedMs)
+	assert.Equal(t, &end, item.Working.RunningSince)
+}
+
 func TestBuildFleetItemKeepsHiddenStaleWorkSecret(t *testing.T) {
 	viewer := model.RunViewer{IdUser: fleetViewer, IdsProject: []int64{fleetVisible}}
 	for _, run := range []*model.AgentFleetRun{
 		fleetExecuting(fleetIssueRun(1, "", inProject(fleetHidden))),
-		fleetExecuting(fleetChatRun(1, fleetViewer, "")),
+		fleetExecuting(fleetChatRun(1, 8, "")),
 	} {
 		run.IsStale = true
 

@@ -235,3 +235,48 @@ describe('NoticeService agent conversation notices', () => {
         expect(turns.mock.calls[0][0].payload).toEqual({ idConversation: 4, idTask: 3 });
     });
 });
+
+describe('NoticeService agent fleet notices', () => {
+    it('routes a change of the fleet to its own stream', () => {
+        const service = buildListening(() => 'jwt');
+        const changes = vi.fn();
+        service.agentFleet$.subscribe(changes);
+        const payload = { isFull: false, agents: [], idsRemoved: [7] };
+
+        ListeningSocket.created[0].fire('message', noticeEvent('agent_fleet', 'u', payload));
+
+        expect(changes).toHaveBeenCalledTimes(1);
+        expect(changes.mock.calls[0][0].payload).toEqual(payload);
+    });
+});
+
+describe('NoticeService.opened$', () => {
+    it('tells about the first connection and about every new one', () => {
+        vi.useFakeTimers();
+        const service = buildListening(() => 'jwt');
+        const opened = vi.fn();
+        service.opened$.subscribe(opened);
+        const [first] = ListeningSocket.created;
+        expect(opened).not.toHaveBeenCalled();
+
+        first.fire('open');
+        expect(opened).toHaveBeenCalledTimes(1);
+
+        first.fire('close');
+        vi.advanceTimersByTime(60 * 1000);
+        ListeningSocket.created[1].fire('open');
+        expect(opened).toHaveBeenCalledTimes(2);
+    });
+
+    it('ignores a connection that was replaced before it opened', () => {
+        const service = buildListening(() => 'jwt');
+        const opened = vi.fn();
+        service.opened$.subscribe(opened);
+        const [old] = ListeningSocket.created;
+
+        service.reconnect();
+        old.fire('open');
+
+        expect(opened).not.toHaveBeenCalled();
+    });
+});

@@ -9,6 +9,7 @@ import { AgentFleetItem, AgentFleetWork } from '../model/agent-fleet.model';
 export const STATE_ORDER = [
     AgentState.Failed,
     AgentState.Waiting,
+    AgentState.WaitingOthers,
     AgentState.Working,
     AgentState.Queued,
     AgentState.Idle
@@ -27,6 +28,18 @@ const WAIT_REASONS = new Map<string | null, WorkReason>([
 ]);
 
 const NO_REASON: WorkReason = { reason: null, hint: null };
+
+const PRIVATE_WORK: AgentWorkView = {
+    reason: null,
+    isPrivate: true,
+    number: null,
+    title: '',
+    link: null,
+    stages: [],
+    stage: '',
+    elapsedMs: null,
+    runningSince: null
+};
 
 export abstract class AgentRosterConverter {
     public static toRows(
@@ -77,6 +90,15 @@ export abstract class AgentRosterConverter {
                 WAIT_REASONS.get(work.waitReason) ?? NO_REASON
             )
         );
+        const running = row.working
+            ? toView(row.working, AgentState.Working, NO_REASON)
+            : { ...PRIVATE_WORK, state: AgentState.Working };
+        if (row.isHiddenFailed) {
+            failed.push({ ...PRIVATE_WORK, state: AgentState.Failed });
+        }
+        if (row.isHiddenWaiting) {
+            waiting.push({ ...PRIVATE_WORK, state: AgentState.WaitingOthers });
+        }
         return {
             idUserAgent: row.idUserAgent,
             name,
@@ -87,14 +109,7 @@ export abstract class AgentRosterConverter {
             queueCount: row.queueCount,
             exceptions: [...failed, ...waiting],
             mainExceptions: [...failed.slice(0, 1), ...waiting.slice(0, 1)],
-            working:
-                row.working &&
-                toView(
-                    row.working,
-                    state === AgentState.Working ? null : AgentState.Working,
-                    NO_REASON
-                ),
-            isHiddenWork: row.isBusy && !row.working
+            working: row.isBusy ? running : null
         };
     }
 
@@ -104,9 +119,10 @@ export abstract class AgentRosterConverter {
     ): Omit<AgentWorkView, 'reason'> {
         return {
             number: work.idIssuePublic,
-            title: work.issueTitle ?? work.releaseName ?? '',
+            title: work.issueTitle ?? work.releaseName ?? work.conversationTitle ?? '',
+            untitled: work.idConversation === null ? null : 'AGENT_CHAT.UNTITLED',
             link: this.toLink(work),
-            project: projectNames.get(work.idProject) ?? null,
+            project: (work.idProject !== null && projectNames.get(work.idProject)) || null,
             stages: [],
             stage: work.stage,
             elapsedMs: work.elapsedMs,
@@ -119,14 +135,22 @@ export abstract class AgentRosterConverter {
         if (work.idIssuePublic !== null) {
             return `/project/${work.idProject}/issue/${work.idIssuePublic}`;
         }
+        if (work.idConversation !== null) {
+            return `/agent-chat/${work.idConversation}`;
+        }
         return work.idRelease === null
             ? null
             : `/project/${work.idProject}/release/${work.idRelease}`;
     }
 
+    /** Whom the agent waits for makes no difference, so everybody has the same order. */
+    private static rank(state: AgentState): number {
+        return STATE_ORDER.indexOf(state === AgentState.WaitingOthers ? AgentState.Waiting : state);
+    }
+
     /** Agents without a name go last within their state. */
     private static compare(a: AgentRosterRow, b: AgentRosterRow): number {
-        const byState = STATE_ORDER.indexOf(a.state) - STATE_ORDER.indexOf(b.state);
+        const byState = this.rank(a.state) - this.rank(b.state);
         if (byState !== 0) {
             return byState;
         }

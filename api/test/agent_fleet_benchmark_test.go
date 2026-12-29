@@ -8,19 +8,22 @@ import (
 	"testing"
 	"time"
 
+	"github.com/bitmaster-sk/rurdesk/api/internal/agent"
+	"github.com/bitmaster-sk/rurdesk/api/internal/injector"
+	"github.com/bitmaster-sk/rurdesk/api/internal/issue"
+	"github.com/bitmaster-sk/rurdesk/api/internal/notify/notifytest"
 	"github.com/jackc/pgx/v5"
 	"github.com/stretchr/testify/require"
 )
 
 const (
-	benchmarkFleetAgents = 50
-	benchmarkFleetRuns   = 5000
+	benchmarkFleetAgents  = 50
+	benchmarkFleetRuns    = 5000
+	benchmarkFleetViewers = 50
 )
 
-// BenchmarkAgentFleet reports the p95 of GET /agent/fleet, which should stay below 300 ms.
-func BenchmarkAgentFleet(b *testing.B) {
-	app := Setup(b)
-	token := Token(b, app)
+func seedFleetBenchmark(b *testing.B, app *issue.Application, token string) []int64 {
+	b.Helper()
 	idsProject := make([]int64, 10)
 	for i := range idsProject {
 		idsProject[i] = createProject(b, app, token, fmt.Sprintf("fleet-benchmark-%d", i))
@@ -93,6 +96,20 @@ func BenchmarkAgentFleet(b *testing.B) {
 		WHERE r.id_user_agent = ANY($1)
 	`, idsAgent)
 	exec("ANALYZE")
+	return idsProject
+}
+
+func reportP95(b *testing.B, took []time.Duration) {
+	b.Helper()
+	slices.Sort(took)
+	b.ReportMetric(float64(took[(len(took)-1)*95/100].Microseconds())/1000, "p95-ms")
+}
+
+// BenchmarkAgentFleet reports the p95 of GET /agent/fleet, which should stay below 300 ms.
+func BenchmarkAgentFleet(b *testing.B) {
+	app := Setup(b)
+	token := Token(b, app)
+	seedFleetBenchmark(b, app, token)
 
 	var took []time.Duration
 	for b.Loop() {
@@ -101,6 +118,43 @@ func BenchmarkAgentFleet(b *testing.B) {
 		took = append(took, time.Since(start))
 		require.Equal(b, http.StatusOK, res.StatusCode)
 	}
-	slices.Sort(took)
-	b.ReportMetric(float64(took[(len(took)-1)*95/100].Microseconds())/1000, "p95-ms")
+	reportP95(b, took)
+}
+
+// BenchmarkFleetNotifierTick reports the p95 of a tick that serves benchmarkFleetViewers users, which should
+// stay below 250 ms.
+func BenchmarkFleetNotifierTick(b *testing.B) {
+	app := Setup(b)
+	idsProject := seedFleetBenchmark(b, app, Token(b, app))
+	rows, err := app.Pool.Query(context.Background(), `
+		INSERT INTO users.user (name, email, color_avatar_bg, is_active)
+		SELECT 'benchmark viewer ' || n, 'fleet-viewer-' || n || '@test.sk', '#123456', true
+		FROM generate_series(1, $1::int) n
+		RETURNING id_user
+	`, benchmarkFleetViewers)
+	require.NoError(b, err)
+	idsViewer, err := pgx.CollectRows(rows, pgx.RowTo[int64])
+	require.NoError(b, err)
+	b.Cleanup(func() {
+		_, err := app.Pool.Exec(context.Background(), "DELETE FROM users.user WHERE id_user = ANY($1)", idsViewer)
+		require.NoError(b, err)
+	})
+	_, err = app.Pool.Exec(context.Background(), `
+		INSERT INTO projects.project_user (id_project, id_user, role)
+		SELECT id_project, id_user, 'member' FROM unnest($1::bigint[]) id_project, unnest($2::bigint[]) id_user
+	`, idsProject, idsViewer)
+	require.NoError(b, err)
+	recorder := &notifytest.Recorder{}
+	recorder.Connect(idsViewer...)
+	fleetNotifier := agent.NewFleetNotifier(injector.GetFleetReader(), injector.GetAclService(), recorder)
+	require.NoError(b, fleetNotifier.TickOnce(context.Background()))
+	require.Len(b, recorder.Drain(), benchmarkFleetViewers)
+
+	var took []time.Duration
+	for b.Loop() {
+		start := time.Now()
+		require.NoError(b, fleetNotifier.TickOnce(context.Background()))
+		took = append(took, time.Since(start))
+	}
+	reportP95(b, took)
 }

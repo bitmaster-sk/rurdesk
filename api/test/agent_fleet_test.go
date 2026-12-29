@@ -4,12 +4,14 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"maps"
 	"net/http"
 	"slices"
 	"testing"
 	"time"
 
 	"github.com/bitmaster-sk/rurdesk/api/internal/agent"
+	"github.com/bitmaster-sk/rurdesk/api/internal/extctx"
 	"github.com/bitmaster-sk/rurdesk/api/internal/injector"
 	"github.com/bitmaster-sk/rurdesk/api/internal/issue"
 	"github.com/bitmaster-sk/rurdesk/api/internal/model"
@@ -241,7 +243,7 @@ func (s *AgentFleetSuite) itemWithTimes(token string, idAgent int64) model.Agent
 
 func issueWork(iss model.Issue, stage string) model.AgentFleetWork {
 	return model.AgentFleetWork{
-		IdProject:     iss.IdProject,
+		IdProject:     ptr(iss.IdProject),
 		IdIssuePublic: ptr(iss.IdIssuePublic),
 		IssueTitle:    ptr(iss.Title),
 		Stage:         stage,
@@ -300,19 +302,34 @@ func (s *AgentFleetSuite) TestRunOfAnotherProjectIsWorkingWithoutDetail() {
 	s.Equal(hiddenWorkItem(idAgent), s.item(s.TokenB, idAgent))
 }
 
-func (s *AgentFleetSuite) TestProjectMemberDoesNotSeeAForeignChatRun() {
+func (s *AgentFleetSuite) chatWork(idRun int64, idProject *int64, title string) *model.AgentFleetWork {
+	s.T().Helper()
+	var idConversation int64
+	s.Require().NoError(s.App.Pool.QueryRow(context.Background(),
+		"UPDATE agent.conversation SET title = $2 WHERE id_run = $1 RETURNING id_conversation", idRun, title).Scan(&idConversation))
+	return &model.AgentFleetWork{IdProject: idProject, IdConversation: &idConversation, ConversationTitle: &title, Stage: "chat"}
+}
+
+func (s *AgentFleetSuite) TestOnlyTheOwnerSeesWhichChatTheAgentAnswers() {
 	idAgent := s.newAgent("fleet chat", s.IdProjectA)
-	s.newTask(s.newChat(idAgent, ptr(s.IdProjectA), "in_progress"), idAgent, "chat", "active")
+	idRun := s.newChat(idAgent, ptr(s.IdProjectA), "in_progress")
+	s.newTask(idRun, idAgent, "chat", "active")
+	owned := hiddenWorkItem(idAgent)
+	owned.Working = s.chatWork(idRun, ptr(s.IdProjectA), "fleet private title")
 
 	s.Equal(hiddenWorkItem(idAgent), s.item(s.AdminToken, idAgent))
-	s.Equal(hiddenWorkItem(idAgent), s.item(s.TokenA, idAgent), "the owner sees a busy agent too")
+	s.Equal(owned, s.item(s.TokenA, idAgent))
 }
 
 func (s *AgentFleetSuite) TestChatWithoutAProjectMakesTheAgentBusy() {
 	idAgent := s.newAgent("fleet global chat", s.IdProjectA, s.IdProjectB)
-	s.newTask(s.newChat(idAgent, nil, "in_progress"), idAgent, "chat", "active")
+	idRun := s.newChat(idAgent, nil, "in_progress")
+	s.newTask(idRun, idAgent, "chat", "active")
+	owned := hiddenWorkItem(idAgent)
+	owned.Working = s.chatWork(idRun, nil, "")
 
 	s.Equal(hiddenWorkItem(idAgent), s.item(s.TokenB, idAgent))
+	s.Equal(owned, s.item(s.TokenA, idAgent))
 }
 
 func (s *AgentFleetSuite) TestChatBetweenTurnsIsIdle() {
@@ -348,7 +365,24 @@ func (s *AgentFleetSuite) TestWaitingListsOnlyIssuesOfVisibleProjects() {
 	s.Equal("waiting", itemA.State)
 	s.False(itemA.IsBusy)
 	s.Equal([]model.AgentFleetWork{waitingWork(second, "design", "approval"), waitingWork(first, "design", "approval")}, itemA.Waiting)
+	s.True(itemA.IsHiddenWaiting)
 	s.Equal([]model.AgentFleetWork{waitingWork(foreign, "design", "approval")}, s.item(s.TokenB, idAgent).Waiting)
+}
+
+func (s *AgentFleetSuite) TestHiddenWorkShowsInTheStateWithoutDetail() {
+	waiting := s.newAgent("fleet hidden waiting", s.IdProjectA, s.IdProjectB)
+	s.awaitingApproval(waiting, s.IdProjectA, "fleet secret waiting")
+	failed := s.newAgent("fleet hidden failed", s.IdProjectA, s.IdProjectB)
+	s.failing(failed, s.IdProjectA, "fleet secret failed")
+
+	wantWaiting := idleItem(waiting)
+	wantWaiting.State, wantWaiting.IsHiddenWaiting = "waiting_others", true
+	s.Equal(wantWaiting, s.item(s.TokenB, waiting))
+	wantFailed := idleItem(failed)
+	wantFailed.State, wantFailed.IsHiddenFailed = "failed", true
+	s.Equal(wantFailed, s.item(s.TokenB, failed))
+	s.Equal("waiting", s.item(s.TokenA, waiting).State)
+	s.Equal("failed", s.item(s.TokenA, failed).State)
 }
 
 func (s *AgentFleetSuite) TestQuestionWaitsForAPerson() {
@@ -421,7 +455,7 @@ func (s *AgentFleetSuite) TestReleaseNotesRunNamesTheRelease() {
 		IsBusy:      true,
 		Waiting:     []model.AgentFleetWork{},
 		Failed:      []model.AgentFleetWork{},
-		Working:     &model.AgentFleetWork{IdProject: s.IdProjectA, IdRelease: &idRelease, ReleaseName: ptr("fleet 1.4.0"), Stage: "release_notes"},
+		Working:     &model.AgentFleetWork{IdProject: ptr(s.IdProjectA), IdRelease: &idRelease, ReleaseName: ptr("fleet 1.4.0"), Stage: "release_notes"},
 	}, s.item(s.TokenA, idAgent))
 }
 
@@ -452,6 +486,84 @@ func (s *AgentFleetSuite) TestUserWithoutProjectsGetsAnEmptyList() {
 
 	s.Equal(http.StatusOK, res.StatusCode)
 	s.JSONEq(`[]`, readBody(s.T(), res))
+}
+
+func (s *AgentFleetSuite) TestVisibleProjectsAreThoseOfTheUserTheirTeamsAndAllForAnAdmin() {
+	ctx := context.Background()
+	acl := injector.GetAclService()
+	createUserAsAdmin(s.T(), s.App, s.AdminToken, `{"name":"fleet by team","email":"fleet-by-team@test.sk","password":"kreslo"}`)
+	createUserAsAdmin(s.T(), s.App, s.AdminToken, `{"name":"fleet nowhere","email":"fleet-nowhere@test.sk","password":"kreslo"}`)
+	idByTeam := idOfUser(s.T(), s.App, s.AdminToken, "fleet-by-team@test.sk")
+	var idTeam int64
+	s.Require().NoError(s.App.Pool.QueryRow(ctx,
+		"INSERT INTO users.team (name) VALUES ('fleet visibility team') RETURNING id_team").Scan(&idTeam))
+	defer s.exec("DELETE FROM users.team WHERE id_team = $1", idTeam)
+	s.exec("INSERT INTO users.user_team (id_user, id_team) VALUES ($1, $2)", idByTeam, idTeam)
+	s.exec("INSERT INTO projects.project_team (id_project, id_team) VALUES ($1, $3), ($2, $3)", s.IdProjectA, s.IdProjectB, idTeam)
+	s.addMember(s.IdProjectA, idByTeam)
+	idAdmin := s.idAdmin()
+	idNowhere := idOfUser(s.T(), s.App, s.AdminToken, "fleet-nowhere@test.sk")
+	const idUnknown int64 = 1 << 40
+	var idsEvery []int64
+	s.Require().NoError(s.App.Pool.QueryRow(ctx, "SELECT array_agg(id_project) FROM projects.project").Scan(&idsEvery))
+	wants := map[int64][]int64{
+		s.MemberA.IdUser: {s.IdProjectA},
+		idByTeam:         {s.IdProjectA, s.IdProjectB},
+		idAdmin:          idsEvery,
+		idNowhere:        {},
+		idUnknown:        {},
+	}
+
+	byUser, err := acl.LoadVisibleProjectIdsByUsers(ctx, slices.Collect(maps.Keys(wants)))
+
+	s.Require().NoError(err)
+	for idUser, want := range wants {
+		s.ElementsMatch(want, byUser[idUser])
+		idsProject, err := acl.LoadVisibleProjectIds(ctx, idUser)
+		s.Require().NoError(err)
+		s.NotNil(idsProject)
+		s.ElementsMatch(want, idsProject)
+		projects, err := acl.LoadVisibleProjects(ctx, idUser)
+		s.Require().NoError(err)
+		s.Len(projects, len(want))
+	}
+
+	scoped := extctx.WithRunScope(ctx, extctx.RunScope{IdsProject: []int64{s.IdProjectB}})
+	projects, err := acl.LoadVisibleProjects(scoped, idByTeam)
+	s.Require().NoError(err)
+	s.Require().Len(projects, 1)
+	s.Equal(s.IdProjectB, projects[0].IdProject)
+}
+
+func (s *AgentFleetSuite) TestFleetOfManyViewersMatchesThatOfEachViewer() {
+	ctx := context.Background()
+	shared := s.newAgent("fleet shared", s.IdProjectA, s.IdProjectB)
+	s.newAgent("fleet only a", s.IdProjectA)
+	s.executing(shared, s.IdProjectA, "fleet shared in a")
+	s.awaitingApproval(shared, s.IdProjectB, "fleet shared in b")
+	viewers := []model.RunViewer{
+		{IdUser: s.MemberA.IdUser, IdsProject: []int64{s.IdProjectA}},
+		{IdUser: 1 << 40, IdsProject: []int64{s.IdProjectB}},
+		{IdUser: 1 << 41},
+	}
+
+	fleets, err := injector.GetFleetReader().LoadForViewers(ctx, viewers)
+
+	s.Require().NoError(err)
+	s.Require().Len(fleets, len(viewers))
+	for i, viewer := range viewers {
+		want, err := injector.GetFleetReader().Load(ctx, viewer)
+		s.Require().NoError(err)
+		s.Equal(want, fleets[i])
+	}
+	sharedItem := func(fleet []*model.AgentFleetItem) *model.AgentFleetItem {
+		return fleet[slices.IndexFunc(fleet, func(item *model.AgentFleetItem) bool { return item.IdUserAgent == shared })]
+	}
+	s.Equal("fleet shared in a", *sharedItem(fleets[0]).Working.IssueTitle)
+	s.Empty(sharedItem(fleets[0]).Waiting)
+	s.Nil(sharedItem(fleets[1]).Working)
+	s.Equal("fleet shared in b", *sharedItem(fleets[1]).Waiting[0].IssueTitle)
+	s.Equal([]*model.AgentFleetItem{}, fleets[2])
 }
 
 func (s *AgentFleetSuite) TestRowsAreSortedByAgent() {
@@ -505,12 +617,14 @@ func (s *AgentFleetSuite) TestJsonContract() {
 		"idUserAgent": %d, "state": "waiting", "isBusy": false, "queueCount": 0,
 		"waiting": [{
 			"idProject": %d, "idIssuePublic": %d, "issueTitle": "fleet contract", "idRelease": null, "releaseName": null,
+			"idConversation": null, "conversationTitle": null,
 			"stage": "design", "elapsedMs": 0, "runningSince": null, "isStale": false, "waitReason": "approval"
 		}],
-		"failed": [], "working": null
+		"failed": [], "working": null, "isHiddenWaiting": false, "isHiddenFailed": false
 	}`, idAgent, s.IdProjectA, waiting.IdIssuePublic), rawOf(idAgent))
 	s.JSONEq(fmt.Sprintf(`{
-		"idUserAgent": %d, "state": "idle", "isBusy": false, "queueCount": 0, "waiting": [], "failed": [], "working": null
+		"idUserAgent": %d, "state": "idle", "isBusy": false, "queueCount": 0, "waiting": [], "failed": [], "working": null,
+		"isHiddenWaiting": false, "isHiddenFailed": false
 	}`, idIdle), rawOf(idIdle))
 }
 
@@ -558,7 +672,7 @@ func (s *AgentFleetSuite) TestFailedReleaseNotesCountWhileTheReleaseIsADraft() {
 
 	failed := s.item(s.TokenA, idAgent)
 	s.Equal("failed", failed.State)
-	s.Equal([]model.AgentFleetWork{{IdProject: s.IdProjectA, IdRelease: &idRelease, ReleaseName: ptr("fleet failed notes")}}, failed.Failed)
+	s.Equal([]model.AgentFleetWork{{IdProject: ptr(s.IdProjectA), IdRelease: &idRelease, ReleaseName: ptr("fleet failed notes")}}, failed.Failed)
 
 	idRetry := s.newReleaseRun(idAgent, idRelease, "queued")
 	s.Equal("queued", s.item(s.TokenA, idAgent).State)
@@ -569,7 +683,7 @@ func (s *AgentFleetSuite) TestFailedReleaseNotesCountWhileTheReleaseIsADraft() {
 	s.Equal(idleItem(idAgent), s.item(s.TokenA, idAgent))
 }
 
-func (s *AgentFleetSuite) TestQueueCountsOnlyRunsOfVisibleProjects() {
+func (s *AgentFleetSuite) TestQueueCountsTheRunsOfAllProjects() {
 	idAgent := s.newAgent("fleet queue", s.IdProjectA, s.IdProjectB)
 	s.executing(idAgent, s.IdProjectA, "fleet runs")
 	s.newIssueRun(idAgent, s.newIssue(s.IdProjectA, idAgent, "fleet queued"), "queued")
@@ -580,7 +694,7 @@ func (s *AgentFleetSuite) TestQueueCountsOnlyRunsOfVisibleProjects() {
 	itemA := s.item(s.TokenA, idAgent)
 	s.Equal("working", itemA.State)
 	s.Equal(1, itemA.QueueCount)
-	s.Equal(0, s.item(s.TokenB, idAgent).QueueCount)
+	s.Equal(1, s.item(s.TokenB, idAgent).QueueCount)
 }
 
 func (s *AgentFleetSuite) TestRunBetweenTwoStagesIsQueued() {

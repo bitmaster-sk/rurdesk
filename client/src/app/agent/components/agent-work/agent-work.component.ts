@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, effect, inject, input } from '@angular/core';
 import { DurationFormatter } from 'src/app/shared/duration/duration.formatter';
+import { AgentState } from '../../constants/agent-state.enum';
 import { AgentWorkView } from '../../entity/agent-work.entity';
 import { STAGE_LABELS } from '../../model/agent-stage.enum';
 import { AgentClock } from '../../service/agent-clock.service';
@@ -16,6 +17,8 @@ export class AgentWorkComponent {
 
     private readonly clock = inject(AgentClock);
     private readonly isRunning = computed(() => !!this.work()?.runningSince);
+
+    protected readonly AgentState = AgentState;
 
     protected readonly stageLabel = computed(() => {
         const stage = this.work()?.stage ?? '';

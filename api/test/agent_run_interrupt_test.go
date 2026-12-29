@@ -69,7 +69,7 @@ func TestHeartbeatSweepFailsAnIssueRun(t *testing.T) {
 		`UPDATE agent.task SET last_heartbeat_at = now() - interval '11 minutes' WHERE id_task = $1`, task.IdTask)
 	require.NoError(t, err)
 
-	injector.GetSweep().HeartbeatSweepOnce(context.Background())
+	injector.GetHeartbeatSweep().TickOnce(context.Background())
 
 	failed := fx.reloadRun(t, run.IdRun)
 	require.Equal(t, constants.PhaseFailed, failed.Phase)

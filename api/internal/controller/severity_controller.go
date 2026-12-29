@@ -38,21 +38,16 @@ func (sc *SeverityController) GetSeverities(c *gin.Context) {
 	ctx := c.Request.Context()
 	user, _ := extctx.GetUser(ctx)
 
-	projects, err := sc.acl.LoadVisibleProjects(ctx, user.IdUser)
+	idsProject, err := sc.acl.LoadVisibleProjectIds(ctx, user.IdUser)
 	if err != nil {
 		_ = c.Error(err)
 		c.Status(http.StatusInternalServerError)
 		return
 	}
-	if len(projects) == 0 {
+	if len(idsProject) == 0 {
 		c.JSON(http.StatusOK, []*model.Severity{})
 		return
 	}
-	idsProject := make([]int64, len(projects))
-	for i, p := range projects {
-		idsProject[i] = p.IdProject
-	}
-
 	severities, err := sc.severityRepo.LoadSeverities(ctx, idsProject)
 	if err != nil {
 		_ = c.Error(err)

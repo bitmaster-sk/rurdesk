@@ -36,24 +36,8 @@
     }
 }
 
-.agents__hidden-work {
-    display: flex;
-    align-items: center;
-    gap: 0.5rem;
-    color: var(--ui-color-text-muted);
-    font-size: var(--font-size-s);
-}
-
-.agents__private {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.25rem;
-    padding: 0;
-    border: 0;
-    background: none;
-    color: inherit;
-    font: inherit;
-    cursor: help;
+app-agent-work + app-agent-work {
+    margin-top: var(--ui-space);
 }
 
 @media (min-width: 769px) {
@@ -109,8 +93,7 @@
     }
 
     // The touch area reaches into the gaps around the text.
-    .agents__toggle,
-    .agents__private {
+    .agents__toggle {
         min-height: 44px;
         margin-block: calc(-1 * var(--ui-space));
     }
