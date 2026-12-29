@@ -1480,7 +1480,7 @@ describe('AgentChatPage (browser)', () => {
         const host = render();
         const list = host.querySelector<HTMLElement>('.agent-chat-list')!;
 
-        expect(list.getBoundingClientRect().width).toBe(16 * 16);
+        expect(list.getBoundingClientRect().width).toBe(22 * 16);
     });
 
     function rowOf(element: Element): HTMLElement {
@@ -1846,7 +1846,7 @@ describe('AgentChatPage (browser)', () => {
 
             const list = host.querySelector<HTMLElement>('.agent-chat-list')!;
             const main = host.querySelector<HTMLElement>('.agent-chat-main')!;
-            expect(list.getBoundingClientRect().width).toBe(16 * 16);
+            expect(list.getBoundingClientRect().width).toBe(22 * 16);
             expect(main.getBoundingClientRect().left).toBe(list.getBoundingClientRect().right);
         });
     });
