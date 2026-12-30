@@ -289,6 +289,21 @@ describe('ReportViewConverter', () => {
             });
         });
 
+        it('says whether the data of a block are on their way', () => {
+            const pending = (isLoading: boolean) =>
+                ReportViewConverter.toPending(block(), isLoading, context).body;
+            expect(pending(true)).toEqual({ kind: 'loading' });
+            expect(pending(false)).toEqual({ kind: 'empty', text: en.REPORT.BLOCK.NO_RESULT });
+        });
+
+        it('needs no data for a text', () => {
+            const text = block({ type: 'text', text: 'a', query: undefined });
+            expect(ReportViewConverter.toPending(text, true, context).body).toEqual({
+                kind: 'text',
+                text: 'a'
+            });
+        });
+
         it('needs no result for a text', () => {
             expect(view(block({ type: 'text', text: 'a\nb', query: undefined })).body).toEqual({
                 kind: 'text',

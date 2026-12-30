@@ -5,6 +5,8 @@ import { I18nService } from 'src/app/shared/i18n/i18n.service';
 import { ReportApi } from '../api/report.api.service';
 import { ReportStarterConverter } from '../converter/report-starter.converter';
 
+export type ReportContent = 'empty' | 'starter';
+
 @Injectable({ providedIn: 'root' })
 export class ReportCreateService {
     private readonly api = inject(ReportApi);
@@ -14,23 +16,29 @@ export class ReportCreateService {
     private readonly _isBusy = signal(false);
     public readonly isBusy = this._isBusy.asReadonly();
 
-    /** Saves a private report with the starting content and opens it. */
-    public create(idProject: number): void {
+    /** Saves a private report and opens it; an empty one opens to be edited. */
+    public create(idProject: number, content: ReportContent): void {
         if (this._isBusy()) {
             return;
         }
         this._isBusy.set(true);
+        const isEmpty = content === 'empty';
         this.api
             .insert$({
                 idProject,
                 name: this.i18n.instant('REPORT.NEW_NAME'),
                 isShared: false,
-                definition: ReportStarterConverter.toDefinition(key => this.i18n.instant(key))
+                definition: isEmpty
+                    ? ReportStarterConverter.toEmpty()
+                    : ReportStarterConverter.toDefinition(key => this.i18n.instant(key))
             })
             .pipe(finalize(() => this._isBusy.set(false)))
             .subscribe({
                 next: ({ idReport }) =>
-                    void this.router.navigate(['/project', idProject, 'report', idReport]),
+                    void this.router.navigate(
+                        ['/project', idProject, 'report', idReport],
+                        isEmpty ? { queryParams: { edit: true } } : {}
+                    ),
                 error: () => {}
             });
     }

@@ -5,6 +5,7 @@ import { RequestContext } from 'src/app/core/request-context';
 import {
     CreateReportReq,
     Report,
+    ReportCatalog,
     ReportDefinition,
     ReportOptionControl,
     ReportOptions,
@@ -30,6 +31,12 @@ export class ReportApi {
 
     public loadOne$(idReport: number): Observable<Report> {
         return this.http.get<Report>(`${URL}/${idReport}`, {
+            context: RequestContext.disableErrorToast()
+        });
+    }
+
+    public loadCatalog$(): Observable<ReportCatalog> {
+        return this.http.get<ReportCatalog>(`${URL}/catalog`, {
             context: RequestContext.disableErrorToast()
         });
     }

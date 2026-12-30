@@ -16,6 +16,8 @@ const COLUMNS = 12;
 })
 export class ReportBlockComponent {
     public readonly view = input.required<ReportBlockView>();
+    /** Whether controls are projected next to the title. */
+    public readonly hasTools = input<boolean>(false);
 
     protected readonly chart = computed(() => {
         const { body, width } = this.view();

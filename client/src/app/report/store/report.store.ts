@@ -1,21 +1,37 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { DestroyRef, Injectable, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { EMPTY, Observable, Subject, throwError } from 'rxjs';
-import { catchError, switchMap, takeUntil, tap } from 'rxjs/operators';
+import { EMPTY, Observable, Subject, defer, forkJoin, of, throwError } from 'rxjs';
+import { catchError, finalize, map, switchMap, takeUntil, tap } from 'rxjs/operators';
+import { RequestContext } from 'src/app/core/request-context';
+import { SprintApi } from 'src/app/issue/api/sprint.api.service';
 import { ApiError } from 'src/app/shared/model/api-error.model';
 import { ReportApi } from '../api/report.api.service';
+import { ReportDefinitionConverter } from '../converter/report-definition.converter';
 import { ReportFilterConverter } from '../converter/report-filter.converter';
 import {
     Report,
+    ReportDefinition,
     ReportFilterValue,
     ReportFilterValues,
     ReportOptionControl,
     ReportOptions,
     ReportResult
 } from '../model/report.model';
+import { ReportCatalogStore } from './report-catalog.store';
 
 const MAX_SAVE_RETRIES = 2;
+/** The controls every condition takes its values from. */
+const EDIT_CONTROLS: ReportOptionControl[] = [
+    'users',
+    'states',
+    'severities',
+    'issueTypes',
+    'tags'
+];
+
+/** `conflict`: somebody else changed the content; `gone`: there is nothing to save to. */
+export type ReportSaveOutcome = 'saved' | 'conflict' | 'gone';
 
 export interface ReportData {
     results: ReportResult[];
@@ -38,6 +54,8 @@ interface Address {
 @Injectable()
 export class ReportStore {
     private readonly api = inject(ReportApi);
+    private readonly sprintApi = inject(SprintApi);
+    private readonly catalogStore = inject(ReportCatalogStore);
     private readonly destroyRef = inject(DestroyRef);
 
     private readonly _report = signal<Report | null>(null);
@@ -50,7 +68,28 @@ export class ReportStore {
     private readonly _options = signal<ReportOptions | null>(null);
     private readonly _haveOptionsFailed = signal(false);
 
+    private readonly _draft = signal<ReportDefinition | null>(null);
+    private readonly _isStartingEdit = signal(false);
+    private readonly _hasEditFailed = signal(false);
+    private readonly _isSaving = signal(false);
+
+    /** The report as it is saved. */
     public readonly report = this._report.asReadonly();
+    public readonly catalog = this.catalogStore.catalog;
+    /** What the page shows: the edited content, otherwise the saved one. */
+    public readonly definition = computed(
+        () => this._draft() ?? this._report()?.definition ?? null
+    );
+    public readonly isEditing = computed(() => this._draft() !== null);
+    public readonly isStartingEdit = this._isStartingEdit.asReadonly();
+    public readonly hasEditFailed = this._hasEditFailed.asReadonly();
+    public readonly isSaving = this._isSaving.asReadonly();
+    /** The edited content differs from the saved one. */
+    public readonly isChanged = computed(() => {
+        const draft = this._draft();
+        const report = this._report();
+        return !!draft && !!report && !ReportDefinitionConverter.isSame(draft, report.definition);
+    });
     /** The report does not exist, or the user may not see it. */
     public readonly isMissing = this._isMissing.asReadonly();
     public readonly hasLoadFailed = this._hasLoadFailed.asReadonly();
@@ -65,20 +104,33 @@ export class ReportStore {
 
     private address: Address | null = null;
     private readonly address$ = new Subject<Address>();
-    /** `null` only cancels the running request. */
-    private readonly query$ = new Subject<Report | null>();
-    private readonly options$ = new Subject<Report | null>();
+    /** `false` only cancels the running request. */
+    private readonly query$ = new Subject<boolean>();
+    private readonly options$ = new Subject<boolean>();
+    private readonly editStart$ = new Subject<boolean>();
+    private isPaused = false;
+    private isQueryPending = false;
+    /** The newer report a save ran into. */
+    private latest: Report | null = null;
+    /** The last save found no report. */
+    private isGone = false;
 
     public constructor() {
         this.query$
             .pipe(
-                switchMap(report => (report ? this.runQuery$(report) : EMPTY)),
+                switchMap(isWanted => (isWanted ? this.runQuery$() : EMPTY)),
                 takeUntilDestroyed()
             )
             .subscribe();
         this.options$
             .pipe(
-                switchMap(report => (report ? this.runOptions$(report) : EMPTY)),
+                switchMap(isWanted => (isWanted ? this.runOptions$() : EMPTY)),
+                takeUntilDestroyed()
+            )
+            .subscribe();
+        this.editStart$
+            .pipe(
+                switchMap(isWanted => (isWanted ? this.runEditStart$() : EMPTY)),
                 takeUntilDestroyed()
             )
             .subscribe();
@@ -91,8 +143,16 @@ export class ReportStore {
     }
 
     public load(idProject: number, idReport: number, filters: string | null): void {
-        this.query$.next(null);
-        this.options$.next(null);
+        this.query$.next(false);
+        this.options$.next(false);
+        this.editStart$.next(false);
+        this.isPaused = false;
+        this.isQueryPending = false;
+        this.latest = null;
+        this.isGone = false;
+        this._draft.set(null);
+        this._isStartingEdit.set(false);
+        this._hasEditFailed.set(false);
         this._report.set(null);
         this._chosen.set({});
         this._data.set(null);
@@ -108,9 +168,8 @@ export class ReportStore {
 
     /** Repeats what failed: the report, or only its data. */
     public retry(): void {
-        const report = this._report();
-        if (report) {
-            this.query$.next(report);
+        if (this._report()) {
+            this.requestQuery();
         } else if (this.address) {
             const { idProject, idReport, filters } = this.address;
             this.load(idProject, idReport, filters);
@@ -118,7 +177,7 @@ export class ReportStore {
     }
 
     public loadOptions(): void {
-        this.options$.next(this._report());
+        this.options$.next(this._report() !== null);
     }
 
     public setFilter(id: string, value: ReportFilterValue | null): void {
@@ -130,13 +189,84 @@ export class ReportStore {
         this.choose({});
     }
 
+    /** Opens the content of the report for changes once it is known what they can be. */
+    public startEdit(): void {
+        if (this._report() && !this.isEditing()) {
+            this.editStart$.next(true);
+        }
+    }
+
+    /** Takes over a change of the edited content; without `Save` it stays on the page only. */
+    public edit(definition: ReportDefinition): void {
+        const previous = this._draft();
+        const catalog = this.catalog();
+        if (!previous || !catalog || this._isSaving()) {
+            return;
+        }
+        this._draft.set(ReportDefinitionConverter.toValid(definition, catalog));
+        this.onReplaced(previous);
+    }
+
+    /** Returns to the saved content, the newer one when a save ran into it. */
+    public cancelEdit(): void {
+        const previous = this._draft();
+        if (!previous || this._isSaving()) {
+            return;
+        }
+        this._draft.set(null);
+        if (this.isGone) {
+            this.query$.next(false);
+            this._report.set(null);
+            this._isMissing.set(true);
+            return;
+        }
+        if (this.latest) {
+            this._report.set(this.latest);
+            this.latest = null;
+            this.options$.next(true);
+        }
+        this.onReplaced(previous);
+    }
+
+    /** Drops the edit of a page that is about to close. */
+    public discardEdit(): void {
+        this.query$.next(false);
+        this._draft.set(null);
+    }
+
+    /** Leaves the server to another request; what the page asks for meanwhile waits. */
+    public pauseQuery(): void {
+        this.isPaused = true;
+        if (this._isLoading()) {
+            this.isQueryPending = true;
+            this.query$.next(false);
+        }
+    }
+
+    public resumeQuery(): void {
+        this.isPaused = false;
+        if (this.isQueryPending) {
+            this.requestQuery();
+        }
+    }
+
+    /** Saves the edited content and ends the edit. Opening another report ends the save. */
+    public saveEdit$(): Observable<ReportSaveOutcome> {
+        return this.runSave$(this._report());
+    }
+
+    /** Saves over the newer report the last save ran into. */
+    public overwrite$(): Observable<ReportSaveOutcome> {
+        return this.runSave$(this.latest);
+    }
+
     /** Takes over the saved report, whose definition somebody else may have changed. */
     public setReport(report: Report): void {
         const definition = JSON.stringify(this._report()?.definition);
         this.adopt(report);
         if (JSON.stringify(report.definition) !== definition) {
-            this.options$.next(report);
-            this.query$.next(report);
+            this.options$.next(true);
+            this.requestQuery();
         }
     }
 
@@ -145,6 +275,116 @@ export class ReportStore {
         return this.trySave$(MAX_SAVE_RETRIES).pipe(
             takeUntil(this.address$),
             takeUntilDestroyed(this.destroyRef)
+        );
+    }
+
+    private runSave$(target: Report | null): Observable<ReportSaveOutcome> {
+        const draft = this._draft();
+        if (!target || !draft || this._isSaving()) {
+            return EMPTY;
+        }
+        return defer(() => {
+            this._isSaving.set(true);
+            return this.trySaveEdit$(target, draft, MAX_SAVE_RETRIES);
+        }).pipe(
+            takeUntil(this.address$),
+            takeUntilDestroyed(this.destroyRef),
+            finalize(() => this._isSaving.set(false))
+        );
+    }
+
+    private trySaveEdit$(
+        target: Report,
+        draft: ReportDefinition,
+        retries: number
+    ): Observable<ReportSaveOutcome> {
+        return this.api.updateDefinition$(target, draft).pipe(
+            map((saved): ReportSaveOutcome => {
+                this._report.set(saved);
+                this._draft.set(null);
+                this.latest = null;
+                this.isGone = false;
+                this.onReplaced(draft);
+                return 'saved';
+            }),
+            catchError((error: HttpErrorResponse) =>
+                ApiError.bodyOf(error)?.code === 'REPORT_CHANGED'
+                    ? this.resolveConflict$(target, draft, retries)
+                    : throwError(() => error)
+            ),
+            catchError((error: HttpErrorResponse) => {
+                if (error.status !== 404) {
+                    return throwError(() => error);
+                }
+                this.isGone = true;
+                return of('gone' as const);
+            })
+        );
+    }
+
+    /** Saves again over a newer report whose content is still the one the edit began with. */
+    private resolveConflict$(
+        { idReport }: Report,
+        draft: ReportDefinition,
+        retries: number
+    ): Observable<ReportSaveOutcome> {
+        return this.api.loadOne$(idReport).pipe(
+            switchMap(latest => {
+                const base = this._report()?.definition;
+                const isUntouched =
+                    !!base && ReportDefinitionConverter.isSame(latest.definition, base);
+                if (isUntouched && retries > 0) {
+                    return this.trySaveEdit$(latest, draft, retries - 1);
+                }
+                this.latest = latest;
+                this.isGone = false;
+                return of('conflict' as const);
+            })
+        );
+    }
+
+    /** Keeps the choices, the results and the request that still fit the shown content. */
+    private onReplaced(previous: ReportDefinition): void {
+        const next = this.definition();
+        if (!next) {
+            return;
+        }
+        const chosen = ReportDefinitionConverter.toValidValues(next, this._chosen());
+        this._chosen.set(ReportFilterConverter.toChosen(next, chosen));
+        this._data.update(
+            data =>
+                data && {
+                    ...data,
+                    results: ReportDefinitionConverter.keepResults(data.results, previous, next)
+                }
+        );
+        const hasFailed = !this.isEditing() && this._queryError() !== null;
+        if (hasFailed || !ReportDefinitionConverter.isSameData(previous, next)) {
+            this.requestQuery();
+        }
+    }
+
+    private requestQuery(): void {
+        this.isQueryPending = this.isPaused;
+        if (!this.isPaused) {
+            this.query$.next(true);
+        }
+    }
+
+    private runEditStart$(): Observable<unknown> {
+        this._isStartingEdit.set(true);
+        this._hasEditFailed.set(false);
+        return this.catalogStore.load$().pipe(
+            tap(() => {
+                this._isStartingEdit.set(false);
+                this._draft.set(this._report()?.definition ?? null);
+                this.options$.next(true);
+            }),
+            catchError(() => {
+                this._isStartingEdit.set(false);
+                this._hasEditFailed.set(true);
+                return EMPTY;
+            })
         );
     }
 
@@ -170,8 +410,8 @@ export class ReportStore {
             tap(report => {
                 this._report.set(report);
                 this._chosen.set(ReportFilterConverter.toChosen(report.definition, this._chosen()));
-                this.options$.next(report);
-                this.query$.next(report);
+                this.options$.next(true);
+                this.requestQuery();
             }),
             catchError((error: HttpErrorResponse) => {
                 if (error.status !== 404) {
@@ -193,12 +433,12 @@ export class ReportStore {
     }
 
     private choose(values: ReportFilterValues): void {
-        const report = this._report();
-        if (!report) {
+        const definition = this.definition();
+        if (!definition) {
             return;
         }
-        this._chosen.set(ReportFilterConverter.toChosen(report.definition, values));
-        this.query$.next(report);
+        this._chosen.set(ReportFilterConverter.toChosen(definition, values));
+        this.requestQuery();
     }
 
     private runLoad$({ idProject, idReport, filters }: Address): Observable<unknown> {
@@ -214,8 +454,8 @@ export class ReportStore {
                 }
                 this._report.set(report);
                 this._chosen.set(ReportFilterConverter.fromParam(report.definition, filters));
-                this.options$.next(report);
-                this.query$.next(report);
+                this.options$.next(true);
+                this.requestQuery();
             }),
             catchError((error: HttpErrorResponse) => {
                 (error.status === 404 ? this._isMissing : this._hasLoadFailed).set(true);
@@ -224,13 +464,18 @@ export class ReportStore {
         );
     }
 
-    private runQuery$(report: Report): Observable<unknown> {
+    private runQuery$(): Observable<unknown> {
+        const report = this._report();
+        const definition = this.definition();
+        if (!report || !definition) {
+            return EMPTY;
+        }
         this._isLoading.set(true);
         this._queryError.set(null);
         return this.api
             .query$({
                 idReport: report.idReport,
-                definition: report.definition,
+                definition,
                 filterValues: this._chosen(),
                 tz: Intl.DateTimeFormat().resolvedOptions().timeZone
             })
@@ -248,6 +493,10 @@ export class ReportStore {
     }
 
     private onQueryFailed(error: HttpErrorResponse): void {
+        if (error.status === 404 && this.isEditing()) {
+            this._queryError.set({ key: 'REPORT.EDIT.GONE', isRejected: false });
+            return;
+        }
         if (error.status === 404) {
             this._report.set(null);
             this._isMissing.set(true);
@@ -260,21 +509,56 @@ export class ReportStore {
         });
     }
 
-    private runOptions$({ idReport, definition }: Report): Observable<unknown> {
+    private runOptions$(): Observable<unknown> {
+        const report = this._report();
+        const definition = this.definition();
+        if (!report || !definition) {
+            return EMPTY;
+        }
         this._haveOptionsFailed.set(false);
-        const controls = definition.filters
-            .map(filter => filter.control)
-            .filter((control): control is ReportOptionControl => control !== 'dateRange');
-        if (controls.length === 0) {
+        const isEditing = this.isEditing();
+        const controls = isEditing
+            ? [...EDIT_CONTROLS, ...ReportStore.projectsControl(definition)]
+            : definition.filters
+                  .map(filter => filter.control)
+                  .filter((control): control is ReportOptionControl => control !== 'dateRange');
+        const requests: Observable<ReportOptions>[] = [];
+        if (controls.length > 0) {
+            requests.push(this.api.loadOptions$(report.idReport, [...new Set(controls)]));
+        }
+        if (isEditing) {
+            requests.push(this.loadSprints$(report));
+        }
+        if (requests.length === 0) {
             this._options.set({});
             return EMPTY;
         }
-        return this.api.loadOptions$(idReport, [...new Set(controls)]).pipe(
-            tap(options => this._options.set(options)),
-            catchError(() => {
-                this._haveOptionsFailed.set(true);
-                return EMPTY;
-            })
+        return forkJoin(
+            requests.map(request$ =>
+                request$.pipe(
+                    tap(options => this._options.update(known => ({ ...known, ...options }))),
+                    catchError(() => {
+                        this._haveOptionsFailed.set(true);
+                        return of(null);
+                    })
+                )
+            )
         );
+    }
+
+    private loadSprints$({ idProject }: Report): Observable<ReportOptions> {
+        return this.sprintApi.loadByProject$(idProject, RequestContext.disableErrorToast()).pipe(
+            map(sprints => ({
+                sprints: [...new Set(sprints.map(({ name }) => name))].map(name => ({ name }))
+            }))
+        );
+    }
+
+    /** Projects are not offered, but a report that already uses them shows their names. */
+    private static projectsControl({ filters, blocks }: ReportDefinition): ReportOptionControl[] {
+        const isUsed =
+            filters.some(({ control }) => control === 'projects') ||
+            blocks.some(({ query }) => 'projects' in (query?.where ?? {}));
+        return isUsed ? ['projects'] : [];
     }
 }

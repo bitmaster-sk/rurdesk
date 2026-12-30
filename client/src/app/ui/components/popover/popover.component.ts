@@ -233,6 +233,8 @@ export class UiPopoverComponent implements OnDestroy {
         const pane = target.closest('.cdk-overlay-pane');
         // A drawer stays open beside the popover, so a tap in it is a tap on the page.
         if (!pane || pane.classList.contains('ui-drawer-pane')) return false;
+        // The pane that holds the trigger lies under the popover, not above it.
+        if (this.originEl && pane.contains(this.originEl)) return false;
         return pane !== this.overlayRef?.overlayElement;
     }
 

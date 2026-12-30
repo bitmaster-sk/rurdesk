@@ -1,0 +1,336 @@
+<ui-dialog
+    width="64rem"
+    [visible]="true"
+    [header]="
+        (isNew() ? 'REPORT.BLOCK_FORM.TITLE_NEW' : 'REPORT.BLOCK_FORM.TITLE_EDIT') | translate
+    "
+    (hide)="closed.emit()"
+>
+    <div class="grid gap-6 md:grid-cols-2">
+        <div class="flex min-w-0 flex-col gap-4">
+            <div class="ui-field mb-0!">
+                <label for="report-block-type">{{ 'REPORT.BLOCK_FORM.TYPE' | translate }}</label>
+                <ui-select
+                    inputId="report-block-type"
+                    optionLabel="label"
+                    optionValue="value"
+                    [options]="types()"
+                    [ngModel]="draft().type"
+                    (ngModelChange)="onType($event)"
+                />
+            </div>
+            <div class="ui-field mb-0!">
+                <label for="report-block-title" [class.required]="!!draft().query">
+                    {{ 'REPORT.BLOCK_FORM.NAME' | translate }}
+                </label>
+                <input
+                    id="report-block-title"
+                    #titleField
+                    uiInput
+                    type="text"
+                    class="w-full"
+                    [attr.maxlength]="maxTitleLength"
+                    [value]="draft().title ?? ''"
+                    (input)="onTitle(titleField.value)"
+                    (blur)="isTitleTouched.set(true)"
+                />
+                @if (isTitleTouched() && errors().includes('title')) {
+                    <small class="ui-field-hint--error">
+                        {{ 'REPORT.BLOCK_FORM.NAME_INVALID' | translate }}
+                    </small>
+                }
+            </div>
+            <div class="ui-field mb-0!">
+                <label for="report-block-width">{{ 'REPORT.BLOCK_FORM.WIDTH' | translate }}</label>
+                <ui-select
+                    inputId="report-block-width"
+                    optionLabel="label"
+                    optionValue="value"
+                    [options]="widths()"
+                    [ngModel]="draft().w"
+                    (ngModelChange)="onWidth($event)"
+                />
+            </div>
+            @if (draft().query; as query) {
+                <div class="grid gap-4 sm:grid-cols-2">
+                    <div class="ui-field mb-0!">
+                        <label for="report-block-entity">
+                            {{ 'REPORT.BLOCK_FORM.ENTITY' | translate }}
+                        </label>
+                        <ui-select
+                            inputId="report-block-entity"
+                            optionLabel="label"
+                            optionValue="value"
+                            [options]="entities()"
+                            [ngModel]="query.entity"
+                            (ngModelChange)="onEntity($event)"
+                        />
+                    </div>
+                    <div class="ui-field mb-0!">
+                        <label for="report-block-measure">
+                            {{ 'REPORT.BLOCK_FORM.MEASURE' | translate }}
+                        </label>
+                        <ui-select
+                            inputId="report-block-measure"
+                            optionLabel="label"
+                            optionValue="value"
+                            [options]="measures()"
+                            [ngModel]="measure()"
+                            (ngModelChange)="onMeasure($event)"
+                        />
+                    </div>
+                    @for (group of groups(); track group.index) {
+                        <div class="ui-field mb-0!">
+                            <label [for]="'report-block-group-' + group.index">
+                                {{
+                                    (group.index === 0
+                                        ? 'REPORT.BLOCK_FORM.GROUP'
+                                        : 'REPORT.BLOCK_FORM.GROUP_SECOND'
+                                    ) | translate
+                                }}
+                            </label>
+                            <ui-select
+                                optionLabel="label"
+                                optionValue="value"
+                                [inputId]="'report-block-group-' + group.index"
+                                [options]="group.choices"
+                                [showClear]="group.isOptional"
+                                [placeholder]="'REPORT.BLOCK_FORM.GROUP_NONE' | translate"
+                                [ngModel]="group.field"
+                                (ngModelChange)="onGroup(group.index, $event)"
+                            />
+                        </div>
+                        @if (group.buckets.length > 0) {
+                            <div class="ui-field mb-0!">
+                                <label for="report-block-bucket">
+                                    {{ 'REPORT.BLOCK_FORM.BUCKET' | translate }}
+                                </label>
+                                <ui-select
+                                    inputId="report-block-bucket"
+                                    optionLabel="label"
+                                    optionValue="value"
+                                    [options]="group.buckets"
+                                    [ngModel]="group.bucket"
+                                    (ngModelChange)="onBucket($event)"
+                                />
+                            </div>
+                        }
+                    }
+                    @if (hasLimit()) {
+                        <div class="ui-field mb-0!">
+                            <label for="report-block-limit">
+                                {{ 'REPORT.BLOCK_FORM.LIMIT' | translate }}
+                            </label>
+                            <input
+                                id="report-block-limit"
+                                #limitField
+                                uiInput
+                                type="text"
+                                inputmode="numeric"
+                                class="w-full"
+                                [value]="limit()"
+                                (input)="onLimit(limitField.value)"
+                            />
+                            @if (errors().includes('limit')) {
+                                <small class="ui-field-hint--error">
+                                    {{
+                                        'REPORT.BLOCK_FORM.LIMIT_INVALID'
+                                            | translate: { count: catalog().limits.groups }
+                                    }}
+                                </small>
+                            }
+                        </div>
+                        <div class="ui-field mb-0!">
+                            <label for="report-block-order">
+                                {{ 'REPORT.BLOCK_FORM.ORDER' | translate }}
+                            </label>
+                            <ui-select
+                                inputId="report-block-order"
+                                optionLabel="label"
+                                optionValue="value"
+                                [options]="orders()"
+                                [ngModel]="order()"
+                                (ngModelChange)="onOrder($event)"
+                            />
+                        </div>
+                    }
+                </div>
+
+                <section class="flex flex-col gap-3" data-testid="report-block-conditions">
+                    <div>
+                        <h3 class="m-0 text-base font-semibold">
+                            {{ 'REPORT.BLOCK_FORM.CONDITIONS' | translate }}
+                        </h3>
+                        <p class="m-0 text-sm ui-color-text-muted">
+                            {{ 'REPORT.BLOCK_FORM.CONDITIONS_HINT' | translate }}
+                        </p>
+                    </div>
+                    @for (condition of conditions(); track condition.key) {
+                        <div class="ui-field mb-0!">
+                            <label [for]="'report-condition-' + condition.key">
+                                {{ condition.name }}
+                            </label>
+                            <div class="flex items-center gap-2">
+                                <div class="min-w-0 flex-1">
+                                    @if (condition.kind; as kind) {
+                                        <app-report-value-input
+                                            [inputId]="'report-condition-' + condition.key"
+                                            [kind]="kind"
+                                            [source]="condition.source"
+                                            [value]="condition.value"
+                                            [isNullable]="condition.isNullable"
+                                            [options]="options()"
+                                            [placeholder]="'REPORT.BLOCK_FORM.CHOOSE' | translate"
+                                            (changed)="onCondition(condition.key, $event)"
+                                        />
+                                    } @else {
+                                        <span class="text-sm ui-color-text-muted">
+                                            {{ 'REPORT.BLOCK_FORM.CONDITION_UNKNOWN' | translate }}
+                                        </span>
+                                    }
+                                </div>
+                                <ui-button
+                                    size="small"
+                                    severity="secondary"
+                                    variant="text"
+                                    [attr.data-testid]="'report-condition-remove-' + condition.key"
+                                    [isIconOnly]="true"
+                                    [ariaLabel]="
+                                        'REPORT.BLOCK_FORM.CONDITION_REMOVE'
+                                            | translate: { name: condition.name }
+                                    "
+                                    (click)="onCondition(condition.key, undefined)"
+                                >
+                                    <tabler-icon icon="trash" [size]="16" />
+                                </ui-button>
+                            </div>
+                            @if (condition.isInvalid) {
+                                <small class="ui-field-hint--error">
+                                    {{
+                                        (condition.kind === 'period'
+                                            ? 'REPORT.BLOCK_FORM.CONDITION_PERIOD_INVALID'
+                                            : 'REPORT.BLOCK_FORM.CONDITION_INVALID'
+                                        ) | translate: { count: catalog().limits.values }
+                                    }}
+                                </small>
+                            }
+                        </div>
+                    }
+                    @if (newConditions().length > 0) {
+                        <div>
+                            <ui-button
+                                data-testid="report-condition-add"
+                                size="small"
+                                severity="secondary"
+                                [label]="'REPORT.BLOCK_FORM.CONDITION_ADD' | translate"
+                                (click)="conditionMenu.toggle($event)"
+                            >
+                                <tabler-icon icon="plus" [size]="16" />
+                            </ui-button>
+                            <ui-menu #conditionMenu [model]="newConditions()" />
+                        </div>
+                    }
+                </section>
+
+                @if (exceptions().length > 0) {
+                    <section class="flex flex-col gap-3">
+                        <h3 class="m-0 text-base font-semibold">
+                            {{ 'REPORT.BLOCK_FORM.EXCEPTIONS' | translate }}
+                        </h3>
+                        @for (exception of exceptions(); track exception.id) {
+                            <div class="ui-field mb-0!">
+                                <label [for]="'report-exception-' + exception.id">
+                                    {{ exception.label }}
+                                </label>
+                                <ui-select
+                                    optionLabel="label"
+                                    optionValue="value"
+                                    [inputId]="'report-exception-' + exception.id"
+                                    [options]="exception.choices"
+                                    [ngModel]="exception.value"
+                                    (ngModelChange)="onException(exception.id, $event)"
+                                />
+                            </div>
+                        }
+                    </section>
+                }
+                @if (haveOptionsFailed()) {
+                    <div class="flex flex-wrap items-center gap-2 text-sm" role="status">
+                        {{ 'REPORT.EDIT.OPTIONS_FAILED' | translate }}
+                        <ui-button
+                            size="small"
+                            severity="secondary"
+                            variant="text"
+                            [label]="'REPORT.TRY_AGAIN' | translate"
+                            (click)="optionsRetried.emit()"
+                        />
+                    </div>
+                }
+            } @else {
+                <div class="ui-field mb-0!">
+                    <label for="report-block-text">
+                        {{ 'REPORT.BLOCK_FORM.TEXT' | translate }}
+                    </label>
+                    <textarea
+                        id="report-block-text"
+                        #textField
+                        uiTextarea
+                        rows="6"
+                        class="w-full"
+                        [value]="draft().text ?? ''"
+                        (input)="onText(textField.value)"
+                    ></textarea>
+                    @if (errors().includes('text')) {
+                        <small class="ui-field-hint--error">
+                            {{
+                                'REPORT.BLOCK_FORM.TEXT_INVALID'
+                                    | translate: { count: catalog().limits.textLength }
+                            }}
+                        </small>
+                    }
+                </div>
+            }
+        </div>
+
+        <section class="flex min-w-0 flex-col gap-2" aria-live="polite">
+            <h3 class="m-0 text-base font-semibold">
+                {{ 'REPORT.BLOCK_FORM.PREVIEW' | translate }}
+            </h3>
+            <div data-testid="report-block-preview">
+                @if (!hasPreview()) {
+                    <p class="m-0 ui-color-text-muted">
+                        {{ 'REPORT.BLOCK_FORM.PREVIEW_INVALID' | translate }}
+                    </p>
+                } @else if (previewError(); as error) {
+                    <div class="flex flex-col items-start gap-3">
+                        <ui-message severity="danger">{{ error | translate }}</ui-message>
+                        <ui-button
+                            data-testid="report-preview-retry"
+                            size="small"
+                            severity="secondary"
+                            [label]="'REPORT.TRY_AGAIN' | translate"
+                            (click)="onRetryPreview()"
+                        />
+                    </div>
+                } @else {
+                    <app-report-block [view]="preview()" />
+                }
+            </div>
+        </section>
+    </div>
+    <ng-template #footer>
+        <ui-button
+            data-testid="report-block-cancel"
+            severity="secondary"
+            variant="text"
+            [label]="'CANCEL' | translate"
+            (click)="closed.emit()"
+        />
+        <ui-button
+            data-testid="report-block-apply"
+            [label]="'REPORT.EDIT.APPLY' | translate"
+            [disabled]="errors().length > 0"
+            (click)="onApply()"
+        />
+    </ng-template>
+</ui-dialog>

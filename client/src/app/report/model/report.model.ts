@@ -3,11 +3,16 @@ export type ReportEntity = 'issue' | 'track';
 export type ReportOptionControl =
     'users' | 'states' | 'severities' | 'issueTypes' | 'tags' | 'projects';
 
+/** Where the offered values come from; sprints have no filter. */
+export type ReportOptionSource = ReportOptionControl | 'sprints';
+
 export type ReportControl = 'dateRange' | ReportOptionControl;
 
 export type ReportBlockType = 'number' | 'pie' | 'bar' | 'line' | 'table' | 'text';
 
 export type ReportBucket = 'day' | 'week' | 'month';
+
+export type ReportOrder = 'value' | 'label';
 
 export type ReportOp = 'count' | 'sum' | 'avg';
 
@@ -44,7 +49,7 @@ export interface ReportQuery {
     groupBy?: ReportGroup[];
     where?: Record<string, unknown>;
     limit?: number;
-    order?: 'value' | 'label';
+    order?: ReportOrder;
 }
 
 export interface ReportBlock {
@@ -94,6 +99,8 @@ export interface ReportQueryReq {
     definition: ReportDefinition;
     filterValues: ReportFilterValues;
     tz: string;
+    /** Only these blocks are computed; all of them when left out. */
+    blockIds?: string[];
 }
 
 export interface ReportColumn {
@@ -147,4 +154,67 @@ export interface ReportOption {
     color?: string;
 }
 
-export type ReportOptions = Partial<Record<ReportOptionControl, ReportOption[]>>;
+export type ReportOptions = Partial<Record<ReportOptionSource, ReportOption[]>>;
+
+export type ReportValueKind = 'names' | 'users' | 'projects' | 'period' | 'flag';
+
+export interface ReportCatalogField {
+    name: string;
+    /** Only a time field has them. */
+    buckets?: ReportBucket[];
+}
+
+export interface ReportCatalogMeasure {
+    op: ReportOp;
+    field?: string;
+    unit?: string;
+}
+
+export interface ReportCatalogWhere {
+    key: string;
+    kind: ReportValueKind;
+    isNullable: boolean;
+}
+
+export interface ReportCatalogEntity {
+    name: ReportEntity;
+    fields: ReportCatalogField[];
+    measures: ReportCatalogMeasure[];
+    where: ReportCatalogWhere[];
+}
+
+export interface ReportCatalogBlock {
+    type: ReportBlockType;
+    hasQuery: boolean;
+    minGroups: number;
+    maxGroups: number;
+}
+
+export interface ReportCatalogControl {
+    name: ReportControl;
+    kind: ReportValueKind;
+    targets: Record<ReportEntity, string[]>;
+}
+
+export interface ReportCatalogLimits {
+    filters: number;
+    blocks: number;
+    groups: number;
+    defaultGroups: number;
+    series: number;
+    buckets: number;
+    values: number;
+    textLength: number;
+    definitionBytes: number;
+}
+
+/** What a report can be made of. */
+export interface ReportCatalog {
+    version: number;
+    entities: ReportCatalogEntity[];
+    blocks: ReportCatalogBlock[];
+    controls: ReportCatalogControl[];
+    orders: ReportOrder[];
+    widths: number[];
+    limits: ReportCatalogLimits;
+}

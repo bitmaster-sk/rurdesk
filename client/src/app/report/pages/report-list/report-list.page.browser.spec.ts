@@ -84,10 +84,18 @@ describe('ReportListPage', () => {
         expect(all('report-open')[1].getAttribute('href')).toBe('/project/3/report/2');
     });
 
-    it('creates a report', async () => {
+    it('creates an empty report or one with the common content', async () => {
         const { one } = await setup();
-        one('report-new').querySelector('button')!.click();
-        expect(creator.create).toHaveBeenCalledWith(3);
+        for (const label of ['Empty report', 'Common numbers and charts']) {
+            one('report-new').querySelector('button')!.click();
+            [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')]
+                .find(item => item.textContent.trim() === label)!
+                .click();
+        }
+        expect(creator.create.mock.calls).toEqual([
+            [3, 'empty'],
+            [3, 'starter']
+        ]);
     });
 
     it('explains an empty list and lets only a member start a report', async () => {

@@ -6,33 +6,50 @@
             [label]="'REPORT.SAVE_FILTERS' | translate"
             [uiTooltip]="'REPORT.SAVE_FILTERS_HINT' | translate"
             [loading]="isSavingFilters()"
+            [disabled]="isStartingEdit()"
             (click)="filtersSaved.emit()"
         >
             <tabler-icon icon="device-floppy" [size]="16" />
+        </ui-button>
+    }
+    @if (canManage()) {
+        <ui-button
+            data-testid="report-edit"
+            size="small"
+            severity="secondary"
+            variant="outlined"
+            [label]="'REPORT.EDIT.START' | translate"
+            [loading]="isStartingEdit()"
+            [disabled]="isBusy() || isSavingFilters()"
+            (click)="editRequested.emit()"
+        >
+            <tabler-icon icon="pencil" [size]="16" />
         </ui-button>
     }
     <ui-button
         data-testid="report-print"
         size="small"
         severity="secondary"
+        variant="outlined"
         [label]="'REPORT.PRINT' | translate"
         (click)="onPrint()"
     >
         <tabler-icon icon="printer" [size]="16" />
     </ui-button>
-    @if (canManage()) {
+    @if (menu().length > 0) {
         <ui-button
             data-testid="report-menu"
             size="small"
             severity="secondary"
             variant="text"
             [isIconOnly]="true"
+            [disabled]="isStartingEdit()"
             [ariaLabel]="'REPORT.ACTIONS' | translate"
             (click)="actionMenu.toggle($event)"
         >
             <tabler-icon icon="dots-vertical" [size]="16" />
         </ui-button>
-        <ui-menu #actionMenu [model]="menu()" />
+        <ui-menu #actionMenu class="contents" [model]="menu()" />
     }
 </div>
 

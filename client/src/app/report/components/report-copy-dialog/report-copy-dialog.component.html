@@ -1,0 +1,38 @@
+<ui-dialog
+    width="32rem"
+    [visible]="true"
+    [header]="'REPORT.COPY' | translate"
+    (hide)="closed.emit()"
+>
+    <form id="report-copy-form" class="flex flex-col gap-4" (ngSubmit)="onSave()">
+        <div class="ui-field mb-0!">
+            <label class="required" for="report-copy-name">{{ 'REPORT.NAME' | translate }}</label>
+            <input
+                id="report-copy-name"
+                #nameField
+                data-testid="report-copy-name"
+                uiInput
+                type="text"
+                class="w-full"
+                [attr.maxlength]="maxNameLength"
+                [value]="name()"
+                (input)="name.set(nameField.value)"
+            />
+        </div>
+        <p class="m-0 text-sm ui-color-text-muted">{{ 'REPORT.COPY_HINT' | translate }}</p>
+    </form>
+    <ng-template #footer>
+        <ui-button
+            severity="secondary"
+            variant="text"
+            [label]="'CANCEL' | translate"
+            (click)="closed.emit()"
+        />
+        <ui-button
+            data-testid="report-copy-save"
+            [label]="'REPORT.SAVE' | translate"
+            [loading]="isBusy()"
+            (click)="onSave()"
+        />
+    </ng-template>
+</ui-dialog>

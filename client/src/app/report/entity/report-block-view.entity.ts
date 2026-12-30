@@ -29,7 +29,9 @@ export interface ReportTableBody {
 export type ReportBlockBody =
     | { kind: 'number'; text: string }
     | { kind: 'text'; text: string }
-    | { kind: 'empty' }
+    | { kind: 'loading' }
+    /** Says that there are no data unless it has a text of its own. */
+    | { kind: 'empty'; text?: string }
     | { kind: 'error'; text: string }
     | ReportChartBody
     | ReportTableBody;

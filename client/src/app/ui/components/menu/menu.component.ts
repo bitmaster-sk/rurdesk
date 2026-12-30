@@ -102,6 +102,7 @@ import { UiMenuItem } from './menu-item.model';
                         type="button"
                         tabindex="-1"
                         [class.ui-menu-item--active]="item.isChecked === true"
+                        [disabled]="item.isDisabled === true"
                         [attr.role]="item.isChecked === undefined ? 'menuitem' : 'menuitemradio'"
                         [attr.aria-checked]="item.isChecked ?? null"
                         (click)="onActivate(item)"
@@ -315,7 +316,9 @@ export class UiMenuComponent implements OnDestroy {
         const el = this.overlayRef?.overlayElement;
         return el
             ? Array.from(
-                  el.querySelectorAll<HTMLElement>('[role="menuitem"], [role="menuitemradio"]')
+                  el.querySelectorAll<HTMLElement>(
+                      '[role="menuitem"]:not(:disabled), [role="menuitemradio"]:not(:disabled)'
+                  )
               )
             : [];
     }

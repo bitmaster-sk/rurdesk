@@ -1,5 +1,10 @@
 import {
     Report,
+    ReportBucket,
+    ReportCatalog,
+    ReportCatalogControl,
+    ReportCatalogWhere,
+    ReportControl,
     ReportDefinition,
     ReportOptions,
     ReportQueryRes,
@@ -35,7 +40,129 @@ const DEFINITION: ReportDefinition = {
     ]
 };
 
+const BUCKETS: ReportBucket[] = ['day', 'week', 'month'];
+const names = (key: string): ReportCatalogWhere => ({ key, kind: 'names', isNullable: true });
+const period = (key: string): ReportCatalogWhere => ({ key, kind: 'period', isNullable: false });
+const TASK_WHERE: ReportCatalogWhere[] = [
+    { key: 'projects', kind: 'projects', isNullable: false },
+    names('states'),
+    names('severities'),
+    names('issueTypes'),
+    names('tags'),
+    names('sprints'),
+    { key: 'assignees', kind: 'users', isNullable: true },
+    { key: 'authors', kind: 'users', isNullable: false }
+];
+const FLAG: ReportCatalogWhere = { key: 'isOpen', kind: 'flag', isNullable: false };
+const PERIODS = [period('createdAt'), period('updatedAt')];
+const namesControl = (name: ReportControl, field: string): ReportCatalogControl => ({
+    name,
+    kind: 'names',
+    targets: { issue: [field], track: [field] }
+});
+
+/** The same as the answer of the server. */
+const CATALOG: ReportCatalog = {
+    version: 1,
+    entities: [
+        {
+            name: 'issue',
+            fields: [
+                { name: 'project' },
+                { name: 'state' },
+                { name: 'severity' },
+                { name: 'issueType' },
+                { name: 'assignee' },
+                { name: 'author' },
+                { name: 'tag' },
+                { name: 'sprint' },
+                { name: 'isOpen' },
+                { name: 'createdAt', buckets: BUCKETS },
+                { name: 'updatedAt', buckets: BUCKETS }
+            ],
+            measures: [
+                { op: 'count' },
+                { op: 'sum', field: 'estimated', unit: 'seconds' },
+                { op: 'avg', field: 'estimated', unit: 'seconds' },
+                { op: 'sum', field: 'tracked', unit: 'seconds' },
+                { op: 'avg', field: 'tracked', unit: 'seconds' },
+                { op: 'sum', field: 'points', unit: 'points' },
+                { op: 'avg', field: 'points', unit: 'points' }
+            ],
+            where: [...TASK_WHERE, FLAG, ...PERIODS]
+        },
+        {
+            name: 'track',
+            fields: [
+                { name: 'project' },
+                { name: 'user' },
+                { name: 'issue' },
+                { name: 'startAt', buckets: BUCKETS }
+            ],
+            measures: [
+                { op: 'count' },
+                { op: 'sum', field: 'tracked', unit: 'seconds' },
+                { op: 'avg', field: 'tracked', unit: 'seconds' }
+            ],
+            where: [
+                ...TASK_WHERE,
+                { key: 'users', kind: 'users', isNullable: false },
+                FLAG,
+                ...PERIODS,
+                period('startAt')
+            ]
+        }
+    ],
+    blocks: [
+        { type: 'number', hasQuery: true, minGroups: 0, maxGroups: 0 },
+        { type: 'pie', hasQuery: true, minGroups: 1, maxGroups: 1 },
+        { type: 'bar', hasQuery: true, minGroups: 1, maxGroups: 2 },
+        { type: 'line', hasQuery: true, minGroups: 1, maxGroups: 2 },
+        { type: 'table', hasQuery: true, minGroups: 1, maxGroups: 2 },
+        { type: 'text', hasQuery: false, minGroups: 0, maxGroups: 0 }
+    ],
+    controls: [
+        {
+            name: 'dateRange',
+            kind: 'period',
+            targets: {
+                issue: ['createdAt', 'updatedAt'],
+                track: ['createdAt', 'updatedAt', 'startAt']
+            }
+        },
+        {
+            name: 'users',
+            kind: 'users',
+            targets: { issue: ['assignee', 'author'], track: ['assignee', 'author', 'user'] }
+        },
+        namesControl('states', 'state'),
+        namesControl('severities', 'severity'),
+        namesControl('issueTypes', 'issueType'),
+        namesControl('tags', 'tag'),
+        {
+            name: 'projects',
+            kind: 'projects',
+            targets: { issue: ['project'], track: ['project'] }
+        }
+    ],
+    orders: ['value', 'label'],
+    widths: [3, 4, 6, 8, 12],
+    limits: {
+        filters: 8,
+        blocks: 24,
+        groups: 100,
+        defaultGroups: 20,
+        series: 12,
+        buckets: 400,
+        values: 100,
+        textLength: 500,
+        definitionBytes: 32768
+    }
+};
+
 export abstract class ReportFixture {
+    public static readonly catalog = CATALOG;
+
     public static report(over: Partial<Report> = {}): Report {
         return {
             idReport: 5,

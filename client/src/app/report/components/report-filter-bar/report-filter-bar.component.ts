@@ -68,6 +68,7 @@ export class ReportFilterBarComponent {
                 ...base,
                 isPeriod: false as const,
                 choices,
+                isDisabled: !this.options()?.[filter.control],
                 list: ReportFilterConverter.toList(value),
                 canSelectAll: choices.length <= MAX_VALUES
             };

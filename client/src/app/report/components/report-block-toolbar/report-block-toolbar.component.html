@@ -1,0 +1,32 @@
+@if (canDrag() && !isDisabled()) {
+    <span cdkDragHandle class="report-block-toolbar__handle" data-testid="report-block-drag">
+        <tabler-icon icon="grip-vertical" [size]="16" />
+    </span>
+}
+<span class="report-block-toolbar__buttons">
+    <ui-button
+        data-testid="report-block-edit"
+        size="small"
+        severity="secondary"
+        variant="text"
+        [isIconOnly]="true"
+        [disabled]="isDisabled()"
+        [ariaLabel]="'REPORT.EDIT.BLOCK_EDIT' | translate: { name: name() }"
+        (click)="edited.emit()"
+    >
+        <tabler-icon icon="pencil" [size]="16" />
+    </ui-button>
+    <ui-button
+        data-testid="report-block-menu"
+        size="small"
+        severity="secondary"
+        variant="text"
+        [isIconOnly]="true"
+        [disabled]="isDisabled()"
+        [ariaLabel]="'REPORT.EDIT.BLOCK_ACTIONS' | translate: { name: name() }"
+        (click)="blockMenu.toggle($event)"
+    >
+        <tabler-icon icon="dots-vertical" [size]="16" />
+    </ui-button>
+    <ui-menu #blockMenu [model]="menu()" />
+</span>

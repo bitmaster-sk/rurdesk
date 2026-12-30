@@ -9,7 +9,14 @@
     border-radius: var(--ui-radius-md);
 }
 
+.report-block__head {
+    display: flex;
+    align-items: center;
+    gap: var(--ui-space-s);
+}
+
 .report-block__title {
+    min-width: 0;
     margin: 0;
     font-size: var(--font-size-m);
     font-weight: 700;

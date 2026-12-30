@@ -12,11 +12,11 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormControl, FormGroup, NonNullableFormBuilder } from '@angular/forms';
 import { Observable } from 'rxjs';
 import { finalize } from 'rxjs/operators';
-import { AuthStore } from 'src/app/auth/store/auth.store';
 import { AclStore } from 'src/app/project/store/acl.store';
 import { UiMenuItem } from 'src/app/ui/components/menu/menu-item.model';
 import { ReportApi } from '../../api/report.api.service';
 import { Report, UpdateReportReq } from '../../model/report.model';
+import { ReportAccessService } from '../../service/report-access.service';
 
 interface RenameForm {
     name: FormControl<string>;
@@ -39,45 +39,61 @@ export class ReportActionsComponent {
     /** The filters differ from the saved ones. */
     public readonly hasChosen = input.required<boolean>();
     public readonly isSavingFilters = input<boolean>(false);
+    public readonly isStartingEdit = input<boolean>(false);
 
     public readonly changed = output<Report>();
     /** The report is deleted, or the user can no longer open it. */
     public readonly left = output<void>();
     public readonly filtersSaved = output<void>();
+    public readonly editRequested = output<void>();
+    public readonly copyRequested = output<void>();
 
     private readonly api = inject(ReportApi);
+    private readonly access = inject(ReportAccessService);
     private readonly acl = inject(AclStore);
-    private readonly user = inject(AuthStore).user;
     private readonly fb = inject(NonNullableFormBuilder);
     private readonly destroyRef = inject(DestroyRef);
 
     protected readonly maxNameLength = MAX_NAME_LENGTH;
     protected readonly maxDescriptionLength = MAX_DESCRIPTION_LENGTH;
     protected readonly dialog = signal<Dialog | null>(null);
-    protected readonly isBusy = signal(false);
+    public readonly isBusy = signal(false);
 
     protected readonly form: FormGroup<RenameForm> = this.fb.group<RenameForm>({
         name: this.fb.control(''),
         description: this.fb.control('')
     });
 
-    private readonly isAuthor = computed(() => this.user()?.idUser === this.report().createBy);
+    private readonly isAuthor = computed(() => this.access.isAuthor(this.report()));
 
-    protected readonly canManage = computed(
-        () => this.isAuthor() || (this.report().isShared && this.acl.canUpdateProject())
-    );
+    protected readonly canManage = computed(() => this.access.canManage(this.report()));
 
-    protected readonly menu = computed<UiMenuItem[]>(() => [
-        { labelKey: 'REPORT.RENAME', icon: 'pencil', command: () => this.onRename() },
-        this.report().isShared
-            ? { labelKey: 'REPORT.UNSHARE', icon: 'share', command: () => this.onUnshare() }
-            : {
-                  labelKey: 'REPORT.SHARE',
-                  icon: 'share',
-                  command: () => this.update({ isShared: true })
-              },
-        { labelKey: 'REPORT.DELETE', icon: 'trash', command: () => this.dialog.set('delete') }
-    ]);
+    protected readonly menu = computed<UiMenuItem[]>(() => {
+        const copy: UiMenuItem[] = this.acl.canCreateReport()
+            ? [
+                  {
+                      labelKey: 'REPORT.COPY',
+                      icon: 'copy',
+                      command: () => this.copyRequested.emit()
+                  }
+              ]
+            : [];
+        if (!this.canManage()) {
+            return copy;
+        }
+        return [
+            { labelKey: 'REPORT.RENAME', icon: 'pencil', command: () => this.onRename() },
+            this.report().isShared
+                ? { labelKey: 'REPORT.UNSHARE', icon: 'share', command: () => this.onUnshare() }
+                : {
+                      labelKey: 'REPORT.SHARE',
+                      icon: 'share',
+                      command: () => this.update({ isShared: true })
+                  },
+            ...copy,
+            { labelKey: 'REPORT.DELETE', icon: 'trash', command: () => this.dialog.set('delete') }
+        ];
+    });
 
     protected onPrint(): void {
         window.print();
