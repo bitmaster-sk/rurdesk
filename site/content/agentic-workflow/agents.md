@@ -494,6 +494,7 @@ is failed and you resume it with **Continue** or **Restart**.
 | Run fails immediately with auth error, or "rejected the API key"  | Wrong/missing credential — for Goose, check the provider of each `MODELS` entry matches the keys you set ([connection options](./gateway.md#connection-options)); for Claude Code, check the [API key](./gateway.md#claude-code-api-key) |
 | Agent can't push                                                  | The project's git integration token lacks write on the repo, see [token scopes](../using-the-tracker/git-integration.md#token-scopes)                          |
 | Run fails at the first stage with "no git integration"           | The project has no git integration; add one in **Project settings → Git integrations**                                                                       |
+| Agent is **Offline**, or its runs fail right after they start     | Gateway not running / not reachable at the configured Gateway URL, or a proxy does not let `/health` through, see [Offline agents](./agents-overview.md#offline-agents) |
 | Nothing happens after assigning                                   | Gateway not running / not reachable at the configured Gateway URL                                                                                              |
 | **Restart** is refused / shows "use Continue"                     | The run already has an open PR — use **Continue**                                                                                                              |
 

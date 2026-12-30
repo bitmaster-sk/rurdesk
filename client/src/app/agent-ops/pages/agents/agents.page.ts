@@ -1,7 +1,19 @@
-import { ChangeDetectionStrategy, Component, OnInit, inject, signal } from '@angular/core';
+import {
+    ChangeDetectionStrategy,
+    Component,
+    OnInit,
+    computed,
+    inject,
+    signal
+} from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
+import { catchError, map, of } from 'rxjs';
 import { AGENT_STATE_LABELS, AgentState } from 'src/app/agent/constants/agent-state.enum';
 import { AgentWorkView } from 'src/app/agent/entity/agent-work.entity';
+import { I18nService } from 'src/app/shared/i18n/i18n.service';
+import { UiViewportService } from 'src/app/ui/service/ui-viewport.service';
 import { AgentFleetStatus } from '../../constants/agent-fleet-status.enum';
+import { AgentOfflineMessageConverter } from '../../converter/agent-offline-message.converter';
 import { AgentRosterRow } from '../../entity/agent-roster-row.entity';
 import { AgentRosterStore } from '../../store/agent-roster.store';
 
@@ -15,8 +27,30 @@ import { AgentRosterStore } from '../../store/agent-roster.store';
 })
 export class AgentsPage implements OnInit {
     protected readonly store = inject(AgentRosterStore);
+    private readonly i18n = inject(I18nService);
+
+    protected readonly isPhone = inject(UiViewportService).isPhone;
 
     protected readonly AgentFleetStatus = AgentFleetStatus;
+
+    /** True once the translations are loaded, and also when they failed to load. */
+    private readonly isTranslated = toSignal(
+        this.i18n.get$('AGENT_OPS.OFFLINE.TEXT').pipe(
+            map(() => true),
+            catchError(() => of(true))
+        ),
+        { initialValue: false }
+    );
+
+    protected readonly offlineMessages = computed(() =>
+        this.isTranslated()
+            ? AgentOfflineMessageConverter.toMessages(
+                  this.store.rows(),
+                  (key, params) => this.i18n.instant(key, params),
+                  new Date()
+              )
+            : []
+    );
 
     /** Agents whose failed and waiting tasks are all shown. */
     private readonly idsExpanded = signal<ReadonlySet<number>>(new Set());

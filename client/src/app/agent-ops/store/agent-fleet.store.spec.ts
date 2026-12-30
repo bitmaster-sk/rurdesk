@@ -13,6 +13,7 @@ function agent(idUserAgent: number, row: Partial<AgentFleetItem> = {}): AgentFle
     return {
         idUserAgent,
         state: 'idle',
+        offlineSince: null,
         isBusy: false,
         queueCount: 0,
         waiting: [],
@@ -189,6 +190,17 @@ describe('AgentFleetStore', () => {
 
         responses[1].next([agent(1)]);
         expect(ids(store)).toEqual([]);
+    });
+
+    it('counts the offline agents', () => {
+        const { store } = build(() =>
+            of([agent(1, { state: 'offline', isBusy: true }), agent(2, { state: 'failed' })])
+        );
+        store.load();
+
+        expect(store.offline()).toBe(1);
+        expect(store.failed()).toBe(1);
+        expect(store.working()).toBe(1);
     });
 
     it('counts busy, failed and waiting agents, not their work', () => {

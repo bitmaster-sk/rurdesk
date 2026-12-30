@@ -7,6 +7,7 @@ import { AgentFleetItem, AgentFleetWork } from '../model/agent-fleet.model';
 
 /** The states of the roster in the order of its rows. */
 export const STATE_ORDER = [
+    AgentState.Offline,
     AgentState.Failed,
     AgentState.Waiting,
     AgentState.WaitingOthers,
@@ -105,6 +106,7 @@ export abstract class AgentRosterConverter {
             avatarColor: user?.colorAvatarBg ?? '',
             avatarInitials: user?.avatarInitials ?? null,
             state,
+            offlineSince: row.offlineSince,
             isBusy: row.isBusy,
             queueCount: row.queueCount,
             exceptions: [...failed, ...waiting],

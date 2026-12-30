@@ -72,9 +72,16 @@ export class SideMenuComponent implements OnInit, OnDestroy {
     protected readonly messagesBadge = this.unreadBadges.messages;
     protected readonly agentChatBadge = this.unreadBadges.agentChat;
     protected readonly agentsAlertBadge = computed(() =>
-        MessageFormatter.formatUnreadBadgeText(this.agents.failed() + this.agents.waiting())
+        MessageFormatter.formatUnreadBadgeText(
+            this.agents.offline() + this.agents.failed() + this.agents.waiting()
+        )
     );
     protected readonly agentsLines = computed(() => [
+        {
+            label: AGENT_STATE_LABELS[AgentState.Offline],
+            count: this.agents.offline(),
+            color: 'var(--ui-surface-400)'
+        },
         {
             label: AGENT_STATE_LABELS[AgentState.Failed],
             count: this.agents.failed(),

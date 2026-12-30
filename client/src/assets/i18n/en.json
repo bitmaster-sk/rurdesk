@@ -2061,6 +2061,7 @@
             "AGENTS_ONE": "{{count}} agent",
             "RUNNING": "{{count}} running",
             "QUEUED": "{{count}} queued",
+            "OFFLINE": "{{count}} offline",
             "FAILED": "{{count}} failed",
             "WAITING": "{{count}} need you",
             "WAITING_ONE": "{{count}} needs you"
@@ -2069,6 +2070,11 @@
             "LABEL": "Filter by state",
             "ALL": "All",
             "EMPTY": "No agents in this state."
+        },
+        "OFFLINE": {
+            "LABEL": "Unreachable gateways",
+            "TITLE": "Gateway of {{agent}} is unreachable since {{since}}",
+            "TEXT": "New runs will fail. Check that the gateway is running and that RuRdesk can reach its URL."
         },
         "MORE": "+{{count}} more",
         "LESS": "Show less",

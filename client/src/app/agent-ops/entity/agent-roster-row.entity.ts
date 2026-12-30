@@ -8,6 +8,8 @@ export interface AgentRosterRow {
     avatarColor: string;
     avatarInitials: string | null;
     state: AgentState;
+    /** Start of the gateway outage, null unless the agent is offline. */
+    offlineSince: string | null;
     /** The agent runs something right now, whatever its state is. */
     isBusy: boolean;
     queueCount: number;

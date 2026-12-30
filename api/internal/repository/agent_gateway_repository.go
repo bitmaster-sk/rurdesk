@@ -59,6 +59,30 @@ func (r *AgentGatewayRepository) LoadByAgentUser(ctx context.Context, idUserAgen
 	return gw, err
 }
 
+// LoadActiveUrls returns the gateway URL of every active agent that has a gateway.
+func (r *AgentGatewayRepository) LoadActiveUrls(ctx context.Context) (map[int64]string, error) {
+	rows, err := extctx.GetDb(ctx, r.pool).Query(ctx, `
+		SELECT g.id_user_agent, g.gateway_url
+		FROM agent.gateway g
+		JOIN users.user u ON u.id_user = g.id_user_agent
+		WHERE u.is_active`)
+	if err != nil {
+		return nil, fmt.Errorf("querying active gateway urls: %w", err)
+	}
+	defer rows.Close()
+
+	urls := map[int64]string{}
+	for rows.Next() {
+		var idUserAgent int64
+		var gatewayUrl string
+		if err := rows.Scan(&idUserAgent, &gatewayUrl); err != nil {
+			return nil, fmt.Errorf("scanning active gateway url: %w", err)
+		}
+		urls[idUserAgent] = gatewayUrl
+	}
+	return urls, rows.Err()
+}
+
 func (r *AgentGatewayRepository) DeleteByAgentUser(ctx context.Context, idUserAgent int64) error {
 	db := extctx.GetDb(ctx, r.pool)
 	tag, err := db.Exec(ctx, `

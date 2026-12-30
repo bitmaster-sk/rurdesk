@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"context"
 	"slices"
+	"time"
 
 	"github.com/bitmaster-sk/rurdesk/api/internal/constants"
 	"github.com/bitmaster-sk/rurdesk/api/internal/extctx"
@@ -12,13 +13,18 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
-type FleetReader struct {
-	pool *pgxpool.Pool
-	repo *repository.AgentFleetRepository
+type gatewayOutages interface {
+	OfflineSince() map[int64]time.Time
 }
 
-func NewFleetReader(pool *pgxpool.Pool, repo *repository.AgentFleetRepository) *FleetReader {
-	return &FleetReader{pool: pool, repo: repo}
+type FleetReader struct {
+	pool    *pgxpool.Pool
+	repo    *repository.AgentFleetRepository
+	outages gatewayOutages
+}
+
+func NewFleetReader(pool *pgxpool.Pool, repo *repository.AgentFleetRepository, outages gatewayOutages) *FleetReader {
+	return &FleetReader{pool: pool, repo: repo, outages: outages}
 }
 
 // Load returns an item for every agent of the viewer's projects, ordered by agent.
@@ -57,20 +63,26 @@ func (f *FleetReader) LoadForViewers(ctx context.Context, viewers []model.RunVie
 	for _, run := range runs {
 		runsByAgent[run.IdUserAgent] = append(runsByAgent[run.IdUserAgent], run)
 	}
+	offlineSince := f.outages.OfflineSince()
 	fleets := make([][]*model.AgentFleetItem, len(viewers))
 	for i, viewer := range viewers {
-		fleets[i] = buildFleet(viewer, agents, runsByAgent)
+		fleets[i] = buildFleet(viewer, agents, runsByAgent, offlineSince)
 	}
 	return fleets, nil
 }
 
 // buildFleet expects the agents ordered by agent.
-func buildFleet(viewer model.RunViewer, agents []model.AgentProject, runsByAgent map[int64][]*model.AgentFleetRun) []*model.AgentFleetItem {
+func buildFleet(viewer model.RunViewer, agents []model.AgentProject, runsByAgent map[int64][]*model.AgentFleetRun, offlineSince map[int64]time.Time) []*model.AgentFleetItem {
 	fleet := []*model.AgentFleetItem{}
 	for _, agent := range agents {
 		isListed := len(fleet) > 0 && fleet[len(fleet)-1].IdUserAgent == agent.IdUserAgent
 		if !isListed && slices.Contains(viewer.IdsProject, agent.IdProject) {
-			fleet = append(fleet, buildFleetItem(viewer, agent.IdUserAgent, runsByAgent[agent.IdUserAgent]))
+			item := buildFleetItem(viewer, agent.IdUserAgent, runsByAgent[agent.IdUserAgent])
+			if since, isOffline := offlineSince[agent.IdUserAgent]; isOffline {
+				item.State = constants.AgentStateOffline
+				item.OfflineSince = &since
+			}
+			fleet = append(fleet, item)
 		}
 	}
 	return fleet

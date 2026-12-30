@@ -29,6 +29,9 @@ func main() {
 	}
 
 	http.HandleFunc("/event", handleGatewayEvent)
+	http.HandleFunc("GET /health", func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusOK)
+	})
 	http.HandleFunc("/configure", handleConfigureAgent)
 	http.HandleFunc("/pr-state", handleSetPrState)
 	// A self-hosted GitHub base URL puts the API under /api/v3.

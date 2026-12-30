@@ -687,3 +687,37 @@ func TestBuildFleetItemKeepsHiddenStaleWorkSecret(t *testing.T) {
 		assert.Nil(t, item.Working)
 	}
 }
+
+func TestBuildFleetPutsOfflineBeforeEveryOtherState(t *testing.T) {
+	since := time.Date(2026, 12, 29, 9, 12, 0, 0, time.UTC)
+	const healthyAgent = fleetAgent + 1
+	agents := []model.AgentProject{
+		{IdUserAgent: fleetAgent, IdProject: fleetVisible},
+		{IdUserAgent: healthyAgent, IdProject: fleetVisible},
+	}
+	viewer := model.RunViewer{IdUser: fleetViewer, IdsProject: []int64{fleetVisible}}
+
+	for state, runs := range map[string][]*model.AgentFleetRun{
+		constants.AgentStateIdle:          nil,
+		constants.AgentStateQueued:        {fleetIssueRun(1, constants.PhaseQueued)},
+		constants.AgentStateWorking:       {fleetExecuting(fleetIssueRun(1, constants.PhaseInProgress))},
+		constants.AgentStateWaiting:       {fleetIssueRun(1, constants.PhaseAwaitingApproval)},
+		constants.AgentStateWaitingOthers: {fleetIssueRun(1, constants.PhaseAwaitingApproval, inProject(fleetHidden))},
+		constants.AgentStateFailed:        {fleetIssueRun(1, constants.PhaseFailed)},
+	} {
+		t.Run(state, func(t *testing.T) {
+			runsByAgent := map[int64][]*model.AgentFleetRun{fleetAgent: runs}
+			online := buildFleet(viewer, agents, runsByAgent, nil)
+			assert.Equal(t, state, online[0].State)
+			assert.Nil(t, online[0].OfflineSince)
+
+			offline := buildFleet(viewer, agents, runsByAgent, map[int64]time.Time{fleetAgent: since})
+
+			want := *online[0]
+			want.State = constants.AgentStateOffline
+			want.OfflineSince = &since
+			assert.Equal(t, &want, offline[0])
+			assert.Equal(t, online[1], offline[1])
+		})
+	}
+}

@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"strings"
+	"sync/atomic"
 	"time"
 
 	"github.com/bitmaster-sk/rurdesk/api/internal/agent"
@@ -23,10 +24,15 @@ type liveFleet struct {
 
 func (s *AgentFleetSuite) goLive(idsUser ...int64) *liveFleet {
 	s.T().Helper()
+	return s.goLiveWith(injector.GetFleetReader(), idsUser...)
+}
+
+func (s *AgentFleetSuite) goLiveWith(fleet *agent.FleetReader, idsUser ...int64) *liveFleet {
+	s.T().Helper()
 	recorder := &notifytest.Recorder{}
 	recorder.Connect(idsUser...)
 	live := &liveFleet{s: s, recorder: recorder,
-		fleetNotifier: agent.NewFleetNotifier(injector.GetFleetReader(), injector.GetAclService(), recorder)}
+		fleetNotifier: agent.NewFleetNotifier(fleet, injector.GetAclService(), recorder)}
 	for _, notice := range live.tick() {
 		s.True(notice.IsFull)
 	}
@@ -138,6 +144,89 @@ func (s *AgentFleetSuite) TestLiveShowsAChatOnlyToItsOwner() {
 	for _, notice := range live.tick() {
 		s.Equal([]*model.AgentFleetItem{ptr(idleItem(idAgent))}, notice.Agents)
 	}
+}
+
+func (s *AgentFleetSuite) addGateway(idAgent int64, gatewayUrl string) {
+	s.T().Helper()
+	_, err := injector.GetAgentGatewayRepository().Insert(context.Background(), idAgent,
+		model.CreateAgentGatewayReq{GatewayUrl: gatewayUrl}, []byte("secret"))
+	s.Require().NoError(err)
+}
+
+// gatewayOfOneAgent leaves out the gateways that other tests left in the database.
+type gatewayOfOneAgent int64
+
+func (g gatewayOfOneAgent) LoadActiveUrls(ctx context.Context) (map[int64]string, error) {
+	urls, err := injector.GetAgentGatewayRepository().LoadActiveUrls(ctx)
+	return map[int64]string{int64(g): urls[int64(g)]}, err
+}
+
+func (s *AgentFleetSuite) TestLiveTellsThatTheGatewayIsOffline() {
+	var isDown atomic.Bool
+	gateway := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if isDown.Load() || r.URL.Path != "/health" {
+			w.WriteHeader(http.StatusBadGateway)
+		}
+	}))
+	defer gateway.Close()
+	idAgent := s.newAgent("fleet live offline", s.IdProjectA)
+	s.addGateway(idAgent, gateway.URL)
+	s.awaitingApproval(idAgent, s.IdProjectA, "fleet live offline")
+
+	health := agent.NewGatewayHealth(gatewayOfOneAgent(idAgent), agent.NewGatewayClient())
+	probe := func(times int) {
+		for range times {
+			s.Require().NoError(health.TickOnce(context.Background()))
+		}
+	}
+	idAdmin, idMemberB := s.idAdmin(), s.idMemberB()
+	live := s.goLiveWith(agent.NewFleetReader(s.App.Pool, injector.GetAgentFleetRepository(), health),
+		s.MemberA.IdUser, idMemberB, idAdmin)
+	probe(1)
+	s.Empty(live.tick())
+
+	isDown.Store(true)
+	before := time.Now()
+	probe(2)
+	s.Empty(live.tick())
+	probe(1)
+
+	notices := live.tick()
+	s.Require().Len(notices, 2)
+	s.NotContains(notices, idMemberB)
+	for _, idUser := range []int64{s.MemberA.IdUser, idAdmin} {
+		s.Require().Len(notices[idUser].Agents, 1)
+		item := notices[idUser].Agents[0]
+		s.Equal(idAgent, item.IdUserAgent)
+		s.Equal("offline", item.State)
+		s.Require().NotNil(item.OfflineSince)
+		s.WithinRange(*item.OfflineSince, before, time.Now())
+		s.Len(item.Waiting, 1)
+	}
+	probe(1)
+	s.Empty(live.tick(), "a longer outage changes nothing")
+
+	isDown.Store(false)
+	probe(1)
+	back := live.change(s.MemberA.IdUser)
+	s.Equal("waiting", back.State)
+	s.Nil(back.OfflineSince)
+}
+
+func (s *AgentFleetSuite) TestActiveUrlsLeaveOutDisabledAgentsAndAgentsWithoutAGateway() {
+	idActive := s.newAgent("fleet url active", s.IdProjectA)
+	idDisabled := s.newAgent("fleet url disabled", s.IdProjectA)
+	idWithout := s.newAgent("fleet url without", s.IdProjectA)
+	s.addGateway(idActive, "http://fleet-active:9090")
+	s.addGateway(idDisabled, "http://fleet-disabled:9090")
+	s.exec("UPDATE users.user SET is_active = FALSE WHERE id_user = $1", idDisabled)
+
+	urls, err := injector.GetAgentGatewayRepository().LoadActiveUrls(context.Background())
+
+	s.Require().NoError(err)
+	s.Equal("http://fleet-active:9090", urls[idActive])
+	s.NotContains(urls, idDisabled)
+	s.NotContains(urls, idWithout)
 }
 
 func (s *AgentFleetSuite) TestReadingTheRosterMakesTheNextNoticeAWholeFleet() {

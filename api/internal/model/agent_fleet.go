@@ -5,8 +5,10 @@ import "time"
 type AgentFleetItem struct {
 	IdUserAgent int64 `json:"idUserAgent"`
 	// State, IsBusy and QueueCount count also the work the viewer may not see.
-	State  string `json:"state"`
-	IsBusy bool   `json:"isBusy"`
+	State string `json:"state"`
+	// OfflineSince is the start of the gateway outage, nil unless State is offline.
+	OfflineSince *time.Time `json:"offlineSince"`
+	IsBusy       bool       `json:"isBusy"`
 	// QueueCount is the number of runs that are ready to start.
 	QueueCount int `json:"queueCount"`
 	// Waiting lists the work that waits for a person, newest run first and pull requests

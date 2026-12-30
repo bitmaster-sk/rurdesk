@@ -270,8 +270,8 @@ volumes:
 The required env (provider key, `MODELS` and the three tracker vars) lives in that
 folder's `.env` — see
 [`.env.example`](../docker/gateway-agent-007/.env.example). The tracker
-also needs the webhook target configured
-(`http://gateway_agent_007:9090/event`) and the matching
+also needs the gateway URL configured
+(`http://gateway_agent_007:9090`, without `/event`) and the matching
 `TRACKER_TO_GATEWAY_TOKEN` and `GATEWAY_TO_TRACKER_TOKEN`.
 
 ### Upgrading from a gateway with its own repository settings

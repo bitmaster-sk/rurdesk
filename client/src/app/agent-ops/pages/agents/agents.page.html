@@ -31,7 +31,31 @@
         {{ 'AGENT_OPS.EMPTY.TEXT' | translate }}
     </ui-empty>
     } @else {
+    <ui-message-stack
+        class="agents__messages"
+        storageKey="agents"
+        [items]="offlineMessages()"
+        [label]="'AGENT_OPS.OFFLINE.LABEL' | translate"
+    />
     <div class="agents__filter">
+        @if (isPhone()) {
+        <ui-select
+            role="group"
+            [options]="store.filters()"
+            optionValue="state"
+            [ngModel]="store.filter()"
+            (ngModelChange)="store.filter.set($event)"
+            [attr.aria-label]="'AGENT_OPS.FILTER.LABEL' | translate"
+            data-testid="agents-filter"
+        >
+            <ng-template #selectedItem let-option>
+                <ng-container *ngTemplateOutlet="filterOption; context: { $implicit: option }" />
+            </ng-template>
+            <ng-template #item let-option>
+                <ng-container *ngTemplateOutlet="filterOption; context: { $implicit: option }" />
+            </ng-template>
+        </ui-select>
+        } @else {
         <ui-choice
             [options]="store.filters()"
             optionValue="state"
@@ -43,67 +67,74 @@
             data-testid="agents-filter"
         >
             <ng-template #item let-option>
-                {{ filterLabel(option.state) | translate }}
-                <span class="agents__count">{{ option.count }}</span>
+                <ng-container *ngTemplateOutlet="filterOption; context: { $implicit: option }" />
             </ng-template>
         </ui-choice>
+        }
     </div>
     @if (store.shownRows().length === 0) {
     <ui-empty icon="robot">{{ 'AGENT_OPS.FILTER.EMPTY' | translate }}</ui-empty>
     } @else {
-    <div class="ui-table-scroll">
-        <table class="ui-table ui-table--stack agents" role="table">
-            <thead role="rowgroup">
-                <tr role="row">
-                    <th scope="col" role="columnheader" class="agents__agent">
-                        {{ 'AGENT_OPS.COLUMN.AGENT' | translate }}
-                    </th>
-                    <th scope="col" role="columnheader" class="agents__state">
-                        {{ 'AGENT_OPS.COLUMN.STATE' | translate }}
-                    </th>
-                    <th scope="col" role="columnheader">
-                        {{ 'AGENT_OPS.COLUMN.WORK' | translate }}
-                    </th>
-                    <th scope="col" role="columnheader" class="agents__queue">
-                        {{ 'AGENT_OPS.COLUMN.QUEUED' | translate }}
-                    </th>
-                </tr>
-            </thead>
-            <tbody role="rowgroup">
-                @for (row of store.shownRows(); track row.idUserAgent) {
-                <tr role="row">
-                    <td role="cell" class="ui-cell-main">
-                        <app-agent-cell
-                            class="agents__cell"
-                            [color]="row.avatarColor"
-                            [initials]="row.avatarInitials"
-                            [name]="
-                                                row.name ??
-                                                ('AGENT_OPS.UNKNOWN_AGENT'
-                                                    | translate: { id: row.idUserAgent })
-                                            "
-                        />
-                    </td>
-                    <td role="cell">
-                        <app-agent-state [state]="row.state" />
-                    </td>
-                    <td role="cell" class="ui-cell-full" [class.agents__no-work]="!hasWork(row)">
-                        <ng-container *ngTemplateOutlet="work; context: { $implicit: row }" />
-                    </td>
-                    <td
-                        role="cell"
-                        class="ui-cell-full"
-                        [class.agents__no-queue]="row.queueCount === 0"
-                    >
-                        <span class="agents__queue-count">{{ row.queueCount || '—' }}</span>
-                        <span class="ui-cell-sub">
-                            {{ 'AGENT_OPS.SUMMARY.QUEUED' | translate: { count: row.queueCount } }}
-                        </span>
-                    </td>
-                </tr>
-                }
-            </tbody>
-        </table>
+    <div class="agents__table ui-box overflow-hidden min-h-0 flex flex-col">
+        <div class="ui-table-scroll">
+            <table class="ui-table ui-table--stack agents" role="table">
+                <thead role="rowgroup">
+                    <tr role="row">
+                        <th scope="col" role="columnheader" class="agents__agent">
+                            {{ 'AGENT_OPS.COLUMN.AGENT' | translate }}
+                        </th>
+                        <th scope="col" role="columnheader" class="agents__state">
+                            {{ 'AGENT_OPS.COLUMN.STATE' | translate }}
+                        </th>
+                        <th scope="col" role="columnheader">
+                            {{ 'AGENT_OPS.COLUMN.WORK' | translate }}
+                        </th>
+                        <th scope="col" role="columnheader" class="agents__queue">
+                            {{ 'AGENT_OPS.COLUMN.QUEUED' | translate }}
+                        </th>
+                    </tr>
+                </thead>
+                <tbody role="rowgroup">
+                    @for (row of store.shownRows(); track row.idUserAgent) {
+                    <tr role="row">
+                        <td role="cell" class="ui-cell-main">
+                            <app-agent-cell
+                                class="agents__cell"
+                                [color]="row.avatarColor"
+                                [initials]="row.avatarInitials"
+                                [name]="
+                                                    row.name ??
+                                                    ('AGENT_OPS.UNKNOWN_AGENT'
+                                                        | translate: { id: row.idUserAgent })
+                                                "
+                            />
+                        </td>
+                        <td role="cell">
+                            <app-agent-state [state]="row.state" />
+                        </td>
+                        <td
+                            role="cell"
+                            class="ui-cell-full"
+                            [class.agents__no-work]="!hasWork(row)"
+                        >
+                            <ng-container *ngTemplateOutlet="work; context: { $implicit: row }" />
+                        </td>
+                        <td
+                            role="cell"
+                            class="ui-cell-full"
+                            [class.agents__no-queue]="row.queueCount === 0"
+                        >
+                            <span class="agents__queue-count">{{ row.queueCount || '—' }}</span>
+                            <span class="ui-cell-sub">
+                                {{ 'AGENT_OPS.SUMMARY.QUEUED' | translate: { count: row.queueCount }
+                                }}
+                            </span>
+                        </td>
+                    </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
     </div>
     } } } }
 </div>
@@ -131,4 +162,9 @@
     } @else {
     <app-agent-work [work]="null" />
     }
+</ng-template>
+
+<ng-template #filterOption let-option>
+    {{ filterLabel(option.state) | translate }}
+    <span class="agents__count">{{ option.count }}</span>
 </ng-template>

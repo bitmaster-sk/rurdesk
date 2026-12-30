@@ -128,7 +128,7 @@ networks:
 > but the gateway is a stateless executor that talks to the tracker over HTTP, so
 > it runs equally well from its own compose file, on another host, or next to a
 > GPU box for local Ollama. All it needs is network reach to `TRACKER_URL` and
-> the tracker's webhook reach back to its `/event` endpoint.
+> the tracker's reach back to its `/event` and `/health` endpoints.
 >
 > Either way, **start the core stack first**: `GATEWAY_TO_TRACKER_TOKEN` and
 > `TRACKER_TO_GATEWAY_TOKEN` are issued *inside the running app*. See

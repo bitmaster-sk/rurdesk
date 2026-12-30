@@ -22,6 +22,7 @@ export class AgentFleetStore {
     public readonly changed$ = this.changedSubject.asObservable();
 
     public readonly working = computed(() => this._fleet().filter(agent => agent.isBusy).length);
+    public readonly offline = computed(() => this.countState(AgentState.Offline));
     public readonly failed = computed(() => this.countState(AgentState.Failed));
     public readonly waiting = computed(() => this.countState(AgentState.Waiting));
 

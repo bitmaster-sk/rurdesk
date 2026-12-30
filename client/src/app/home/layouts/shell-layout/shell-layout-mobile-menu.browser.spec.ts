@@ -140,6 +140,7 @@ describe('The menu under More', () => {
                         working: signal(4),
                         failed: signal(1),
                         waiting: signal(2),
+                        offline: signal(0),
                         reset: () => undefined,
                         load: () => undefined
                     }

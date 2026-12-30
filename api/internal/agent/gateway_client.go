@@ -23,14 +23,39 @@ type WebhookEvent struct {
 	Sequence    int64  `json:"-"`
 }
 
+const healthTimeout = 3 * time.Second
+
 type GatewayClient struct {
 	httpClient *http.Client
+	// healthClient opens a new connection for every probe and shares none with the deliveries.
+	healthClient *http.Client
 }
 
 func NewGatewayClient() *GatewayClient {
+	healthTransport := http.DefaultTransport.(*http.Transport).Clone()
+	healthTransport.DisableKeepAlives = true
 	return &GatewayClient{
-		httpClient: &http.Client{Timeout: 30 * time.Second},
+		httpClient:   &http.Client{Timeout: 30 * time.Second},
+		healthClient: &http.Client{Timeout: healthTimeout, Transport: healthTransport},
 	}
+}
+
+// CheckHealth returns an error unless the gateway answers with a 2xx status.
+func (c *GatewayClient) CheckHealth(ctx context.Context, gatewayUrl string) error {
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, gatewayUrl+"/health", nil)
+	if err != nil {
+		return fmt.Errorf("creating health request: %w", err)
+	}
+	resp, err := c.healthClient.Do(req)
+	if err != nil {
+		return fmt.Errorf("checking gateway health: %w", err)
+	}
+	defer resp.Body.Close()
+
+	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
+		return fmt.Errorf("gateway health returned status %d", resp.StatusCode)
+	}
+	return nil
 }
 
 func (c *GatewayClient) DeliverEvent(ctx context.Context, gateway *model.AgentGateway, event WebhookEvent, backoffs []time.Duration) error {
