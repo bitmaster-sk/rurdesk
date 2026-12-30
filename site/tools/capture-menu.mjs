@@ -330,12 +330,49 @@ async function mockFleet(page) {
             ...item,
         },
     }));
+    const person = {
+        idUser: 9100,
+        name: "Anna Reed",
+        email: "anna@example.com",
+        isAgent: false,
+        isActive: true,
+    };
+    const event = (minutes, type, stage, agent, idProject, idIssuePublic, issueTitle, more) => ({
+        createdAt: minutesAgo(minutes),
+        type,
+        stage,
+        idUserAgent: 9001 + agent,
+        idUser: null,
+        idProject,
+        idIssuePublic,
+        issueTitle,
+        idRelease: null,
+        releaseName: null,
+        ...more,
+    });
+    const byPerson = { idUser: person.idUser };
+    const activity = [
+        event(2, "waiting_approval", "design", 1, 2, 58, "Checkout on a phone"),
+        event(3, "started", "design", 0, 1, 231, "Rate limit for the public API"),
+        event(9, "failed", "implementation", 0, 1, 214, "Import tasks from a CSV file"),
+        event(13, "approved", "implementation_plan", 2, 3, 22, "Offline list of orders", byPerson),
+        event(14, "started", "design", 1, 2, 58, "Checkout on a phone"),
+        event(21, "waiting_answer", "brainstorming", 1, 2, 61, "Remember the last used address"),
+        event(26, "pr_ready", "implementation", 2, 3, 17, "Dark mode"),
+        event(38, "feedback_sent", null, 2, 3, 17, "Dark mode", byPerson),
+        event(47, "done", "release_notes", 4, 1, null, null, { idRelease: 12, releaseName: "2.4.0" }),
+        event(52, "pr_merged", "implementation", 0, 1, 208, "Search in archived tasks", byPerson),
+        event(64, "cancelled", "design", 1, 2, 55, "Gift cards", byPerson),
+        event(71, "stage_completed", "brainstorming", 0, 1, 214, "Import tasks from a CSV file"),
+    ].map((item, index) => ({ ...item, idEvent: 1000 - index }));
     const projectNames = { 1: "DevToolbox", 2: "Web shop", 3: "Mobile app" };
     const answers = {
         "/api/private/agent/fleet": () => demo.map(({ item }) => item),
+        "/api/private/agent/activity": () => ({ items: activity, nextCursor: "demo" }),
         "/api/private/users": (users) => [
             ...users,
             ...demo.map(({ user }) => user),
+            person,
         ],
         "/api/private/project": (projects) =>
             Object.entries(projectNames).map(([id, name]) => ({
@@ -347,18 +384,22 @@ async function mockFleet(page) {
     };
     const matches = (url) => url.pathname in answers;
     await page.route(matches, async (route) => {
-        const response = await route.fetch();
         const answer = answers[new URL(route.request().url()).pathname];
+        if (answer.length === 0) {
+            await route.fulfill({ json: answer() });
+            return;
+        }
+        const response = await route.fetch();
         await route.fulfill({ response, json: answer(await response.json()) });
     });
     let isMocked = true;
     await page.routeWebSocket(/\/api\/private\/ws$/, (socket) => {
         const server = socket.connectToServer();
         server.onMessage((message) => {
-            const isFleet =
+            const isAgents =
                 typeof message === "string" &&
-                JSON.parse(message).subject === "agent_fleet";
-            if (!isMocked || !isFleet) socket.send(message);
+                ["agent_fleet", "agent_activity"].includes(JSON.parse(message).subject);
+            if (!isMocked || !isAgents) socket.send(message);
         });
     });
     return () => {
@@ -1352,6 +1393,31 @@ const SHOTS = [
                 await page.waitForSelector('[data-testid="agents-summary"]');
                 await settle(page);
                 await shoot(page, "agents-overview.png");
+            } finally {
+                await page.evaluate(() =>
+                    localStorage.removeItem("sideMenuCollapsed"),
+                );
+                await undo();
+            }
+        },
+    },
+
+    {
+        id: "agents-activity",
+        file: "agents-activity.png",
+        kind: "png",
+        desc: "Agents page with the Activity drawer open, menu folded (demo answers, no agent runs)",
+        run: async (page) => {
+            const undo = await mockFleet(page);
+            await page.evaluate(() =>
+                localStorage.setItem("sideMenuCollapsed", "1"),
+            );
+            try {
+                await gotoApp(page, `${BASE}/agents`);
+                await page.click('[data-testid="agents-activity"] button');
+                await page.waitForSelector('[data-testid="activity-row"]');
+                await settle(page);
+                await shoot(page, "agents-activity.png");
             } finally {
                 await page.evaluate(() =>
                     localStorage.removeItem("sideMenuCollapsed"),

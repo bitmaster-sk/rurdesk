@@ -41,6 +41,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   fails three checks in a row shows as Offline, with a message above the list that tells since
   when, and counts in the number in the menu. A proxy in front of a gateway must let `/health`
   through.
+- **Agent activity** — Activity on the Agents page opens a panel with the latest events of
+  the agents from all your projects: started and finished stages, waiting, failures, steps
+  of people and pull requests. New events appear by themselves, and the list can be filtered
+  by agent.
 - **Thinking effort in Agent chat** — pick it when you start a conversation or later in the
   header. Its default comes from the agent, and the form shows which one applies.
 - **Default effort of an agent** — one effort for everything the agent does, with optional

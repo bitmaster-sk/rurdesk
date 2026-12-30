@@ -1,0 +1,159 @@
+:host {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+}
+
+.activity__filter {
+    // The avatar makes the value higher than a line of text.
+    --ui-input-padding-y: var(--ui-input-rich-padding-y);
+}
+
+.activity__option {
+    display: flex;
+    align-items: center;
+    gap: var(--ui-space);
+    min-width: 0;
+}
+
+.activity__option-all {
+    display: inline-flex;
+    justify-content: center;
+    width: 1.5rem;
+    color: var(--ui-color-text-muted);
+}
+
+.activity__option-name {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.activity__filter,
+.activity__notice {
+    flex-shrink: 0;
+    padding: var(--ui-space) var(--ui-space-l);
+    border-bottom: 1px solid var(--ui-color-border);
+}
+
+.activity__notice {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--ui-space);
+}
+
+.activity__list {
+    position: relative;
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    // The component keeps the position itself, the same way in every browser.
+    overflow-anchor: none;
+}
+
+.activity__rows {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.activity__row {
+    display: grid;
+    // The avatar and the icon on the left, all the texts on the right.
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
+    column-gap: var(--ui-space-m);
+    padding: var(--ui-space-m) var(--ui-space-l);
+    border-bottom: 1px solid var(--ui-color-border);
+}
+
+.activity__icon {
+    justify-self: center;
+}
+
+.activity__subject {
+    grid-column: 2;
+}
+
+.activity__heading,
+.activity__subject {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: var(--ui-space-m);
+}
+
+.activity__agent,
+.activity__subject a,
+.activity__project {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.activity__agent {
+    font-weight: 700;
+}
+
+.activity__text {
+    display: contents;
+    color: var(--ui-color-text-muted);
+}
+
+.activity__what {
+    overflow-wrap: anywhere;
+}
+
+.activity__text--info {
+    color: var(--ui-sky-700);
+}
+
+.activity__text--warning {
+    color: var(--ui-amber-700);
+}
+
+.activity__text--success {
+    color: var(--ui-green-700);
+}
+
+.activity__text--danger {
+    color: var(--ui-red-700);
+}
+
+.activity__subject a {
+    color: var(--ui-color-text);
+}
+
+.activity__time,
+.activity__project {
+    color: var(--ui-color-text-muted);
+    font-size: var(--font-size-s);
+}
+
+.activity__time {
+    flex-shrink: 0;
+    font-variant-numeric: tabular-nums;
+}
+
+.activity__project {
+    flex-shrink: 0;
+    max-width: 40%;
+}
+
+.activity__more {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: var(--ui-space);
+    padding: var(--ui-space-l);
+}
+
+@media (max-width: 768px) {
+    .activity__filter ::ng-deep .ui-select-trigger,
+    .activity__button ::ng-deep .ui-button {
+        min-height: 44px;
+    }
+}

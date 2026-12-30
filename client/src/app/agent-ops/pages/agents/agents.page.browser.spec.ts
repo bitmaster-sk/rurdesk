@@ -23,7 +23,9 @@ import { isShown, overflowing, tableRows, textLines } from 'src/testing/layout';
 import { smallTargets } from 'src/testing/touch';
 import { page } from 'vitest/browser';
 import { AgentOpsModule } from '../../agent-ops.module';
+import { AgentActivityApi } from '../../api/agent-activity.api.service';
 import { AgentFleetApi } from '../../api/agent-fleet.api.service';
+import { AgentActivityPage } from '../../model/agent-activity.model';
 import { AgentFleetItem, AgentFleetNotice, AgentFleetWork } from '../../model/agent-fleet.model';
 import { AgentsPage } from './agents.page';
 import 'src/styles.scss';
@@ -140,11 +142,30 @@ const OFFLINE = agent(3, {
     failed: [issue(21, 'Broken')]
 });
 const QUEUED = agent(5, { state: 'queued', queueCount: 2 });
+const ACTIVITY: AgentActivityPage = {
+    items: [
+        {
+            idEvent: 9,
+            createdAt: new Date().toISOString(),
+            type: 'started',
+            stage: 'design',
+            idUserAgent: 1,
+            idUser: null,
+            idProject: 1,
+            idIssuePublic: 31,
+            issueTitle: 'First',
+            idRelease: null,
+            releaseName: null
+        }
+    ],
+    nextCursor: null
+};
 
 describe('AgentsPage (browser)', () => {
     let fixture: ComponentFixture<AgentsPage>;
     let agentFleet$: Subject<Notice<AgentFleetNotice>>;
     let load$: ReturnType<typeof vi.fn<() => Observable<AgentFleetItem[]>>>;
+    const loadPage$ = vi.fn(() => of(ACTIVITY));
 
     async function render(
         fleet$: Observable<AgentFleetItem[]>,
@@ -171,7 +192,11 @@ describe('AgentsPage (browser)', () => {
             ],
             providers: [
                 { provide: AgentFleetApi, useValue: { load$ } },
-                { provide: NoticeService, useValue: { agentFleet$, opened$: new Subject() } },
+                {
+                    provide: NoticeService,
+                    useValue: { agentFleet$, agentActivity$: new Subject(), opened$: new Subject() }
+                },
+                { provide: AgentActivityApi, useValue: { loadPage$ } },
                 { provide: UserApi, useValue: { load$: () => of(users) } },
                 { provide: ProjectContextStore, useValue: { projects: signal(PROJECTS) } }
             ]
@@ -740,6 +765,59 @@ describe('AgentsPage (browser)', () => {
         )) {
             expect(reason.scrollWidth).toBeLessThanOrEqual(reason.clientWidth);
         }
+    });
+
+    describe('activity', () => {
+        const button = (root: HTMLElement) =>
+            root.querySelector<HTMLElement>('[data-testid="agents-activity"] button');
+        const drawer = () => document.querySelector<HTMLElement>('.ui-drawer');
+
+        function settle(): void {
+            fixture.detectChanges();
+            TestBed.tick();
+        }
+
+        it('opens beside the page, which stays usable, and loads again when reopened', async () => {
+            loadPage$.mockClear();
+            const root = await render(of([THREE_WAITING, IDLE]));
+            expect(loadPage$).not.toHaveBeenCalled();
+
+            expect(button(root)?.classList).toContain('ui-button--outlined');
+            click(button(root));
+            settle();
+            expect(getComputedStyle(drawer()!).color).toBe(getComputedStyle(document.body).color);
+            expect(drawer()?.textContent).toContain('Activity');
+            expect(drawer()?.textContent).toContain('Started Design');
+            expect(drawer()?.querySelector('a')?.getAttribute('href')).toBe('/project/1/issue/31');
+
+            filterBy(root, 'Idle');
+            expect(names(root)).toEqual(['Tester']);
+            expect(drawer()).not.toBeNull();
+
+            click(drawer()!.querySelector<HTMLElement>('.ui-drawer__close'));
+            settle();
+            expect(drawer()).toBeNull();
+
+            click(button(root));
+            settle();
+            expect(loadPage$).toHaveBeenCalledTimes(2);
+        });
+
+        it.each([
+            ['no agents', () => of([])],
+            ['a failed list', () => throwError(() => new Error('down'))],
+            ['a list that is loading', () => NEVER]
+        ])('is available on a phone with %s', async (_, fleet$) => {
+            const root = await render(fleet$(), 390);
+
+            expect(isShown(button(root))).toBe(true);
+            expect(smallTargets(root.querySelector('.page-header')!, 44, 'button')).toEqual([]);
+            click(button(root));
+            settle();
+            expect(drawer()?.textContent).toContain('Started Design');
+            expect(drawer()!.getBoundingClientRect().width).toBe(390);
+            expect(overflowing(drawer()!)).toEqual([]);
+        });
     });
 
     describe('on a phone', () => {
