@@ -47,7 +47,7 @@ func TestParseReportQuery_AcceptsTheWholeLanguage(t *testing.T) {
 		`{"id":"b2","type":"line","title":"Hours","w":12,"query":{"entity":"track","measure":{"op":"sum","field":"tracked"},"groupBy":[{"field":"startAt","bucket":"week"},{"field":"user"}],"where":{"users":[5],"startAt":{"from":"2026-01-01"}},"limit":100,"order":"label"}}`,
 		`{"id":"b3","type":"text","w":12,"text":"note"}`,
 	}, ",")
-	req, err := parseQuery([]byte(reportBody(reportFilters, blocks, `,"filterValues":{"period":null,"who":[null,5]},"blockIds":["b2"]`)))
+	req, err := parseQuery([]byte(reportBody(reportFilters, blocks, `,"filterValues":{"period":null,"who":[null,5]},"blockIds":["b2"]`)), nil)
 	require.NoError(t, err)
 
 	require.Equal(t, int64(1), *req.IdProject)
@@ -129,6 +129,10 @@ func TestParseReportQuery_ReportsThePathOfEveryMistake(t *testing.T) {
 		{"empty list", number(`,"where":{"states":[]}`), []string{query + ".where.states"}},
 		{"null instead of a condition", number(`,"where":{"states":null}`), []string{query + ".where.states"}},
 		{"number in a list of names", number(`,"where":{"states":["a",1]}`), []string{query + ".where.states[1]"}},
+		{"NUL in a title", reportBody("[]", `{"id":"b1","type":"text","title":"a\u0000","w":3,"text":"a"}`, ""), []string{"definition.blocks[0].title"}},
+		{"NUL in a text", reportBody("[]", `{"id":"b1","type":"text","w":3,"text":"a\u0000"}`, ""), []string{"definition.blocks[0].text"}},
+		{"NUL in a block id", reportBody("[]", `{"id":"b\u0000","type":"text","w":3,"text":"a"}`, ""), []string{"definition.blocks[0].id"}},
+		{"NUL in a filter id", filter(`{"id":"f\u0000","control":"states","targets":{"issue":"state"}}`), []string{"definition.filters[0].id"}},
 		{"NUL in a name", number(`,"where":{"states":["a\u0000"]}`), []string{query + ".where.states[0]"}},
 		{"null author", number(`,"where":{"authors":[null]}`), []string{query + ".where.authors[0]"}},
 		{"null project", number(`,"where":{"projects":[null]}`), []string{query + ".where.projects[0]"}},
@@ -164,7 +168,7 @@ func TestParseReportQuery_ReportsThePathOfEveryMistake(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			require.True(t, json.Valid([]byte(tc.body)), tc.body)
-			_, err := parseQuery([]byte(tc.body))
+			_, err := parseQuery([]byte(tc.body), nil)
 			require.ElementsMatch(t, tc.paths, detailPaths(t, err))
 		})
 	}
@@ -172,7 +176,7 @@ func TestParseReportQuery_ReportsThePathOfEveryMistake(t *testing.T) {
 
 func TestParseReportQuery_NullUserIsAllowedThroughABlockRedirect(t *testing.T) {
 	block := `{"id":"b1","type":"number","w":3,"filters":{"writer":"assignee"},"query":` + reportIssueQuery("") + `}`
-	req, err := parseQuery([]byte(reportBody(reportFilters, block, `,"filterValues":{"writer":[null]}`)))
+	req, err := parseQuery([]byte(reportBody(reportFilters, block, `,"filterValues":{"writer":[null]}`)), nil)
 	require.NoError(t, err)
 	require.True(t, req.FilterValues["writer"].HasNull)
 }
@@ -182,7 +186,7 @@ func TestParseReportQuery_DefinitionSizeLimit(t *testing.T) {
 	for i := range blocks {
 		blocks[i] = fmt.Sprintf(`{"id":"b%d","type":"text","title":"%s","w":3,"text":"a"}`, i, strings.Repeat("t", 1400))
 	}
-	_, err := parseQuery([]byte(reportBody("[]", strings.Join(blocks, ","), "")))
+	_, err := parseQuery([]byte(reportBody("[]", strings.Join(blocks, ","), "")), nil)
 	require.Equal(t, []string{"definition"}, detailPaths(t, err))
 }
 
@@ -193,7 +197,7 @@ func TestParseReportQuery_OtherErrors(t *testing.T) {
 		`[]`:            "REPORT_DEFINITION_INVALID",
 		`{"idProject":1,"tz":"UTC","definition":{"v":2,"panels":[]}}`: "REPORT_VERSION_UNSUPPORTED",
 	} {
-		_, err := parseQuery([]byte(body))
+		_, err := parseQuery([]byte(body), nil)
 		var appErr *errs.Error
 		require.True(t, errs.As(err, &appErr), body)
 		require.Equal(t, code, appErr.Code, body)
@@ -205,7 +209,7 @@ func TestParseReportQuery_MessageListsTheFirstTenMistakes(t *testing.T) {
 	for i := range blocks {
 		blocks[i] = fmt.Sprintf(`{"id":"b%d","type":"text","w":5,"text":"a"}`, i)
 	}
-	_, err := parseQuery([]byte(reportBody("[]", strings.Join(blocks, ","), "")))
+	_, err := parseQuery([]byte(reportBody("[]", strings.Join(blocks, ","), "")), nil)
 	var appErr *errs.Error
 	require.True(t, errs.As(err, &appErr))
 	require.Len(t, appErr.Details, 12)

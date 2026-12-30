@@ -1,0 +1,117 @@
+<div class="report-page flex flex-col gap-4 p-4" data-testid="report-page">
+    @if (store.isMissing()) {
+    <ui-empty
+        icon="report-off"
+        data-testid="report-missing"
+        [title]="'REPORT.MISSING_TITLE' | translate"
+    >
+        {{ 'REPORT.MISSING' | translate }}
+        <a uiEmptyAction [routerLink]="['/project', idProject(), 'report']">
+            {{ 'REPORT.BACK' | translate }}
+        </a>
+    </ui-empty>
+    } @else if (store.hasLoadFailed()) {
+    <ng-container
+        [ngTemplateOutlet]="failure"
+        [ngTemplateOutletContext]="{ key: 'REPORT.LOAD_FAILED', isRejected: false }"
+    />
+    } @else if (store.report(); as report) {
+    <header class="flex flex-wrap items-start justify-between gap-3">
+        <div class="min-w-0">
+            <a
+                class="report-screen report-page__back"
+                data-testid="report-back"
+                [routerLink]="['/project', idProject(), 'report']"
+            >
+                <tabler-icon icon="arrow-left" [size]="16" />
+                {{ 'REPORT.BACK' | translate }}
+            </a>
+            <h1 class="report-page__name" data-testid="report-name">{{ report.name }}</h1>
+            @if (report.description) {
+            <p class="m-0 whitespace-pre-line ui-color-text-muted">{{ report.description }}</p>
+            }
+        </div>
+        <app-report-actions
+            class="report-screen"
+            [report]="report"
+            [hasChosen]="store.hasChosen()"
+            [isSavingFilters]="isSavingFilters()"
+            (changed)="onChanged($event)"
+            (left)="onLeft()"
+            (filtersSaved)="onSaveFilters()"
+        />
+    </header>
+
+    @if (report.definition.filters.length > 0) {
+    <app-report-filter-bar
+        class="report-screen"
+        [definition]="report.definition"
+        [values]="values()"
+        [options]="store.options()"
+        [haveOptionsFailed]="store.haveOptionsFailed()"
+        (changed)="onFilter($event)"
+        (optionsRetried)="store.loadOptions()"
+    />
+    <dl class="report-page__summary" data-testid="report-print-summary">
+        @for (filter of summary(); track $index) {
+        <div>
+            <dt>{{ filter.label }}:</dt>
+            <dd>{{ filter.text }}</dd>
+        </div>
+        }
+    </dl>
+    } @if (store.queryError(); as error) {
+    <ng-container [ngTemplateOutlet]="failure" [ngTemplateOutletContext]="error" />
+    } @if (blocks(); as blocks) {
+    <div
+        class="report-page__grid"
+        data-testid="report-grid"
+        [class.report-page__grid--stale]="store.isLoading() || store.queryError()"
+        [attr.aria-busy]="store.isLoading()"
+    >
+        @for (block of blocks; track block.id) {
+        <app-report-block
+            data-testid="report-block"
+            [attr.data-block]="block.id"
+            [style.--report-width]="block.width"
+            [view]="block"
+        />
+        }
+    </div>
+    } @else if (store.isLoading()) {
+    <ui-loader [size]="32" [ariaLabel]="'UI.LOADING' | translate" />
+    } @if (store.data(); as data) {
+    <p class="m-0 text-sm ui-color-text-muted" data-testid="report-loaded-at">
+        {{ 'REPORT.LOADED_AT' | translate: { time: data.loadedAt | date: 'medium' } }}
+    </p>
+    } } @else {
+    <ui-loader [size]="32" [ariaLabel]="'UI.LOADING' | translate" />
+    }
+</div>
+
+<ng-template #failure let-key="key" let-isRejected="isRejected">
+    <div class="flex flex-wrap items-center gap-3">
+        <ui-message severity="danger">
+            {{ (isRejected ? 'REPORT.FILTER.REJECTED' : key) | translate }}
+        </ui-message>
+        @if (isRejected) {
+        <ui-button
+            class="report-screen"
+            data-testid="report-reset"
+            size="small"
+            severity="secondary"
+            [label]="'REPORT.FILTER.RESET' | translate"
+            (click)="onReset()"
+        />
+        } @else {
+        <ui-button
+            class="report-screen"
+            data-testid="report-retry"
+            size="small"
+            severity="secondary"
+            [label]="'REPORT.TRY_AGAIN' | translate"
+            (click)="store.retry()"
+        />
+        }
+    </div>
+</ng-template>

@@ -1,0 +1,96 @@
+<div class="flex flex-col gap-4 p-4" data-testid="report-list">
+    <section class="panel">
+        <header class="panel-head">
+            <div class="panel-head-l">
+                <tabler-icon icon="report-analytics" [size]="16" class="panel-icon" />
+                <div class="panel-title">{{ 'REPORT.TITLE' | translate }}</div>
+            </div>
+            @if (acl.canCreateReport()) {
+            <ui-button
+                data-testid="report-new"
+                size="small"
+                [label]="'REPORT.NEW' | translate"
+                [loading]="isCreating()"
+                (click)="onCreate()"
+            >
+                <tabler-icon icon="plus" [size]="16" />
+            </ui-button>
+            }
+        </header>
+        <div class="panel-body panel-body--flush">
+            <p class="m-0 p-4 ui-color-text-muted border-bottom">{{ 'REPORT.HINT' | translate }}</p>
+            @if (hasFailed()) {
+            <div class="flex flex-col items-center gap-3 p-4" data-testid="report-list-failed">
+                <ui-message severity="danger">{{ 'REPORT.LIST_FAILED' | translate }}</ui-message>
+                <ui-button
+                    size="small"
+                    severity="secondary"
+                    [label]="'REPORT.TRY_AGAIN' | translate"
+                    (click)="load()"
+                />
+            </div>
+            } @else if (reports(); as reports) { @if (reports.length === 0) {
+            <ui-empty
+                icon="report-analytics"
+                data-testid="report-empty"
+                [title]="'REPORT.EMPTY_TITLE' | translate"
+            >
+                {{ (acl.canCreateReport() ? 'REPORT.EMPTY' : 'REPORT.EMPTY_VIEWER') | translate }}
+            </ui-empty>
+            } @else {
+            <div class="overflow-x-auto">
+                <table class="ui-table">
+                    <thead>
+                        <tr>
+                            <th scope="col">{{ 'REPORT.NAME' | translate }}</th>
+                            <th scope="col">{{ 'REPORT.VISIBILITY' | translate }}</th>
+                            <th scope="col">{{ 'REPORT.AUTHOR' | translate }}</th>
+                            <th scope="col">{{ 'REPORT.UPDATED' | translate }}</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @for (report of reports; track report.idReport) {
+                        <tr data-testid="report-row">
+                            <td>
+                                <a
+                                    class="font-semibold"
+                                    data-testid="report-open"
+                                    [routerLink]="[
+                                                    '/project',
+                                                    idProject,
+                                                    'report',
+                                                    report.idReport
+                                                ]"
+                                >
+                                    {{ report.name }}
+                                </a>
+                                @if (report.description) {
+                                <div class="ui-color-text-muted">{{ report.description }}</div>
+                                }
+                            </td>
+                            <td>
+                                <ui-badge
+                                    [severity]="report.isShared ? 'info' : 'secondary'"
+                                    [value]="
+                                                    (report.isShared
+                                                        ? 'REPORT.SHARED'
+                                                        : 'REPORT.PRIVATE'
+                                                    ) | translate
+                                                "
+                                />
+                            </td>
+                            <td>{{ report.createByName }}</td>
+                            <td>{{ report.updateAt | date: 'short' }}</td>
+                        </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+            } } @else {
+            <div class="p-4">
+                <ui-loader [size]="32" [ariaLabel]="'UI.LOADING' | translate" />
+            </div>
+            }
+        </div>
+    </section>
+</div>

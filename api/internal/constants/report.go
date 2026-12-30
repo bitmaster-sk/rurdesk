@@ -75,4 +75,7 @@ const (
 	ReportMaxTextLength      = 500
 	ReportMaxDefinitionBytes = 32 << 10
 	ReportMaxBodyBytes       = 64 << 10
+	ReportMaxNameLength      = 100
+	ReportMaxDescription     = 500
+	ReportMaxPerAuthor       = 100
 )

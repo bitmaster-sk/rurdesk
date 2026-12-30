@@ -1,4 +1,4 @@
-const SECTION_URL = /^\/project\/\d+\/(view|wiki|release|settings)(?:[/?#]|$)/;
+const SECTION_URL = /^\/project\/\d+\/(view|wiki|release|report|settings)(?:[/?#]|$)/;
 const ISSUE_VIEW_URL = /^\/project\/\d+\/issue\/view\/([\w-]+)(?:[/?#]|$)/;
 
 export abstract class ProjectSwitchTarget {

@@ -74,6 +74,7 @@ import { SavedViewCommandProvider } from './command/saved-view.command-provider'
 import { PeopleCommandProvider } from './command/people.command-provider';
 import { WikiCommandProvider } from '../wiki/command/wiki.command-provider';
 import { ReleaseCommandProvider } from '../release/command/release.command-provider';
+import { ReportCommandProvider } from '../report/command/report.command-provider';
 
 @NgModule({
     declarations: [
@@ -160,12 +161,14 @@ export class ProjectModule {
         people: PeopleCommandProvider,
         savedViews: SavedViewCommandProvider,
         wiki: WikiCommandProvider,
-        releases: ReleaseCommandProvider
+        releases: ReleaseCommandProvider,
+        reports: ReportCommandProvider
     ) {
         registry.register(nav);
         registry.register(people);
         registry.register(savedViews);
         registry.register(wiki);
         registry.register(releases);
+        registry.register(reports);
     }
 }

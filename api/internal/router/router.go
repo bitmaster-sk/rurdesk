@@ -219,6 +219,13 @@ func New(
 
 	pri.GET("/report/catalog", reportCtrl.Catalog)
 	pri.POST("/report/query", reportCtrl.Query)
+	pri.POST("/report/validate", reportCtrl.Validate)
+	pri.POST("/report/filter-options", reportCtrl.GetFilterOptions)
+	pri.GET("/report", reportCtrl.GetReports)
+	pri.POST("/report", reportCtrl.CreateReport)
+	pri.GET("/report/:idReport", reportCtrl.GetReport)
+	pri.PATCH("/report/:idReport", reportCtrl.EditReport)
+	pri.DELETE("/report/:idReport", reportCtrl.DeleteReport)
 
 	// Project builder
 	pri.POST("/project/:idProject/project-builder/generate", pbCtrl.Generate)

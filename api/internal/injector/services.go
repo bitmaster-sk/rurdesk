@@ -489,7 +489,7 @@ func GetSavedViewController() *controller.SavedViewController {
 func GetReportService() *report.Service {
 	instance, _ := di.GetWithNew("report-service", func() (any, error) {
 		pool := mustDb()
-		return report.NewService(pool, repository.NewReportQueryRepository(pool), GetProjectRepository(), GetAclService(), report.DefaultLimits(pool)), nil
+		return report.NewService(pool, repository.NewReportQueryRepository(pool), repository.NewReportRepository(pool), GetProjectRepository(), GetAclService(), report.DefaultLimits(pool)), nil
 	})
 	return instance.(*report.Service)
 }

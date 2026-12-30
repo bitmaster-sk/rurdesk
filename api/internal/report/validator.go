@@ -49,8 +49,8 @@ func (v *definitionValidator) err() error {
 	return errs.ErrReportDefinitionInvalid.WithMessage(message).WithDetails(v.details)
 }
 
-// parseQuery turns a request body into a query that uses only what the catalog offers.
-func parseQuery(raw []byte) (*model.ReportQueryReq, error) {
+// decodeTree keeps numbers as written, so ids survive.
+func decodeTree(raw []byte) (any, error) {
 	decoder := json.NewDecoder(bytes.NewReader(raw))
 	decoder.UseNumber()
 	var tree any
@@ -60,31 +60,206 @@ func parseQuery(raw []byte) (*model.ReportQueryReq, error) {
 	if _, err := decoder.Token(); err != io.EOF {
 		return nil, errs.ErrBadRequest
 	}
+	return tree, nil
+}
 
-	v := &definitionValidator{}
+func decodeBody(raw []byte) (map[string]any, error) {
+	tree, err := decodeTree(raw)
+	if err != nil {
+		return nil, err
+	}
 	body, isObject := tree.(map[string]any)
 	if !isObject {
+		v := &definitionValidator{}
 		v.fail("body", "must be an object")
 		return nil, v.err()
 	}
+	return body, nil
+}
+
+func checkVersion(body map[string]any) error {
 	definition, _ := body["definition"].(map[string]any)
 	if version, isNumber := definition["v"].(json.Number); isNumber && version.String() != strconv.Itoa(constants.ReportVersion) {
-		return nil, errs.ErrReportVersionUnsupported
+		return errs.ErrReportVersionUnsupported
 	}
+	return nil
+}
 
-	v.keys("", body, "idProject", "scope", "tz", "definition", "filterValues", "blockIds")
+// parseQuery turns a request body into a query that uses only what the catalog offers.
+// A body with idReport takes the project, and a missing definition, from the loaded report.
+func parseQuery(raw []byte, loadReport func(idReport int64) (*model.Report, error)) (*model.ReportQueryReq, error) {
+	body, err := decodeBody(raw)
+	if err != nil {
+		return nil, err
+	}
+	v := &definitionValidator{}
 	req := &model.ReportQueryReq{}
+	v.keys("", body, "idProject", "scope", "idReport", "tz", "definition", "filterValues", "blockIds")
 	req.Tz, _ = body["tz"].(string)
-	v.target(body, req)
-	v.definition(body, req)
+	v.target(body, &req.ReportTarget)
+	if req.IdReport != nil {
+		report, err := loadReport(*req.IdReport)
+		if err != nil {
+			return nil, err
+		}
+		req.IdProject = &report.IdProject
+		if body["definition"] == nil {
+			if body["definition"], err = decodeTree(report.Definition); err != nil {
+				return nil, fmt.Errorf("decoding stored report: %w", err)
+			}
+		}
+	}
+	if err := checkVersion(body); err != nil {
+		return nil, err
+	}
+	drafts := v.definition(body["definition"], &req.Definition)
+	if drafts != nil {
+		v.filterValues(body, drafts, req)
+	}
 	v.blockIds(body, req)
 	return req, v.err()
 }
 
-func (v *definitionValidator) target(body map[string]any, req *model.ReportQueryReq) {
+func parseFilterOptions(raw []byte) (*model.ReportFilterOptionsReq, error) {
+	body, err := decodeBody(raw)
+	if err != nil {
+		return nil, err
+	}
+	v := &definitionValidator{}
+	req := &model.ReportFilterOptionsReq{}
+	v.keys("", body, "idProject", "scope", "idReport", "controls")
+	v.target(body, &req.ReportTarget)
+	controls, _ := body["controls"].([]any)
+	if len(controls) == 0 || len(controls) > len(optionControls) {
+		v.fail("controls", "must be a list of 1 to %d controls", len(optionControls))
+		return nil, v.err()
+	}
+	for i, control := range controls {
+		req.Controls = append(req.Controls, v.oneOf(fmt.Sprintf("controls[%d]", i), control, optionControls))
+	}
+	return req, v.err()
+}
+
+func parseValidation(raw []byte) error {
+	body, err := decodeBody(raw)
+	if err != nil {
+		return err
+	}
+	if err := checkVersion(body); err != nil {
+		return err
+	}
+	v := &definitionValidator{}
+	v.keys("", body, "definition")
+	v.definition(body["definition"], &model.ReportDefinition{})
+	return v.err()
+}
+
+func parseNewReport(raw []byte) (*model.Report, error) {
+	body, err := decodeBody(raw)
+	if err != nil {
+		return nil, err
+	}
+	v := &definitionValidator{}
+	idProject, isId := jsonId(body["idProject"])
+	if !isId {
+		v.fail("idProject", "must be a project id")
+	}
+	delete(body, "idProject")
+	for _, key := range []string{"name", "definition"} {
+		if body[key] == nil {
+			v.fail(key, "is required")
+		}
+	}
+	req, err := v.editReport(body)
+	if err != nil {
+		return nil, err
+	}
+	report := &model.Report{IdProject: idProject, Name: *req.Name, Definition: req.Definition}
+	if req.Description != nil {
+		report.Description = *req.Description
+	}
+	report.IsShared = req.IsShared != nil && *req.IsShared
+	return report, nil
+}
+
+func parseEditReport(raw []byte) (*model.EditReportReq, error) {
+	body, err := decodeBody(raw)
+	if err != nil {
+		return nil, err
+	}
+	return (&definitionValidator{}).editReport(body)
+}
+
+// editReport reads the editable fields. The definition is encoded again from the checked tree.
+func (v *definitionValidator) editReport(body map[string]any) (*model.EditReportReq, error) {
+	if err := checkVersion(body); err != nil {
+		return nil, err
+	}
+	v.keys("", body, "name", "description", "isShared", "definition", "updateAt")
+	req := &model.EditReportReq{}
+	if raw, isPresent := present(body, "updateAt"); isPresent {
+		text, _ := raw.(string)
+		updateAt, err := time.Parse(time.RFC3339, text)
+		if err != nil {
+			v.fail("updateAt", "must be a time in RFC 3339")
+		}
+		updateAt = updateAt.UTC()
+		req.UpdateAt = &updateAt
+	}
+	if raw, isPresent := present(body, "name"); isPresent {
+		req.Name = v.text("name", raw, 1, constants.ReportMaxNameLength)
+	}
+	if raw, isPresent := present(body, "description"); isPresent {
+		req.Description = v.text("description", raw, 0, constants.ReportMaxDescription)
+	}
+	if raw, isPresent := present(body, "isShared"); isPresent {
+		isShared, isBool := raw.(bool)
+		if !isBool {
+			v.fail("isShared", "must be true or false")
+		}
+		req.IsShared = &isShared
+	}
+	if raw, isPresent := present(body, "definition"); isPresent {
+		v.definition(raw, &model.ReportDefinition{})
+		encoded, err := json.Marshal(raw)
+		if err != nil {
+			return nil, fmt.Errorf("encoding report definition: %w", err)
+		}
+		req.Definition = encoded
+	}
+	return req, v.err()
+}
+
+// text trims the value and checks its length in characters.
+func (v *definitionValidator) text(path string, raw any, minimum, maximum int) *string {
+	text, isString := raw.(string)
+	text = strings.TrimSpace(text)
+	length := utf8.RuneCountInString(text)
+	if !isString || length < minimum || length > maximum || hasNul(text) {
+		v.fail(path, "must be a string of %d to %d characters", minimum, maximum)
+	}
+	return &text
+}
+
+// hasNul finds the one character the database cannot store.
+func hasNul(text string) bool {
+	return strings.ContainsRune(text, 0)
+}
+
+func (v *definitionValidator) target(body map[string]any, req *model.ReportTarget) {
 	rawProject, hasProject := present(body, "idProject")
 	rawScope, hasScope := present(body, "scope")
+	rawReport, hasReport := present(body, "idReport")
 	switch {
+	case hasReport && (hasProject || hasScope):
+		v.fail("idReport", "cannot be combined with idProject or scope")
+	case hasReport:
+		id, isId := jsonId(rawReport)
+		if !isId {
+			v.fail("idReport", "must be a report id")
+			return
+		}
+		req.IdReport = &id
 	case hasProject && hasScope:
 		v.fail("scope", "cannot be combined with idProject")
 	case hasProject:
@@ -102,7 +277,7 @@ func (v *definitionValidator) target(body map[string]any, req *model.ReportQuery
 		v.keys("scope", scope, "projects")
 		req.Scope = v.scope(scope["projects"])
 	default:
-		v.fail("idProject", "idProject or scope is required")
+		v.fail("idProject", "idProject, scope or idReport is required")
 	}
 }
 
@@ -156,32 +331,33 @@ type filterDraft struct {
 	isNullable bool
 }
 
-func (v *definitionValidator) definition(body map[string]any, req *model.ReportQueryReq) {
+// definition fills out and returns the filters by id, or nil when it cannot be read at all.
+func (v *definitionValidator) definition(raw any, out *model.ReportDefinition) map[string]*filterDraft {
 	const path = "definition"
-	definition, isObject := v.object(path, body["definition"])
+	definition, isObject := v.object(path, raw)
 	if !isObject {
-		return
+		return nil
 	}
 	if encoded, err := json.Marshal(definition); err != nil || len(encoded) > constants.ReportMaxDefinitionBytes {
 		v.fail(path, "must not exceed %d bytes", constants.ReportMaxDefinitionBytes)
-		return
+		return nil
 	}
 	v.keys(path, definition, "v", "filters", "blocks")
 	if _, isNumber := definition["v"].(json.Number); !isNumber {
 		v.fail(path+".v", "must be %d", constants.ReportVersion)
 	}
 
-	drafts := v.filters(definition, &req.Definition)
-	v.blocks(definition, drafts, &req.Definition)
+	drafts := v.filters(definition, out)
+	v.blocks(definition, drafts, out)
 
-	for i := range req.Definition.Filters {
-		filter := &req.Definition.Filters[i]
+	for i := range out.Filters {
+		filter := &out.Filters[i]
 		draft := drafts[filter.Id]
 		if draft != nil && draft.fallback != nil {
 			filter.Default = v.filterValue(fmt.Sprintf("%s.filters[%d].default", path, i), draft, draft.fallback)
 		}
 	}
-	v.filterValues(body, drafts, req)
+	return drafts
 }
 
 func (v *definitionValidator) filterValues(body map[string]any, drafts map[string]*filterDraft, req *model.ReportQueryReq) {
@@ -256,7 +432,7 @@ func (v *definitionValidator) filters(definition map[string]any, out *model.Repo
 		}
 
 		id, _ := raw["id"].(string)
-		if id == "" || drafts[id] != nil {
+		if id == "" || hasNul(id) || drafts[id] != nil {
 			v.fail(itemPath+".id", "must be a non-empty string unique among filters")
 			continue
 		}
@@ -276,7 +452,7 @@ func (v *definitionValidator) blocks(definition map[string]any, drafts map[strin
 			continue
 		}
 		block := v.block(itemPath, raw, drafts)
-		if block.Id == "" || seen[block.Id] {
+		if block.Id == "" || hasNul(block.Id) || seen[block.Id] {
 			v.fail(itemPath+".id", "must be a non-empty string unique among blocks")
 		}
 		seen[block.Id] = true
@@ -288,8 +464,8 @@ func (v *definitionValidator) block(path string, raw map[string]any, drafts map[
 	block := model.ReportBlock{Filters: map[string]*string{}}
 	block.Id, _ = raw["id"].(string)
 	if title, hasTitle := raw["title"]; hasTitle {
-		if _, isString := title.(string); !isString {
-			v.fail(path+".title", "must be a string")
+		if text, isString := title.(string); !isString || hasNul(text) {
+			v.fail(path+".title", "must be a string without the NUL character")
 		}
 	}
 	width, isNumber := jsonInt(raw["w"])
@@ -309,7 +485,7 @@ func (v *definitionValidator) block(path string, raw map[string]any, drafts map[
 	if !kind.HasQuery {
 		v.keys(path, raw, "id", "type", "title", "w", "text")
 		text, isString := raw["text"].(string)
-		if !isString || utf8.RuneCountInString(text) > constants.ReportMaxTextLength {
+		if !isString || hasNul(text) || utf8.RuneCountInString(text) > constants.ReportMaxTextLength {
 			v.fail(path+".text", "must be a string of at most %d characters", constants.ReportMaxTextLength)
 		}
 		return block
@@ -488,7 +664,7 @@ func (v *definitionValidator) value(path, kind string, isNullable bool, raw any)
 		}
 		if kind == kindNames {
 			name, isString := item.(string)
-			if !isString || name == "" || strings.ContainsRune(name, 0) {
+			if !isString || name == "" || hasNul(name) {
 				v.fail(itemPath, "must be a name")
 				continue
 			}

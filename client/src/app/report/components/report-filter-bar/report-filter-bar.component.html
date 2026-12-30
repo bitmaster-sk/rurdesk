@@ -1,0 +1,59 @@
+<div class="flex flex-wrap items-end gap-3" data-testid="report-filters">
+    @for (control of controls(); track control.id) {
+        <div
+            class="flex w-full flex-col gap-1 sm:w-[14rem]"
+            [attr.data-testid]="'report-filter-' + control.id"
+        >
+            <label class="text-sm ui-color-text-muted" [for]="'report-filter-' + $index">
+                {{ control.label }}
+            </label>
+            @if (control.isPeriod) {
+                <ui-date-range-select
+                    size="small"
+                    [inputId]="'report-filter-' + $index"
+                    [presets]="control.presets"
+                    [openEndedLabel]="openEndedLabel"
+                    [placeholder]="'REPORT.FILTER.ANY' | translate"
+                    [ngModel]="control.range"
+                    (ngModelChange)="onPeriod(control.id, $event)"
+                />
+            } @else {
+                <ui-multiselect
+                    size="small"
+                    optionLabel="label"
+                    optionValue="value"
+                    [inputId]="'report-filter-' + $index"
+                    [options]="control.choices"
+                    [showToggleAll]="control.canSelectAll"
+                    [disabled]="options() === null"
+                    [placeholder]="'REPORT.FILTER.ANY' | translate"
+                    [ngModel]="control.list"
+                    (ngModelChange)="onValues(control.id, $event)"
+                >
+                    <ng-template #item let-choice>
+                        @if (choice.color) {
+                            <span
+                                class="mr-2 inline-block h-[0.625rem] w-[0.625rem] rounded-full"
+                                [style.background]="choice.color"
+                            ></span>
+                        }
+                        {{ choice.label }}
+                    </ng-template>
+                </ui-multiselect>
+            }
+        </div>
+    }
+    @if (haveOptionsFailed()) {
+        <div class="flex items-center gap-2 text-sm" role="status">
+            {{ 'REPORT.FILTER.OPTIONS_FAILED' | translate }}
+            <ui-button
+                data-testid="report-options-retry"
+                size="small"
+                severity="secondary"
+                variant="text"
+                [label]="'REPORT.TRY_AGAIN' | translate"
+                (click)="optionsRetried.emit()"
+            />
+        </div>
+    }
+</div>

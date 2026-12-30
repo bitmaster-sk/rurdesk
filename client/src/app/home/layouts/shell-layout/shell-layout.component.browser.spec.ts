@@ -7,6 +7,7 @@ import { page } from 'vitest/browser';
 import { NotificationStore } from 'src/app/notification/store/notification.store';
 import { UiToastService } from 'src/app/ui/service/ui-toast.service';
 import { UiToastModule } from 'src/app/ui/ui-toast.module';
+import { applyPrintStyles } from 'src/testing/media';
 import { applyTouchQueries } from 'src/testing/touch';
 import { TablerIconStub } from 'src/testing/stubs';
 import { MobileBottomBarComponent } from '../../components/mobile-bottom-bar/mobile-bottom-bar.component';
@@ -129,6 +130,41 @@ describe('ShellLayoutComponent', () => {
 
             expect(element.querySelector('app-mobile-top-bar')).toBeNull();
             expect(bottomBar(element)).toBeNull();
+        } finally {
+            restore();
+        }
+    });
+
+    it.each([
+        [1280, 800],
+        [390, 844]
+    ])('prints only the page, whole, from a window of %s × %s', async (width, height) => {
+        await page.viewport(width, height);
+        const element = await render('/table');
+        TestBed.inject(UiToastService).show({ severity: 'info', detail: 'Saved' });
+        await fixture.whenStable();
+        const pageElement = element.querySelector<HTMLElement>('app-page-stub')!;
+        pageElement.style.cssText = 'display: block; height: 3000px';
+
+        const restore = applyPrintStyles();
+        try {
+            for (const selector of [
+                'app-side-menu',
+                'app-license-banner',
+                'app-mobile-top-bar',
+                'app-mobile-bottom-bar',
+                'ui-toast'
+            ]) {
+                expect(element.querySelector(selector)?.checkVisibility() ?? false).toBe(false);
+            }
+            for (
+                let parent = pageElement.parentElement!;
+                parent !== document.documentElement;
+                parent = parent.parentElement!
+            ) {
+                expect(getComputedStyle(parent).overflow).toBe('visible');
+                expect(parent.offsetHeight).toBeGreaterThanOrEqual(3000);
+            }
         } finally {
             restore();
         }

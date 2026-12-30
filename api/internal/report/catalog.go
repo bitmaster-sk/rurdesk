@@ -87,6 +87,8 @@ var blockTypes = []model.ReportCatalogBlock{
 
 var (
 	filterControls = []string{"dateRange", "users", "states", "severities", "issueTypes", "tags", "projects"}
+	// optionControls are the controls whose values come from the projects.
+	optionControls = filterControls[1:]
 	timeBuckets    = []string{constants.ReportBucketDay, constants.ReportBucketWeek, constants.ReportBucketMonth}
 	groupOrders    = []string{constants.ReportOrderValue, constants.ReportOrderLabel}
 	blockWidths    = []int{3, 4, 6, 8, 12}
@@ -116,8 +118,16 @@ func controlTargets(control, entity string) []string {
 }
 
 func controlKind(control string) string {
-	index := slices.IndexFunc(conditionFields, func(c conditionField) bool { return c.control == control })
-	return conditionFields[index].kind
+	return controlCondition(control).kind
+}
+
+// controlField is the field a control of names stands for.
+func controlField(control string) string {
+	return controlCondition(control).field
+}
+
+func controlCondition(control string) conditionField {
+	return conditionFields[slices.IndexFunc(conditionFields, func(c conditionField) bool { return c.control == control })]
 }
 
 func buildCatalog() *model.ReportCatalog {

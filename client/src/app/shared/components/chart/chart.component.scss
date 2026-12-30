@@ -1,0 +1,23 @@
+:host {
+    display: block;
+    min-width: 0;
+}
+
+.app-chart__screen {
+    position: relative;
+}
+
+.app-chart__print {
+    display: none;
+    width: 100%;
+}
+
+@media print {
+    .app-chart__screen {
+        display: none;
+    }
+
+    .app-chart__print {
+        display: block;
+    }
+}

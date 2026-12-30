@@ -37,6 +37,7 @@ func DefaultLimits(pool *pgxpool.Pool) Limits {
 type Service struct {
 	pool        *pgxpool.Pool
 	queryRepo   *repository.ReportQueryRepository
+	reportRepo  *repository.ReportRepository
 	projectRepo *repository.ProjectRepository
 	acl         *service.AclService
 	catalog     *model.ReportCatalog
@@ -47,12 +48,13 @@ type Service struct {
 func NewService(
 	pool *pgxpool.Pool,
 	queryRepo *repository.ReportQueryRepository,
+	reportRepo *repository.ReportRepository,
 	projectRepo *repository.ProjectRepository,
 	acl *service.AclService,
 	limits Limits,
 ) *Service {
 	return &Service{
-		pool: pool, queryRepo: queryRepo, projectRepo: projectRepo, acl: acl,
+		pool: pool, queryRepo: queryRepo, reportRepo: reportRepo, projectRepo: projectRepo, acl: acl,
 		catalog: buildCatalog(), limits: limits, limiter: newRequestLimiter(limits.ProcessSlots),
 	}
 }
@@ -63,7 +65,7 @@ func (s *Service) Catalog() *model.ReportCatalog {
 
 // Query computes the blocks of a report over the projects the user may read.
 func (s *Service) Query(ctx context.Context, idUser int64, body []byte) (*model.ReportQueryRes, error) {
-	req, err := parseQuery(body)
+	req, err := parseQuery(body, func(idReport int64) (*model.Report, error) { return s.LoadReport(ctx, idUser, idReport) })
 	if err != nil {
 		return nil, err
 	}
@@ -71,14 +73,11 @@ func (s *Service) Query(ctx context.Context, idUser int64, body []byte) (*model.
 	if err != nil {
 		return nil, errs.ErrReportTimezoneInvalid
 	}
-	meta, err := s.resolveProjects(ctx, idUser, req)
+	meta, err := s.resolveProjects(ctx, idUser, &req.ReportTarget)
 	if err != nil {
 		return nil, err
 	}
-	idsProject := make([]int64, len(meta.ProjectsIncluded))
-	for i, project := range meta.ProjectsIncluded {
-		idsProject[i] = project.IdProject
-	}
+	idsProject := meta.IdsProject()
 
 	conn, release, err := s.acquire(ctx, idUser)
 	if err != nil {
@@ -134,7 +133,7 @@ func (s *Service) acquire(ctx context.Context, idUser int64) (conn *pgxpool.Conn
 	}
 }
 
-func (s *Service) resolveProjects(ctx context.Context, idUser int64, req *model.ReportQueryReq) (*model.ReportMeta, error) {
+func (s *Service) resolveProjects(ctx context.Context, idUser int64, req *model.ReportTarget) (*model.ReportMeta, error) {
 	meta := &model.ReportMeta{ProjectsIncluded: []model.ReportProject{}}
 	if req.IdProject != nil {
 		if !s.acl.CanReadProject(ctx, idUser, *req.IdProject) {

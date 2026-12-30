@@ -208,6 +208,8 @@ var (
 	ErrReportTooLarge           = newErr("REPORT_TOO_LARGE", "the report request exceeds 64 kB", "error.report_too_large", http.StatusRequestEntityTooLarge)
 	ErrReportVersionUnsupported = newErr("REPORT_VERSION_UNSUPPORTED", "this version of the report definition is not supported", "error.report_version_unsupported", http.StatusUnprocessableEntity)
 	ErrReportBusy               = newErr("REPORT_BUSY", "too many reports are being computed; try again in a moment", "error.report_busy", http.StatusServiceUnavailable)
+	ErrReportChanged            = newErr("REPORT_CHANGED", "the report has changed since it was loaded", "error.report_changed", http.StatusConflict)
+	ErrReportLimit              = newErr("REPORT_LIMIT", "too many reports in this project", "error.report_limit", http.StatusUnprocessableEntity)
 
 	// ── Agent run lifecycle ────────────────────────────────────────────────
 

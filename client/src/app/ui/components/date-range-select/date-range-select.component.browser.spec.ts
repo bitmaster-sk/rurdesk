@@ -5,7 +5,7 @@ import { TranslateModule } from '@ngx-translate/core';
 import { page } from 'vitest/browser';
 import { settledSheet, sheetPane } from 'src/testing/sheet';
 import { UiModule } from '../../ui.module';
-import { UiDateRangeValue } from './date-range-select.component';
+import { UiDateRangeValue, UiOpenEndedLabel } from './date-range-select.component';
 // The sheet and the calendar are styled globally.
 import 'flatpickr/dist/flatpickr.css';
 import 'src/styles.scss';
@@ -17,6 +17,7 @@ import 'src/styles.scss';
             inputId="dr"
             [presets]="presets"
             [formControl]="control"
+            [openEndedLabel]="openEndedLabel"
             placeholder="Any time"
         />
     `,
@@ -28,6 +29,7 @@ class HostComponent {
         { label: 'Last 30 days', value: '30d' }
     ];
     public readonly control = new FormControl<UiDateRangeValue | null>(null);
+    public openEndedLabel?: UiOpenEndedLabel;
 }
 
 describe('UiDateRangeSelectComponent (browser)', () => {
@@ -42,8 +44,9 @@ describe('UiDateRangeSelectComponent (browser)', () => {
         document.querySelectorAll('.cdk-overlay-container').forEach(node => node.remove());
     });
 
-    function render() {
+    function render(prepare?: (host: HostComponent) => void) {
         const fixture = TestBed.createComponent(HostComponent);
+        prepare?.(fixture.componentInstance);
         fixture.detectChanges();
         const el = fixture.nativeElement as HTMLElement;
         const panel = () => document.querySelector<HTMLElement>('.ui-date-range-panel');
@@ -124,6 +127,25 @@ describe('UiDateRangeSelectComponent (browser)', () => {
 
         expect(page.triggerText()).toContain('–');
         expect(page.triggerText()).toContain('2026');
+    });
+
+    it('says which end is open when the consumer names it', () => {
+        const page = render();
+        page.host.control.setValue({ from: new Date(2026, 0, 1) });
+        page.fixture.detectChanges();
+        expect(page.triggerText()).toBe('Jan 1, 2026');
+
+        page.fixture.destroy();
+        const named = render(host => {
+            host.openEndedLabel = (side, day) => `${side} ${day}`;
+        });
+        named.host.control.setValue({ from: new Date(2026, 0, 1) });
+        named.fixture.detectChanges();
+        expect(named.triggerText()).toBe('from Jan 1, 2026');
+
+        named.host.control.setValue({ to: new Date(2026, 0, 31) });
+        named.fixture.detectChanges();
+        expect(named.triggerText()).toBe('to Jan 31, 2026');
     });
 
     it('falls back to the raw token when no preset matches', () => {
