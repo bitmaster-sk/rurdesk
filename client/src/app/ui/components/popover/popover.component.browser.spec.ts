@@ -78,6 +78,53 @@ describe('UiPopoverComponent beside a drawer', () => {
     });
 });
 
+@Component({
+    standalone: false,
+    template: `
+        <ui-dialog [visible]="true" header="Dialog">
+            <p class="dialog-text">text</p>
+            <button class="in-dialog" (click)="popover.toggle($event)">open</button>
+            <ui-popover #popover>
+                <div class="dialog-popover">
+                    <button class="in-popover" (click)="inner.toggle($event)">inner</button>
+                    <ui-popover #inner><div class="inner-content">inner</div></ui-popover>
+                </div>
+            </ui-popover>
+        </ui-dialog>
+    `
+})
+class DialogHostComponent {}
+
+describe('UiPopoverComponent in a dialog', () => {
+    beforeEach(async () => {
+        await page.viewport(1280, 800);
+        await TestBed.configureTestingModule({
+            declarations: [DialogHostComponent],
+            imports: [UiModule, TranslateModule.forRoot()],
+            providers: [provideNoopAnimations()]
+        }).compileComponents();
+        const fixture = TestBed.createComponent(DialogHostComponent);
+        await fixture.whenStable();
+        await userEvent.click(document.querySelector('.in-dialog')!);
+        expect(document.querySelector('.dialog-popover')).not.toBeNull();
+    });
+
+    it('closes on a click elsewhere in the dialog', async () => {
+        await userEvent.click(document.querySelector('.dialog-text')!);
+
+        expect(document.querySelector('.dialog-popover')).toBeNull();
+        expect(document.querySelector('.dialog-text')).not.toBeNull();
+    });
+
+    it('stays open on a click into an overlay opened from it', async () => {
+        await userEvent.click(document.querySelector('.in-popover')!);
+        await userEvent.click(document.querySelector('.inner-content')!);
+
+        expect(document.querySelector('.inner-content')).not.toBeNull();
+        expect(document.querySelector('.dialog-popover')).not.toBeNull();
+    });
+});
+
 describe('UiPopoverComponent (browser)', () => {
     function panel(): HTMLElement | null {
         return document.querySelector('.ui-popover');
