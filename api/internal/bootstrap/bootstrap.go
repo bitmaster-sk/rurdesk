@@ -41,6 +41,7 @@ func Run(ctx context.Context) error {
 	go injector.GetHeartbeatSweep().Start(ctx)
 	go injector.GetMergePoller().Start(ctx)
 	go injector.GetScheduler().Start(ctx)
+	go injector.GetGatewayHealth().Start(ctx)
 	go injector.GetFleetNotifier().Start(ctx)
 	go injector.GetJobScheduler().Start(ctx)
 

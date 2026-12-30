@@ -793,6 +793,13 @@ func GetGatewayClient() *agent.GatewayClient {
 	return instance.(*agent.GatewayClient)
 }
 
+func GetGatewayHealth() *agent.GatewayHealth {
+	instance, _ := di.GetWithNew("gateway-health", func() (any, error) {
+		return agent.NewGatewayHealth(GetAgentGatewayRepository(), GetGatewayClient()), nil
+	})
+	return instance.(*agent.GatewayHealth)
+}
+
 func GetDispatcher() *agent.Dispatcher {
 	instance, _ := di.GetWithNew("dispatcher", func() (any, error) {
 		return agent.NewDispatcher(
@@ -1571,7 +1578,7 @@ func GetAgentFleetRepository() *repository.AgentFleetRepository {
 
 func GetFleetReader() *agent.FleetReader {
 	instance, _ := di.GetWithNew("agent-fleet-reader", func() (any, error) {
-		return agent.NewFleetReader(mustDb(), GetAgentFleetRepository()), nil
+		return agent.NewFleetReader(mustDb(), GetAgentFleetRepository(), GetGatewayHealth()), nil
 	})
 	return instance.(*agent.FleetReader)
 }

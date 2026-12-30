@@ -293,6 +293,9 @@
                     @let agentsLabel = 'AGENT_OPS.MENU_LABEL' | translate;
                     @let agentsSummary =
                         joinCounts(
+                            agents.offline() &&
+                                ('AGENT_OPS.SUMMARY.OFFLINE'
+                                    | translate: { count: agents.offline() }),
                             agents.working() &&
                                 ('AGENT_OPS.SUMMARY.RUNNING'
                                     | translate: { count: agents.working() }),
@@ -322,7 +325,7 @@
                         @if (agentsAlertBadge(); as badge) {
                             <span
                                 class="count"
-                                [class.count--waiting]="agents.failed() === 0"
+                                [class.count--waiting]="agents.failed() + agents.offline() === 0"
                                 data-testid="sidebar-agents-alert"
                             >
                                 {{ badge }}

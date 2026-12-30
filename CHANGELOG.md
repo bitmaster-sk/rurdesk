@@ -37,6 +37,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Live agents** — the Agents page follows changes without a reload, and Agents in the menu
   shows on every page how many of them failed or need you, with details in a tooltip. Your own
   agent chat is listed with its name and a link while the agent answers.
+- **Offline agents** — the tracker checks every gateway each 30 seconds. An agent whose gateway
+  fails three checks in a row shows as Offline, with a message above the list that tells since
+  when, and counts in the number in the menu. A proxy in front of a gateway must let `/health`
+  through.
 - **Thinking effort in Agent chat** — pick it when you start a conversation or later in the
   header. Its default comes from the agent, and the form shows which one applies.
 - **Default effort of an agent** — one effort for everything the agent does, with optional

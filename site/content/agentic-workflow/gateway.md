@@ -186,7 +186,8 @@ services:
             rurdesk_network:
 ```
 
-Then register the gateway in the tracker as `https://gateway.example.com/event`.
+Then register the gateway in the tracker as `https://gateway.example.com`. A proxy that
+lets through only some paths must allow both `/event` and `/health`.
 If the certificate comes from an internal CA, point the tracker at it with
 `SSL_CERT_FILE=/path/to/ca.pem` (or `SSL_CERT_DIR`) in the tracker's environment.
 
@@ -224,7 +225,7 @@ for the worktrees (`/worktrees`) and one for runtime state (`/var/lib/gateway`).
 > internally. Publish `9090` only if the gateway runs **separately** from the
 > tracker (own compose file, own host, or next to a GPU box for local Ollama);
 > then `TRACKER_URL` must point at the tracker's reachable URL and the gateway
-> record in the app at the gateway's reachable `/event` URL.
+> record in the app at the gateway's reachable base URL, without `/event`.
 
 > Never commit real tokens — fill the `CHANGE ME` values from the admin UI or an
 > `.env` file kept out of version control.
@@ -375,8 +376,10 @@ that start and stop with the stage; both ways can be combined.
 
 The tracker side needs the agent's **gateway record** pointing at this container,
 with the **matching `TRACKER_TO_GATEWAY_TOKEN` and `GATEWAY_TO_TRACKER_TOKEN`**.
-The webhook target is the gateway's `/event` endpoint, e.g.
-`http://gateway-goose:9090/event`.
+The **Gateway URL** is the base URL of the gateway, e.g. `http://gateway-goose:9090`.
+The tracker adds the path itself: it posts events to `/event` and asks `/health` every
+30 seconds. After three failed checks in a row the agent shows as
+[Offline](./agents-overview.md#offline-agents).
 
 Register it from the agent's credentials dialog in the admin UI — see
 [Agents](./agents.md). The `TRACKER_TO_GATEWAY_TOKEN` is shown **once** at

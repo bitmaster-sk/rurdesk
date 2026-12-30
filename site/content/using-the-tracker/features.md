@@ -27,7 +27,7 @@ From top to bottom:
 - The **running timer**, while one runs (see [The running timer](#the-running-timer)).
 - **Notifications**, **Messages**, [**Agents**](../agentic-workflow/agents-overview.md)
   and **Agent chat**. They do not depend on the current project. Agents shows how
-  many agents failed or need you, the others an unread count.
+  many agents are offline, failed or need you, the others an unread count.
 - **You**: your name opens a menu with My page, User settings, Keyboard
   shortcuts, the Administration group (administrators only) and Log out.
 

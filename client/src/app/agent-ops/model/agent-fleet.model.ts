@@ -22,6 +22,8 @@ export interface AgentFleetItem {
     idUserAgent: number;
     /** The state, isBusy and queueCount count all work, also what the user may not see. */
     state: string;
+    /** Start of the gateway outage, null unless the agent is offline. */
+    offlineSince: string | null;
     isBusy: boolean;
     /** Number of runs that are ready to start. */
     queueCount: number;

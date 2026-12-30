@@ -296,7 +296,10 @@ async function mockFleet(page) {
             }),
         }],
         ["Support agent", "#e0a526", { state: "working", isBusy: true }],
-        ["Docs agent", "#8e9af0", { state: "idle" }],
+        ["Docs agent", "#8e9af0", {
+            state: "offline",
+            offlineSince: minutesAgo(24),
+        }],
     ].map(([name, colorAvatarBg, item], index) => ({
         user: {
             idUser: 9001 + index,
@@ -308,6 +311,7 @@ async function mockFleet(page) {
         },
         item: {
             idUserAgent: 9001 + index,
+            offlineSince: null,
             isBusy: false,
             queueCount: 0,
             waiting: [],

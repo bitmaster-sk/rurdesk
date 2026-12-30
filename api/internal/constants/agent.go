@@ -215,6 +215,7 @@ const (
 	AgentStateWaitingOthers = "waiting_others"
 	AgentStateQueued        = "queued"
 	AgentStateFailed        = "failed"
+	AgentStateOffline       = "offline"
 )
 
 // Reasons why a run waits for a person.

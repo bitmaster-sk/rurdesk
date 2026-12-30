@@ -614,7 +614,7 @@ func (s *AgentFleetSuite) TestJsonContract() {
 	}
 
 	s.JSONEq(fmt.Sprintf(`{
-		"idUserAgent": %d, "state": "waiting", "isBusy": false, "queueCount": 0,
+		"idUserAgent": %d, "state": "waiting", "offlineSince": null, "isBusy": false, "queueCount": 0,
 		"waiting": [{
 			"idProject": %d, "idIssuePublic": %d, "issueTitle": "fleet contract", "idRelease": null, "releaseName": null,
 			"idConversation": null, "conversationTitle": null,
@@ -623,7 +623,7 @@ func (s *AgentFleetSuite) TestJsonContract() {
 		"failed": [], "working": null, "isHiddenWaiting": false, "isHiddenFailed": false
 	}`, idAgent, s.IdProjectA, waiting.IdIssuePublic), rawOf(idAgent))
 	s.JSONEq(fmt.Sprintf(`{
-		"idUserAgent": %d, "state": "idle", "isBusy": false, "queueCount": 0, "waiting": [], "failed": [], "working": null,
+		"idUserAgent": %d, "state": "idle", "offlineSince": null, "isBusy": false, "queueCount": 0, "waiting": [], "failed": [], "working": null,
 		"isHiddenWaiting": false, "isHiddenFailed": false
 	}`, idIdle), rawOf(idIdle))
 }

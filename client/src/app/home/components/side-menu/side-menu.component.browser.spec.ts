@@ -91,14 +91,16 @@ const fleet = {
     working: signal(0),
     failed: signal(0),
     waiting: signal(0),
+    offline: signal(0),
     reset: vi.fn(),
     load: vi.fn()
 };
 
-function setFleet(working: number, failed: number, waiting: number): void {
+function setFleet(working: number, failed: number, waiting: number, offline = 0): void {
     fleet.working.set(working);
     fleet.failed.set(failed);
     fleet.waiting.set(waiting);
+    fleet.offline.set(offline);
 }
 
 async function render(
@@ -317,12 +319,15 @@ describe('SideMenuComponent', () => {
             );
         });
 
-        it('shows one number, of the agents that failed or need a person', async () => {
-            setFleet(4, 1, 2);
+        it('shows one number, of the agents that are offline, failed or need a person', async () => {
+            setFleet(4, 1, 2, 3);
             const element = await render('/table');
 
-            expect(text(row(element))).toBe('Agents 3');
-            expect(text(alert(element))).toBe('3');
+            expect(text(row(element))).toBe('Agents 6');
+            expect(text(alert(element))).toBe('6');
+
+            setFleet(4, 0, 0, 1);
+            await vi.waitFor(() => expect(text(alert(element))).toBe('1'));
 
             setFleet(5, 0, 0);
             await vi.waitFor(() => expect(alert(element)).toBeNull());
@@ -337,7 +342,7 @@ describe('SideMenuComponent', () => {
             await vi.waitFor(() => expect(text(alert(element))).toBe('99+'));
         });
 
-        it('is red only when an agent failed', async () => {
+        it('is red only when an agent failed or is offline', async () => {
             setFleet(0, 1, 2);
             const element = await render('/table');
             const messages = element.querySelector('[data-testid="sidebar-messages"] .count')!;
@@ -348,46 +353,56 @@ describe('SideMenuComponent', () => {
             await vi.waitFor(() =>
                 expect(getComputedStyle(alert(element)!).backgroundColor).not.toBe(red)
             );
-        });
 
-        it.each([
-            [4, 1, 2, '4 running · 1 failed · 2 need you'],
-            [1, 0, 1, '1 running · 1 needs you'],
-            [0, 2, 0, '2 failed']
-        ])('explains %i, %i and %i in words', async (working, failed, waiting, words) => {
-            setFleet(working, failed, waiting);
-            const element = await render('/table');
-
-            expect(row(element).getAttribute('aria-label')).toBe(`Agents: ${words}`);
-            row(element).focus();
+            setFleet(0, 0, 3, 1);
             await vi.waitFor(() =>
-                expect(summary()).toEqual([
-                    `${failed} Failed`,
-                    `${waiting} Needs you`,
-                    `${working} Running`
-                ])
+                expect(getComputedStyle(alert(element)!).backgroundColor).toBe(red)
             );
         });
 
+        it.each([
+            [4, 1, 2, 3, '3 offline · 4 running · 1 failed · 2 need you'],
+            [1, 0, 1, 0, '1 running · 1 needs you'],
+            [0, 2, 0, 0, '2 failed'],
+            [0, 0, 0, 1, '1 offline']
+        ])(
+            'explains %i, %i, %i and %i in words',
+            async (working, failed, waiting, offline, words) => {
+                setFleet(working, failed, waiting, offline);
+                const element = await render('/table');
+
+                expect(row(element).getAttribute('aria-label')).toBe(`Agents: ${words}`);
+                row(element).focus();
+                await vi.waitFor(() =>
+                    expect(summary()).toEqual([
+                        `${offline} Offline`,
+                        `${failed} Failed`,
+                        `${waiting} Needs you`,
+                        `${working} Running`
+                    ])
+                );
+            }
+        );
+
         it('colours the states in the tooltip, mutes a zero and follows the changes', async () => {
-            setFleet(4, 1, 0);
+            setFleet(4, 1, 0, 2);
             const element = await render('/table');
             row(element).focus();
-            await vi.waitFor(() => expect(summary()).toHaveLength(3));
+            await vi.waitFor(() => expect(summary()).toHaveLength(4));
 
             const colours = Array.from(
                 document.querySelectorAll('[data-testid="sidebar-agents-summary"] > div'),
                 line => getComputedStyle(line.querySelector('b')!).color
             );
-            expect(new Set(colours).size).toBe(3);
+            expect(new Set(colours).size).toBe(4);
             const muted = getComputedStyle(
-                document.querySelectorAll('[data-testid="sidebar-agents-summary"] > div')[1]
+                document.querySelectorAll('[data-testid="sidebar-agents-summary"] > div')[2]
             );
             expect(Number(muted.opacity)).toBeLessThan(1);
 
             setFleet(5, 0, 3);
             await vi.waitFor(() =>
-                expect(summary()).toEqual(['0 Failed', '3 Needs you', '5 Running'])
+                expect(summary()).toEqual(['0 Offline', '0 Failed', '3 Needs you', '5 Running'])
             );
         });
 
@@ -401,7 +416,7 @@ describe('SideMenuComponent', () => {
             expect(count.right).toBeLessThanOrEqual(row(element).getBoundingClientRect().right);
             row(element).focus();
             await vi.waitFor(() =>
-                expect(summary()).toEqual(['60 Failed', '60 Needs you', '4 Running'])
+                expect(summary()).toEqual(['0 Offline', '60 Failed', '60 Needs you', '4 Running'])
             );
             expect(tooltip()).toMatch(/^Agents/);
         });

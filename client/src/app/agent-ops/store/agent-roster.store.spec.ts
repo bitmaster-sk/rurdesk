@@ -34,6 +34,7 @@ function agent(idUserAgent: number, row: Partial<AgentFleetItem> = {}): AgentFle
     return {
         idUserAgent,
         state: 'idle',
+        offlineSince: null,
         isBusy: false,
         queueCount: 0,
         waiting: [],
@@ -196,22 +197,35 @@ describe('AgentRosterStore', () => {
         ]);
     });
 
-    it('offers the agents that need others only while there are some or they are filtered', () => {
-        let state = 'waiting_others';
-        const { store } = buildStore(() => of([{ ...MIXED_FLEET[0], state }]));
-        const isOffered = () =>
-            store.filters().some(option => option.state === AgentState.WaitingOthers);
+    it.each([AgentState.WaitingOthers, AgentState.Offline])(
+        'offers the state %s only while an agent has it or it is filtered',
+        optional => {
+            let state: string = optional;
+            const { store } = buildStore(() => of([{ ...MIXED_FLEET[0], state }]));
+            const isOffered = () => store.filters().some(option => option.state === optional);
+
+            store.load();
+            expect(isOffered()).toBe(true);
+            store.filter.set(optional);
+            expect(store.shownRows()).toHaveLength(1);
+
+            state = 'idle';
+            store.load();
+            expect(isOffered()).toBe(true);
+            store.filter.set(null);
+            expect(isOffered()).toBe(false);
+        }
+    );
+
+    it('offers the offline agents right after all', () => {
+        const { store } = buildStore(() => of([...MIXED_FLEET, agent(7, { state: 'offline' })]));
 
         store.load();
-        expect(isOffered()).toBe(true);
-        store.filter.set(AgentState.WaitingOthers);
-        expect(store.shownRows()).toHaveLength(1);
-
-        state = 'idle';
-        store.load();
-        expect(isOffered()).toBe(true);
-        store.filter.set(null);
-        expect(isOffered()).toBe(false);
+        expect(store.filters().slice(0, 3)).toEqual([
+            { state: null, count: 7 },
+            { state: AgentState.Offline, count: 1 },
+            { state: AgentState.Failed, count: 1 }
+        ]);
     });
 
     it('sums up every busy agent and the whole queue', () => {

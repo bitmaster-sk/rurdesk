@@ -34,6 +34,11 @@ Everybody signs in again, and every gateway and MCP client needs a new key.
 New API keys start with `rak_`. A client that still gets `401` after the update has
 a key without that prefix.
 
+The tracker now asks every gateway at `/health` and shows an agent whose gateway does
+not answer as [Offline](../agentic-workflow/agents-overview.md#offline-agents). Every
+released gateway has that endpoint. When a proxy in front of a gateway lets through only
+`/event`, allow `/health` too, otherwise a working agent shows as offline.
+
 ## Upgrading to 1.9.0
 
 The agent's MCP client no longer signs in with the agent's API token. The tracker

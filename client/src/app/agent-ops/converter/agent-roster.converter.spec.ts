@@ -65,6 +65,7 @@ function fleetRow(row: Partial<AgentFleetItem>): AgentFleetItem {
     return {
         idUserAgent: 5,
         state: 'idle',
+        offlineSince: null,
         isBusy: false,
         queueCount: 0,
         waiting: [],
@@ -120,6 +121,35 @@ describe('AgentRosterConverter', () => {
 
         expect(order('waiting')).toEqual([6, 5, 7]);
         expect(order('waiting_others')).toEqual([6, 5, 7]);
+    });
+
+    it('puts an offline agent first and keeps its work', () => {
+        const offlineSince = '2026-12-29T09:12:00Z';
+        const [first, second] = AgentRosterConverter.toRows(
+            [
+                fleetRow({ idUserAgent: 6, state: 'failed', failed: [ISSUE] }),
+                fleetRow({
+                    idUserAgent: 5,
+                    state: 'offline',
+                    offlineSince,
+                    isBusy: true,
+                    failed: [ISSUE],
+                    waiting: [QUESTION, MERGE],
+                    working: OTHER_ISSUE
+                })
+            ],
+            USERS,
+            PROJECTS
+        );
+
+        expect(first).toMatchObject({ idUserAgent: 5, state: AgentState.Offline, offlineSince });
+        expect(first.exceptions.map(work => work.state)).toEqual([
+            AgentState.Failed,
+            AgentState.Waiting,
+            null
+        ]);
+        expect(first.working?.number).toBe(41);
+        expect(second.offlineSince).toBeNull();
     });
 
     it('takes the avatar of the agent from the users', () => {

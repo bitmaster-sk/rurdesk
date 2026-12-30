@@ -9,6 +9,9 @@ import { AgentFleetStatus } from '../constants/agent-fleet-status.enum';
 import { AgentRosterConverter, STATE_ORDER } from '../converter/agent-roster.converter';
 import { AgentFleetStore } from './agent-fleet.store';
 
+/** The states that the filter offers only while an agent has them. */
+const OPTIONAL_STATES = [AgentState.Offline, AgentState.WaitingOthers];
+
 @Injectable()
 export class AgentRosterStore {
     private readonly fleetStore = inject(AgentFleetStore);
@@ -52,7 +55,7 @@ export class AgentRosterStore {
             count: this.rows().filter(row => row.state === state).length
         })).filter(
             ({ state, count }) =>
-                state !== AgentState.WaitingOthers || count > 0 || this.filter() === state
+                !OPTIONAL_STATES.includes(state) || count > 0 || this.filter() === state
         )
     ]);
 

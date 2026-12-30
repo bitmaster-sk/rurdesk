@@ -1,8 +1,14 @@
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { RouterModule } from '@angular/router';
-import { TranslateModule, TranslateService } from '@ngx-translate/core';
-import { NEVER, Observable, Subject, of, throwError } from 'rxjs';
+import {
+    TranslateLoader,
+    TranslateModule,
+    TranslateService,
+    TranslationObject
+} from '@ngx-translate/core';
+import { format } from 'date-fns';
+import { NEVER, Observable, Subject, of, config as rxConfig, throwError } from 'rxjs';
 import en from 'src/assets/i18n/en.json';
 import { User } from 'src/app/auth/model/user.model';
 import { ProjectContextStore } from 'src/app/home/store/project-context.store';
@@ -12,6 +18,7 @@ import { NoticeSubject } from 'src/app/shared/notice/constant/notice-subject.enu
 import { Notice } from 'src/app/shared/notice/model/notice.model';
 import { NoticeService } from 'src/app/shared/notice/notice.service';
 import { UserApi } from 'src/app/user/api/user.api.service';
+import { UiToastService } from 'src/app/ui/service/ui-toast.service';
 import { isShown, overflowing, tableRows, textLines } from 'src/testing/layout';
 import { smallTargets } from 'src/testing/touch';
 import { page } from 'vitest/browser';
@@ -69,6 +76,7 @@ function agent(idUserAgent: number, row: Partial<AgentFleetItem> = {}): AgentFle
     return {
         idUserAgent,
         state: 'idle',
+        offlineSince: null,
         isBusy: false,
         queueCount: 0,
         waiting: [],
@@ -125,6 +133,12 @@ const MERGING = agent(2, {
     waiting: [issue(70, 'Merge me', { waitReason: 'merge' })],
     working: issue(71, 'Next task')
 });
+const OFFLINE_SINCE = new Date();
+const OFFLINE = agent(3, {
+    state: 'offline',
+    offlineSince: OFFLINE_SINCE.toISOString(),
+    failed: [issue(21, 'Broken')]
+});
 const QUEUED = agent(5, { state: 'queued', queueCount: 2 });
 
 describe('AgentsPage (browser)', () => {
@@ -134,23 +148,39 @@ describe('AgentsPage (browser)', () => {
 
     async function render(
         fleet$: Observable<AgentFleetItem[]>,
-        width = 1280
+        width = 1280,
+        translations$?: Observable<TranslationObject>,
+        users = USERS
     ): Promise<HTMLElement> {
         await page.viewport(width, 800);
         load$ = vi.fn(() => fleet$);
         agentFleet$ = new Subject();
         await TestBed.configureTestingModule({
-            imports: [AgentOpsModule, RouterModule.forRoot([]), TranslateModule.forRoot()],
+            imports: [
+                AgentOpsModule,
+                RouterModule.forRoot([]),
+                translations$
+                    ? TranslateModule.forRoot({
+                          fallbackLang: 'en',
+                          loader: {
+                              provide: TranslateLoader,
+                              useValue: { getTranslation: () => translations$ }
+                          }
+                      })
+                    : TranslateModule.forRoot()
+            ],
             providers: [
                 { provide: AgentFleetApi, useValue: { load$ } },
                 { provide: NoticeService, useValue: { agentFleet$, opened$: new Subject() } },
-                { provide: UserApi, useValue: { load$: () => of(USERS) } },
+                { provide: UserApi, useValue: { load$: () => of(users) } },
                 { provide: ProjectContextStore, useValue: { projects: signal(PROJECTS) } }
             ]
         }).compileComponents();
-        const translate = TestBed.inject(TranslateService);
-        translate.setTranslation('en', en);
-        translate.use('en');
+        if (!translations$) {
+            const translate = TestBed.inject(TranslateService);
+            translate.setTranslation('en', en);
+            translate.use('en');
+        }
         fixture = TestBed.createComponent(AgentsPage);
         fixture.detectChanges();
         return fixture.nativeElement;
@@ -228,7 +258,108 @@ describe('AgentsPage (browser)', () => {
         return text;
     }
 
-    afterEach(() => page.viewport(1280, 800));
+    function messages(root: HTMLElement): (string | undefined)[] {
+        return Array.from(root.querySelectorAll('.ui-message-stack__title'), title =>
+            title.textContent?.trim()
+        );
+    }
+
+    afterEach(() => {
+        localStorage.removeItem('uiMessagesDismissed');
+        const toast = TestBed.inject(UiToastService);
+        toast.toasts().forEach(item => toast.dismiss(item.id));
+        return page.viewport(1280, 800);
+    });
+
+    describe('with an offline agent', () => {
+        const since = format(OFFLINE_SINCE, 'HH:mm');
+
+        it.each([1280, 390])(
+            'tells above the filter which gateway is down at %i px',
+            async width => {
+                const root = await render(of([IDLE, OFFLINE]), width);
+
+                expect(messages(root)).toEqual([
+                    `Gateway of Builder is unreachable since ${since}`
+                ]);
+                const stack = root.querySelector('.ui-message-stack')!;
+                expect(stack.textContent).toContain('New runs will fail.');
+                expect(stack.querySelector('tabler-icon svg')).not.toBeNull();
+                expect(stack.getBoundingClientRect().top).toBeGreaterThan(
+                    root.querySelector('.page-header')!.getBoundingClientRect().bottom
+                );
+                expect(stack.getBoundingClientRect().bottom).toBeLessThanOrEqual(
+                    root.querySelector('.agents__filter')!.getBoundingClientRect().top
+                );
+                expect(overflowing(root.querySelector('ui-message-stack')!)).toEqual([]);
+                expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(width);
+                expect(names(root)).toEqual(['Builder', 'Tester']);
+                expect(row(root, 'Builder').cells[1].textContent?.trim()).toBe('Offline');
+                expect(titles(row(root, 'Builder'))).toEqual(['#21 Broken']);
+            }
+        );
+
+        it('keeps the message whatever the filter is and takes it away with the outage', async () => {
+            const root = await render(of([IDLE, OFFLINE]));
+
+            filterBy(root, 'Idle');
+            expect(messages(root)).toHaveLength(1);
+            filterBy(root, 'Offline');
+            expect(names(root)).toEqual(['Builder']);
+
+            receive(agent(3));
+            expect(messages(root)).toEqual([]);
+        });
+
+        it('hides a dismissed message until the next outage', async () => {
+            const root = await render(of([OFFLINE]));
+
+            click(root.querySelector<HTMLElement>('.ui-message-stack__dismiss'));
+            expect(messages(root)).toEqual([]);
+            receive({ ...OFFLINE, queueCount: 1 });
+            expect(messages(root)).toEqual([]);
+
+            receive(agent(3));
+            const next = new Date(OFFLINE_SINCE.getTime() + 1000).toISOString();
+            receive({ ...OFFLINE, offlineSince: next });
+            expect(messages(root)).toHaveLength(1);
+        });
+
+        it('shows the name of the agent as plain text', async () => {
+            const name = '<img src=x onerror=alert(1)>';
+            const root = await render(of([OFFLINE]), 1280, undefined, [{ ...USERS[2], name }]);
+
+            expect(messages(root)[0]).toContain(name);
+            expect(root.querySelector('.ui-message-stack img')).toBeNull();
+        });
+
+        it('waits for translations that arrive after the agents', async () => {
+            const translations$ = new Subject<TranslationObject>();
+            const root = await render(of([OFFLINE]), 1280, translations$);
+            expect(messages(root)).toEqual([]);
+
+            translations$.next(en);
+            translations$.complete();
+            fixture.detectChanges();
+            expect(messages(root)).toEqual([`Gateway of Builder is unreachable since ${since}`]);
+        });
+
+        it('keeps the page and the message when the translations fail to load', async () => {
+            const translations$ = new Subject<TranslationObject>();
+            const root = await render(of([OFFLINE]), 1280, translations$);
+
+            // Every translate pipe reports the failed load as an unhandled error.
+            const onUnhandledError = vi.fn();
+            rxConfig.onUnhandledError = onUnhandledError;
+            translations$.error(new Error('down'));
+            fixture.detectChanges();
+            await expect.poll(() => onUnhandledError.mock.calls.length).toBeGreaterThan(0);
+            rxConfig.onUnhandledError = null;
+
+            expect(names(root)).toEqual(['Builder']);
+            expect(messages(root)).toEqual(['AGENT_OPS.OFFLINE.TITLE']);
+        });
+    });
 
     it('shows the name, state and work of every agent', async () => {
         const root = await render(of([IDLE, WORKING]));
@@ -381,9 +512,36 @@ describe('AgentsPage (browser)', () => {
 
         const heading = root.querySelector('.page-header')!.getBoundingClientRect();
         const filter = root.querySelector('.agents__filter')!.getBoundingClientRect();
-        const table = root.querySelector('table')!.getBoundingClientRect();
+        const table = root.querySelector('.agents__table')!.getBoundingClientRect();
         expect(filter.top - heading.bottom).toBe(0);
         expect(table.top - filter.bottom).toBe(0);
+    });
+
+    it('frames the table in line with the message and the filter', async () => {
+        const root = await render(of([IDLE, OFFLINE]));
+
+        const frame = root.querySelector('.agents__table')!;
+        const { left, right, bottom } = frame.getBoundingClientRect();
+        const stack = root.querySelector('.ui-message-stack')!.getBoundingClientRect();
+        const filter = root.querySelector('.agents__filter ui-choice')!.getBoundingClientRect();
+        expect(getComputedStyle(frame).borderTopWidth).toBe('1px');
+        expect([left, right]).toEqual([stack.left, stack.right]);
+        expect(left).toBe(filter.left);
+        expect(bottom - root.querySelector('table')!.getBoundingClientRect().bottom).toBe(1);
+        const lastCell = tableRows(root).at(-1)!.querySelector('td')!;
+        expect(getComputedStyle(lastCell).borderBottomWidth).toBe('0px');
+    });
+
+    it('scrolls many agents inside the frame', async () => {
+        const many = Array.from({ length: 40 }, (_, i) => ({ ...IDLE, idUserAgent: 1000 + i }));
+        const root = await render(of(many));
+        root.style.cssText = 'display: block; height: 600px';
+
+        const scroll = root.querySelector('.ui-table-scroll')!;
+        expect(scroll.scrollHeight).toBeGreaterThan(scroll.clientHeight);
+        expect(root.querySelector('.agents__table')!.getBoundingClientRect().bottom).toBeLessThan(
+            root.getBoundingClientRect().bottom
+        );
     });
 
     it('shows the avatar of the agent', async () => {
@@ -602,16 +760,41 @@ describe('AgentsPage (browser)', () => {
             }
         });
 
-        it('scrolls the filter inside its own strip under the summary', async () => {
-            const root = await render(of([THREE_WAITING, IDLE]), 390);
-            const strip = root.querySelector<HTMLElement>('.agents__filter')!;
+        it('filters through a select in line with the message', async () => {
+            const root = await render(of([OFFLINE, IDLE, BUSY]), 390);
+            const select = root.querySelector<HTMLElement>('.agents__filter [role="combobox"]')!;
+            const shown = () => select.innerText.split(/\s+/).join(' ').trim();
 
-            expect(isShown(summary(root))).toBe(true);
-            expect(summary(root)!.getBoundingClientRect().bottom).toBeLessThanOrEqual(
-                strip.getBoundingClientRect().top
-            );
-            expect(strip.scrollWidth).toBeGreaterThan(strip.clientWidth);
-            expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(390);
+            expect(filterButtons(root)).toEqual([]);
+            expect(shown()).toBe('All 3');
+            const box = select.getBoundingClientRect();
+            const stack = root.querySelector('.ui-message-stack')!.getBoundingClientRect();
+            expect([box.left, box.right]).toEqual([stack.left, stack.right]);
+            expect(box.height).toBeGreaterThanOrEqual(44);
+            expect(summary(root)!.getBoundingClientRect().bottom).toBeLessThanOrEqual(box.top);
+
+            click(select);
+            const options = Array.from(document.querySelectorAll<HTMLElement>('[role="option"]'));
+            expect(options.map(option => option.innerText.split(/\s+/).join(' ').trim())).toEqual([
+                'All 3',
+                'Offline 1',
+                'Failed 0',
+                'Needs you 0',
+                'Working 1',
+                'Queued 0',
+                'Idle 1'
+            ]);
+            click(options[1]);
+            expect(shown()).toBe('Offline 1');
+            expect(names(root)).toEqual(['Builder']);
+        });
+
+        it('leaves the list without a frame over the whole width', async () => {
+            const root = await render(of([IDLE]), 390);
+            const frame = root.querySelector('.agents__table')!;
+
+            expect(getComputedStyle(frame).borderTopWidth).toBe('0px');
+            expect(frame.getBoundingClientRect().width).toBe(root.getBoundingClientRect().width);
         });
 
         it('names the queue and leaves out an empty one', async () => {

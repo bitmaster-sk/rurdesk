@@ -3,6 +3,17 @@
     font-size: var(--font-size-s);
 }
 
+.agents__messages {
+    display: block;
+    flex-shrink: 0;
+    margin-inline: var(--ui-space-l);
+
+    // The host stays without a message, so the gap belongs to the block inside.
+    ::ng-deep .ui-message-stack {
+        margin-top: var(--ui-space);
+    }
+}
+
 .agents__filter {
     flex-shrink: 0;
     padding: var(--ui-space) var(--ui-space-l);
@@ -50,6 +61,15 @@ app-agent-work + app-agent-work {
         }
     }
 
+    .agents__table {
+        margin: 0 var(--ui-space-l) var(--ui-space-l);
+    }
+
+    // The frame already ends the last row.
+    .agents tbody tr:last-child td {
+        border-bottom: 0;
+    }
+
     // The avatar is higher than a line; the name stays level with the first task.
     .agents__cell {
         margin-block: calc((1lh - 1.75rem) / 2);
@@ -82,8 +102,13 @@ app-agent-work + app-agent-work {
         }
     }
 
-    .agents__filter ::ng-deep .ui-button {
+    .agents__filter ::ng-deep .ui-select-trigger {
         min-height: 44px;
+    }
+
+    .agents__table {
+        border: 0;
+        border-radius: 0;
     }
 
     .agents__no-work,
