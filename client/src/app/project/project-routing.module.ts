@@ -38,6 +38,10 @@ const routes: Routes = [
                 loadChildren: () => import('../release/release.module').then(m => m.ReleaseModule)
             },
             {
+                path: 'report',
+                loadChildren: () => import('../report/report.module').then(m => m.ReportModule)
+            },
+            {
                 path: 'wiki',
                 loadChildren: () => import('../wiki/wiki.module').then(m => m.WikiModule)
             }

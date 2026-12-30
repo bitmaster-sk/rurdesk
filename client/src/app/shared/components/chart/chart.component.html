@@ -1,0 +1,11 @@
+<div class="app-chart__screen" [style.height.px]="height()">
+    <canvas
+        baseChart
+        role="img"
+        [attr.aria-label]="label()"
+        [type]="config().type"
+        [data]="config().data"
+        [options]="config().options"
+    ></canvas>
+</div>
+<img class="app-chart__print" data-testid="chart-image" [src]="image()" [alt]="label()" />

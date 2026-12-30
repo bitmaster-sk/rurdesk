@@ -1,0 +1,56 @@
+@if (view().title) {
+    <h2 class="report-block__title">{{ view().title }}</h2>
+}
+@let body = view().body;
+@switch (body.kind) {
+    @case ('number') {
+        <div class="report-block__number" data-testid="report-number">{{ body.text }}</div>
+    }
+    @case ('text') {
+        <div class="report-block__text" data-testid="report-text">{{ body.text }}</div>
+    }
+    @case ('chart') {
+        @if (chart(); as chart) {
+            <app-chart
+                [config]="chart.config"
+                [height]="chart.height"
+                [printWidth]="chart.printWidth"
+                [label]="view().title"
+            />
+        }
+    }
+    @case ('table') {
+        <div class="report-block__scroll" data-testid="report-table">
+            <table class="ui-table">
+                <thead>
+                    <tr>
+                        @for (name of body.head; track $index) {
+                            <th scope="col" [class.text-right!]="!$first">{{ name }}</th>
+                        }
+                    </tr>
+                </thead>
+                <tbody>
+                    @for (row of body.rows; track $index) {
+                        <tr>
+                            <th scope="row" class="report-block__name">{{ row.label }}</th>
+                            @for (value of row.values; track $index) {
+                                <td class="text-right tabular-nums">{{ value }}</td>
+                            }
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+    @case ('empty') {
+        <div class="ui-color-text-muted" data-testid="report-no-data">
+            {{ 'REPORT.BLOCK.NO_DATA' | translate }}
+        </div>
+    }
+    @case ('error') {
+        <ui-message severity="danger">{{ body.text }}</ui-message>
+    }
+}
+@for (note of view().notes; track $index) {
+    <p class="m-0 text-sm ui-color-text-muted" data-testid="report-note">{{ note }}</p>
+}

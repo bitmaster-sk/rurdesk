@@ -1,6 +1,9 @@
 package model
 
-import "time"
+import (
+	"encoding/json"
+	"time"
+)
 
 // ReportCatalog describes everything a report definition may contain.
 type ReportCatalog struct {
@@ -62,10 +65,52 @@ type ReportCatalogLimits struct {
 	DefinitionBytes int `json:"definitionBytes"`
 }
 
+// Report is a saved report; a list leaves the definition out.
+type Report struct {
+	IdReport     int64           `json:"idReport"             db:"id_report"`
+	IdProject    int64           `json:"idProject"            db:"id_project"`
+	Name         string          `json:"name"                 db:"name"`
+	Description  string          `json:"description"          db:"description"`
+	Definition   json.RawMessage `json:"definition,omitempty" db:"definition"`
+	IsShared     bool            `json:"isShared"             db:"is_shared"`
+	CreateBy     int64           `json:"createBy"             db:"create_by"`
+	CreateByName string          `json:"createByName"         db:"create_by_name"`
+	UpdateAt     time.Time       `json:"updateAt"             db:"update_at"`
+}
+
+// EditReportReq is a validated partial edit; nil keeps the stored value.
+type EditReportReq struct {
+	Name        *string
+	Description *string
+	Definition  json.RawMessage
+	IsShared    *bool
+	// UpdateAt allows the edit only when the report has not changed since then.
+	UpdateAt *time.Time
+}
+
+// ReportTarget says which projects a request reads; exactly one part is set.
+type ReportTarget struct {
+	IdProject *int64
+	Scope     *ReportScope
+	IdReport  *int64
+}
+
+type ReportFilterOptionsReq struct {
+	ReportTarget
+	Controls []string
+}
+
+// ReportFilterOption is one offered value; which id is set depends on the control.
+type ReportFilterOption struct {
+	IdUser    int64  `json:"idUser,omitempty"`
+	IdProject int64  `json:"idProject,omitempty"`
+	Name      string `json:"name"`
+	Color     string `json:"color,omitempty"`
+}
+
 // ReportQueryReq is a validated query request.
 type ReportQueryReq struct {
-	IdProject    *int64
-	Scope        *ReportScope
+	ReportTarget
 	Tz           string
 	Definition   ReportDefinition
 	FilterValues map[string]*ReportValue // a nil value lifts the filter
@@ -139,6 +184,14 @@ type ReportMeta struct {
 	ProjectsIncluded      []ReportProject `json:"projectsIncluded"`
 	ProjectsExcludedCount int             `json:"projectsExcludedCount"`
 	IsLimited             bool            `json:"isLimited"`
+}
+
+func (m *ReportMeta) IdsProject() []int64 {
+	ids := make([]int64, len(m.ProjectsIncluded))
+	for i, project := range m.ProjectsIncluded {
+		ids[i] = project.IdProject
+	}
+	return ids
 }
 
 type ReportProject struct {

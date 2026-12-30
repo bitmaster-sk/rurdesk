@@ -19,6 +19,11 @@ describe('ProjectSwitchTarget.url', () => {
             2,
             'release'
         ]);
+        expect(ProjectSwitchTarget.url('/project/1/report/5?filters=%7B%7D', 2)).toEqual([
+            '/project',
+            2,
+            'report'
+        ]);
         expect(ProjectSwitchTarget.url('/project/1/settings', 2)).toEqual([
             '/project',
             2,

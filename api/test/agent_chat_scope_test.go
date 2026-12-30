@@ -327,6 +327,11 @@ func (s *AgentChatScopeSuite) TestChatScope_RejectsReadsOutsideProjectRoutes() {
 	}
 	s.Equal(http.StatusForbidden, s.status("GET", "/api/private/ws", "", turn.token))
 
+	// Reports are not open to a chat turn.
+	s.Equal(http.StatusForbidden, s.status("GET", fmt.Sprintf("/api/private/report?idProject=%d", s.P1), "", turn.token))
+	s.Equal(http.StatusForbidden, s.status("POST", "/api/private/report", "{}", turn.token))
+	s.Equal(http.StatusForbidden, s.status("POST", "/api/private/report/query", "{}", turn.token))
+
 	// No code: the repository and its merge requests stay out of a chat turn.
 	gitIntegrations := fmt.Sprintf("/api/private/project/%d/git-integration", s.P1)
 	s.Equal(http.StatusForbidden, s.status("GET", gitIntegrations, "", turn.token))

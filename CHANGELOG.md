@@ -46,6 +46,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   the agent's edit dialog, without changing `MODEL_DEFAULT` and restarting the gateway.
 - **`admin sync-models`** — refreshes the list of AI models and their thinking efforts from
   models.dev, or from a downloaded file, without an update of Rurdesk.
+- **Reports** — Reports in the project menu show tasks and tracked time as numbers, charts
+  and tables that the server computes each time. A new report starts with common content;
+  filter it by period and people, save the filters, share it with the project, and print
+  it or save it as a PDF. The filters are in the address, so a link opens the same data.
+  The content of a report cannot be edited yet.
 
 ### Changed
 

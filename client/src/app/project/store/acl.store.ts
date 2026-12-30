@@ -13,6 +13,7 @@ export class AclStore {
     public readonly canCreateIssue = computed(() => this.atLeast(Role.Member));
     public readonly canUpdateIssue = computed(() => this.atLeast(Role.Member));
     public readonly canDeleteIssue = computed(() => this.atLeast(Role.Member));
+    public readonly canCreateReport = computed(() => this.atLeast(Role.Member));
 
     // owner
     public readonly canUpdateProject = computed(() => this.atLeast(Role.Owner));

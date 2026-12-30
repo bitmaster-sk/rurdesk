@@ -33,3 +33,8 @@ export function applyMediaStyles(feature: RegExp): () => void {
 export function applyReducedMotionStyles(): () => void {
     return applyMediaStyles(/\(prefers-reduced-motion:\s*reduce\)/g);
 }
+
+/** Applies the `print` styles and returns the way back. */
+export function applyPrintStyles(): () => void {
+    return applyMediaStyles(/\bprint\b/g);
+}

@@ -26,6 +26,7 @@ const SECTIONS: Section[] = [
     { pattern: /^\/agents\b/, tab: MobileTab.More, titleKey: 'AGENT_OPS.MENU_LABEL' },
     { pattern: /^\/agent-chat\b/, tab: MobileTab.AgentChat, titleKey: 'AGENT_CHAT.MENU_LABEL' },
     { pattern: /^\/project\/\d+\/release\b/, tab: MobileTab.More, titleKey: 'HOME.RELEASES' },
+    { pattern: /^\/project\/\d+\/report\b/, tab: MobileTab.More, titleKey: 'HOME.REPORTS' },
     { pattern: /^\/project\/\d+\/settings\b/, tab: MobileTab.More, titleKey: 'PROJECT.SETTINGS' },
     { pattern: /^\/admin\/settings\b/, tab: MobileTab.More, titleKey: 'ADMIN.SETTINGS' },
     { pattern: /^\/admin\/skills\b/, tab: MobileTab.More, titleKey: 'SKILL.TITLE' },

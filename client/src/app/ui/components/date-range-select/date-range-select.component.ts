@@ -32,6 +32,9 @@ export interface UiDateRangeValue {
     to?: Date;
 }
 
+/** Text of a range with one end; `side` is the end that is set. */
+export type UiOpenEndedLabel = (side: 'from' | 'to', day: string) => string;
+
 let nextPanelId = 0;
 
 @Component({
@@ -56,6 +59,8 @@ export class UiDateRangeSelectComponent implements ControlValueAccessor {
     public readonly placeholder = input<string>('');
     public readonly inputId = input<string>();
     public readonly size = input<'small' | undefined>();
+    /** Without it a range with one end shows only the day. */
+    public readonly openEndedLabel = input<UiOpenEndedLabel>();
     public readonly showClear = input(true, { transform: booleanAttribute });
     public readonly disabled = input(false, { transform: booleanAttribute });
 
@@ -99,7 +104,11 @@ export class UiDateRangeSelectComponent implements ControlValueAccessor {
         }
         const from = current.from ? UiDate.format(current.from, UI_DATE_PATTERN) : '';
         const to = current.to ? UiDate.format(current.to, UI_DATE_PATTERN) : '';
-        return from && to ? `${from} – ${to}` : from || to;
+        if (from && to) {
+            return `${from} – ${to}`;
+        }
+        const day = from || to;
+        return this.openEndedLabel()?.(from ? 'from' : 'to', day) ?? day;
     });
 
     private onChange: (value: UiDateRangeValue | null) => void = () => {};

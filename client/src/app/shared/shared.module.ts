@@ -46,6 +46,8 @@ import { TagColorPickerComponent } from './tag/tag-color-picker/tag-color-picker
 import { TagInputComponent } from './tag/tag-input/tag-input.component';
 import { TagDropdownComponent } from './tag/tag-dropdown/tag-dropdown.component';
 import { DeleteMigrationDialogComponent } from './components/delete-migration-dialog/delete-migration-dialog.component';
+import { BaseChartDirective } from 'ng2-charts';
+import { ChartComponent } from './components/chart/chart.component';
 import { AgentDockComponent } from './components/agent-dock/agent-dock.component';
 import { MarkdownModule } from 'ngx-markdown';
 import { UiModule } from '../ui/ui.module';
@@ -119,6 +121,7 @@ import { MarkdownCodeCopyDirective } from './markdown/markdown-code-copy.directi
         DiffViewerComponent,
         DeleteMigrationDialogComponent,
         AgentDockComponent,
+        ChartComponent,
         IssueCustomFieldsComponent,
         TagChipComponent,
         IssueTagsComponent,
@@ -129,6 +132,7 @@ import { MarkdownCodeCopyDirective } from './markdown/markdown-code-copy.directi
     imports: [
         AgentModule,
         AvatarModule,
+        BaseChartDirective,
         CoreModule,
         RouterModule,
         FormsModule,
@@ -206,6 +210,7 @@ import { MarkdownCodeCopyDirective } from './markdown/markdown-code-copy.directi
         DiffViewerComponent,
         DeleteMigrationDialogComponent,
         AgentDockComponent,
+        ChartComponent,
         IssueCustomFieldsComponent,
         TagChipComponent,
         IssueTagsComponent,

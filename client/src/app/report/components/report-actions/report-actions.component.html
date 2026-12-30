@@ -1,0 +1,123 @@
+<div class="flex flex-wrap items-center gap-2">
+    @if (canManage() && hasChosen()) {
+        <ui-button
+            data-testid="report-save-filters"
+            size="small"
+            [label]="'REPORT.SAVE_FILTERS' | translate"
+            [uiTooltip]="'REPORT.SAVE_FILTERS_HINT' | translate"
+            [loading]="isSavingFilters()"
+            (click)="filtersSaved.emit()"
+        >
+            <tabler-icon icon="device-floppy" [size]="16" />
+        </ui-button>
+    }
+    <ui-button
+        data-testid="report-print"
+        size="small"
+        severity="secondary"
+        [label]="'REPORT.PRINT' | translate"
+        (click)="onPrint()"
+    >
+        <tabler-icon icon="printer" [size]="16" />
+    </ui-button>
+    @if (canManage()) {
+        <ui-button
+            data-testid="report-menu"
+            size="small"
+            severity="secondary"
+            variant="text"
+            [isIconOnly]="true"
+            [ariaLabel]="'REPORT.ACTIONS' | translate"
+            (click)="actionMenu.toggle($event)"
+        >
+            <tabler-icon icon="dots-vertical" [size]="16" />
+        </ui-button>
+        <ui-menu #actionMenu [model]="menu()" />
+    }
+</div>
+
+@if (dialog() === 'rename') {
+    <ui-dialog
+        [visible]="true"
+        [header]="'REPORT.RENAME_TITLE' | translate"
+        width="32rem"
+        (hide)="onDialogClosed()"
+    >
+        <form
+            id="report-rename-form"
+            class="flex flex-col gap-4"
+            [formGroup]="form"
+            (ngSubmit)="onSaveName()"
+        >
+            <div class="ui-field m-0">
+                <label class="required" for="report-name">{{ 'REPORT.NAME' | translate }}</label>
+                <input
+                    id="report-name"
+                    data-testid="report-name-input"
+                    uiInput
+                    type="text"
+                    class="w-full"
+                    formControlName="name"
+                    [maxlength]="maxNameLength"
+                />
+            </div>
+            <div class="ui-field m-0">
+                <label for="report-description">{{ 'REPORT.DESCRIPTION' | translate }}</label>
+                <textarea
+                    id="report-description"
+                    data-testid="report-description-input"
+                    uiTextarea
+                    rows="3"
+                    class="w-full"
+                    formControlName="description"
+                    [maxlength]="maxDescriptionLength"
+                ></textarea>
+            </div>
+        </form>
+        <ng-template #footer>
+            <ui-button
+                severity="secondary"
+                variant="text"
+                [label]="'CANCEL' | translate"
+                (click)="onDialogClosed()"
+            />
+            <ui-button
+                data-testid="report-rename-save"
+                [label]="'REPORT.SAVE' | translate"
+                [loading]="isBusy()"
+                (click)="onSaveName()"
+            />
+        </ng-template>
+    </ui-dialog>
+}
+@if (dialog() === 'delete' || dialog() === 'unshare') {
+    @let isDelete = dialog() === 'delete';
+    <ui-dialog
+        [visible]="true"
+        [header]="(isDelete ? 'REPORT.DELETE_TITLE' : 'REPORT.UNSHARE_TITLE') | translate"
+        width="28rem"
+        (hide)="onDialogClosed()"
+    >
+        <p class="m-0" data-testid="report-confirm-text">
+            {{
+                (isDelete ? 'REPORT.DELETE_CONFIRM' : 'REPORT.UNSHARE_CONFIRM')
+                    | translate: { name: report().name, author: report().createByName }
+            }}
+        </p>
+        <ng-template #footer>
+            <ui-button
+                severity="secondary"
+                variant="text"
+                [label]="'CANCEL' | translate"
+                (click)="onDialogClosed()"
+            />
+            <ui-button
+                data-testid="report-confirm"
+                severity="danger"
+                [label]="(isDelete ? 'REPORT.DELETE' : 'REPORT.UNSHARE') | translate"
+                [loading]="isBusy()"
+                (click)="onConfirm()"
+            />
+        </ng-template>
+    </ui-dialog>
+}

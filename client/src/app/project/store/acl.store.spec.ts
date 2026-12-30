@@ -18,6 +18,7 @@ describe('AclStore', () => {
     it('viewer can only read — no write permissions', () => {
         store.setRole(Role.Viewer);
         expect(store.canCreateIssue()).toBe(false);
+        expect(store.canCreateReport()).toBe(false);
         expect(store.canUpdateIssue()).toBe(false);
         expect(store.canDeleteIssue()).toBe(false);
         expect(store.canUpdateProject()).toBe(false);
@@ -27,6 +28,7 @@ describe('AclStore', () => {
     it('member can create/update/delete issues but not manage project', () => {
         store.setRole(Role.Member);
         expect(store.canCreateIssue()).toBe(true);
+        expect(store.canCreateReport()).toBe(true);
         expect(store.canUpdateIssue()).toBe(true);
         expect(store.canDeleteIssue()).toBe(true);
         expect(store.canUpdateProject()).toBe(false);

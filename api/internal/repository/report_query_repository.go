@@ -132,12 +132,12 @@ func (r *ReportQueryRepository) LimitStatement(ctx context.Context, limit time.D
 	return nil
 }
 
-// reportNameSources select the id and the name of every value offered in the projects.
+// reportNameSources select every value offered in the projects.
 var reportNameSources = map[string]string{
-	constants.ReportFieldState:     "SELECT t.id_state AS id, t.name FROM issues.state t JOIN projects.project_issue_state p ON p.id_state = t.id_state WHERE p.id_project = ANY($1)",
-	constants.ReportFieldSeverity:  "SELECT t.id_severity AS id, t.title AS name FROM issues.severity t JOIN projects.project_issue_severity p ON p.id_severity = t.id_severity WHERE p.id_project = ANY($1)",
-	constants.ReportFieldIssueType: "SELECT id_issue_type AS id, name FROM issues.issue_type WHERE id_project = ANY($1)",
-	constants.ReportFieldTag:       "SELECT id_tag AS id, name FROM issues.tag WHERE id_project = ANY($1)",
+	constants.ReportFieldState:     "SELECT t.id_state AS id, t.name, NULL AS color, p.order_rank, p.id_project FROM issues.state t JOIN projects.project_issue_state p ON p.id_state = t.id_state WHERE p.id_project = ANY($1)",
+	constants.ReportFieldSeverity:  "SELECT t.id_severity AS id, t.title AS name, t.color, p.order_rank, p.id_project FROM issues.severity t JOIN projects.project_issue_severity p ON p.id_severity = t.id_severity WHERE p.id_project = ANY($1)",
+	constants.ReportFieldIssueType: "SELECT id_issue_type AS id, name, NULL AS color, order_rank, id_project FROM issues.issue_type WHERE id_project = ANY($1)",
+	constants.ReportFieldTag:       "SELECT id_tag AS id, name, NULL AS color, order_rank, id_project FROM issues.tag WHERE id_project = ANY($1)",
 	constants.ReportFieldSprint:    "SELECT id_sprint AS id, name FROM issues.sprint WHERE id_project = ANY($1)",
 }
 
@@ -166,6 +166,57 @@ func (r *ReportQueryRepository) LoadReportNames(ctx context.Context, idsProject 
 		return nil, fmt.Errorf("collecting report names: %w", err)
 	}
 	return found, nil
+}
+
+// LoadReportFieldFilterOptions lists each name once regardless of case, in the order of the first project that has it.
+func (r *ReportQueryRepository) LoadReportFieldFilterOptions(ctx context.Context, idsProject []int64, field string) ([]model.ReportFilterOption, error) {
+	source, isKnown := reportNameSources[field]
+	if !isKnown {
+		return nil, fmt.Errorf("no SQL for the names of field %q", field)
+	}
+	return r.loadReportFilterOptions(ctx, `
+		SELECT 0::bigint, name, COALESCE(color, '') FROM (
+			SELECT DISTINCT ON (lower(known.name)) known.*
+			FROM (`+source+`) known
+			ORDER BY lower(known.name), known.id_project, known.id
+		) named
+		ORDER BY id_project, order_rank, id
+	`, idsProject)
+}
+
+// LoadReportUserFilterOptions lists the members and everybody else the data of the projects names.
+func (r *ReportQueryRepository) LoadReportUserFilterOptions(ctx context.Context, idsProject []int64) ([]model.ReportFilterOption, error) {
+	return r.loadReportFilterOptions(ctx, `
+		SELECT usr.id_user, usr.name, ''
+		FROM users.user usr
+		WHERE usr.id_user IN (
+			SELECT id_user FROM projects.project_user WHERE id_project = ANY($1)
+			UNION
+			SELECT ust.id_user FROM projects.project_team prt JOIN users.user_team ust ON ust.id_team = prt.id_team WHERE prt.id_project = ANY($1)
+			UNION
+			SELECT create_by FROM issues.issue WHERE id_project = ANY($1)
+			UNION
+			SELECT assigned_to FROM issues.issue WHERE id_project = ANY($1)
+			UNION
+			SELECT trk.id_user FROM issues.track trk JOIN issues.issue iss ON iss.id_issue = trk.id_issue WHERE iss.id_project = ANY($1)
+		)
+		ORDER BY lower(usr.name), usr.id_user
+	`, idsProject)
+}
+
+func (r *ReportQueryRepository) loadReportFilterOptions(ctx context.Context, sql string, idsProject []int64) ([]model.ReportFilterOption, error) {
+	rows, err := extctx.GetDb(ctx, r.pool).Query(ctx, sql, idsProject)
+	if err != nil {
+		return nil, fmt.Errorf("querying report filter options: %w", err)
+	}
+	options, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (model.ReportFilterOption, error) {
+		var option model.ReportFilterOption
+		return option, row.Scan(&option.IdUser, &option.Name, &option.Color)
+	})
+	if err != nil {
+		return nil, fmt.Errorf("collecting report filter options: %w", err)
+	}
+	return options, nil
 }
 
 // LoadReportRange returns the first and the last value of a time field and whether any row matches.

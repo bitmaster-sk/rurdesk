@@ -22,7 +22,8 @@ From top to bottom:
   your recent projects, all projects and **New project**. Press <kbd>p</kbd> to
   open it from anywhere.
 - The **project links**: Overview, Project settings (project owners only), Wiki,
-  Releases and the task views Table, Board, Calendar and Gantt.
+  Releases, [Reports](reports.md) and the task views Table, Board, Calendar and
+  Gantt.
 - The **running timer**, while one runs (see [The running timer](#the-running-timer)).
 - **Notifications**, **Messages**, [**Agents**](../agentic-workflow/agents-overview.md)
   and **Agent chat**. They do not depend on the current project. Agents shows how

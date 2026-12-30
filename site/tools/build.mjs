@@ -45,6 +45,7 @@ export const SIDEBAR = [
             { src: 'using-the-tracker/custom-fields.md', out: 'custom-fields.html', nav: 'Custom fields' },
             { src: 'using-the-tracker/tags.md', out: 'tags.html', nav: 'Tags' },
             { src: 'using-the-tracker/releases.md', out: 'releases.html', nav: 'Releases' },
+            { src: 'using-the-tracker/reports.md', out: 'reports.html', nav: 'Reports' },
             { src: 'using-the-tracker/wiki.md', out: 'wiki.html', nav: 'Wiki' },
             { src: 'using-the-tracker/git-integration.md', out: 'git-integration.html', nav: 'Git integration' },
             { src: 'using-the-tracker/api-keys.md', out: 'api-keys.html', nav: 'API keys' }

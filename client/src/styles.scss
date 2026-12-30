@@ -1939,3 +1939,29 @@ app-issue-kanban-tile.tile-landed {
     font-size: var(--font-size-s);
     font-weight: 600;
 }
+
+//####################################################
+//## PRINT
+//## Only the page prints, over as many sheets as it needs.
+//####################################################
+@media print {
+    html,
+    body,
+    app-shell-layout,
+    app-shell-layout > div,
+    app-shell-layout > div > div,
+    app-shell-layout > div > div > div {
+        display: block !important;
+        height: auto !important;
+        overflow: visible !important;
+    }
+
+    app-license-banner,
+    app-side-menu,
+    app-mobile-top-bar,
+    app-mobile-bottom-bar,
+    ui-toast,
+    .cdk-overlay-container {
+        display: none !important;
+    }
+}
