@@ -250,6 +250,22 @@ describe('NoticeService agent fleet notices', () => {
     });
 });
 
+describe('NoticeService agent activity notices', () => {
+    it('routes an event of an agent to its own stream', () => {
+        const service = buildListening(() => 'jwt');
+        const events = vi.fn();
+        service.agentActivity$.subscribe(events);
+
+        ListeningSocket.created[0].fire(
+            'message',
+            noticeEvent('agent_activity', 'c', { idEvent: 7 })
+        );
+
+        expect(events).toHaveBeenCalledTimes(1);
+        expect(events.mock.calls[0][0].payload).toEqual({ idEvent: 7 });
+    });
+});
+
 describe('NoticeService.opened$', () => {
     it('tells about the first connection and about every new one', () => {
         vi.useFakeTimers();

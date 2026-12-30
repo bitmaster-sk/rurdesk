@@ -314,6 +314,7 @@ func (s *AgentChatScopeSuite) TestChatScope_RejectsReadsOutsideProjectRoutes() {
 	turn := s.startTurn(ptr(s.P1))
 	routes := []string{
 		"/api/private/my-issues",
+		"/api/private/agent/activity",
 		"/api/private/notification",
 		fmt.Sprintf("/api/private/message?idRecipient=%d&idMessageRecipientType=1", s.Owner.IdUser),
 		"/api/private/message/unread",

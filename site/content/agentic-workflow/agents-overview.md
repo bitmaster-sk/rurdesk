@@ -106,6 +106,38 @@ The **Queued** column counts the runs that wait until the agent is free, also
 while it works on something else. It also counts the tasks and releases of projects
 you cannot see.
 
+## Activity
+
+**Activity** at the top of the page opens a panel with the latest events of the agents
+from all projects you can see, the newest first. The page beside the panel stays usable;
+on a phone the panel covers the screen.
+
+![The Activity panel beside the list of agents: each event with its time, agent, task and project](../../site/assets/img/agents-activity.png)
+
+An event tells when it happened, which agent it belongs to and what happened, with a link
+to the task or release and the name of the project:
+
+- **work of the agent** – it started from the queue, finished a stage, waits for an answer
+  or an approval, completed the work or failed,
+- **steps of people** – somebody approved a stage, sent feedback, resumed or cancelled a run;
+  the event names who it was,
+- **pull requests** – ready, merged or closed without merge.
+
+New events appear by themselves. When you have scrolled down, the rows you are reading stay
+in place. After a lost connection the panel loads what it missed.
+
+Pick an agent above the list to see only its events. The filter offers the agents of the
+page. An event stays with the agent that did the work, also when another agent takes the
+task over later. **Load more** adds older events.
+
+The panel leaves out:
+
+- all [agent chats](./agent-chat.md), also your own,
+- events of projects you cannot see,
+- the text of an error; open the task to read it,
+- the start of a stage that follows right after another one. The end of the previous stage
+  or its approval is in the list instead.
+
 ## What to do
 
 Every failed or waiting task shows the reason. The info icon next to it tells what

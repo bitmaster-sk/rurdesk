@@ -678,7 +678,9 @@ func GetProjectMemberController() *controller.ProjectMemberController {
 func GetAgentRunRepository() *repository.AgentRunRepository {
 	instance, _ := di.GetWithNew("agent-run-repository", func() (any, error) {
 		pool := mustDb()
-		return repository.NewAgentRunRepository(pool).WithPhaseStateTransitioner(GetPhaseStateTransitioner()), nil
+		return repository.NewAgentRunRepository(pool).
+			WithPhaseStateTransitioner(GetPhaseStateTransitioner()).
+			WithRunEventListener(GetActivityNotifier()), nil
 	})
 	return instance.(*repository.AgentRunRepository)
 }
@@ -1590,6 +1592,34 @@ func GetFleetNotifier() *agent.FleetNotifier {
 	return instance.(*agent.FleetNotifier)
 }
 
+func GetAgentActivityRepository() *repository.AgentActivityRepository {
+	instance, _ := di.GetWithNew("agent-activity-repository", func() (any, error) {
+		return repository.NewAgentActivityRepository(mustDb()), nil
+	})
+	return instance.(*repository.AgentActivityRepository)
+}
+
+func GetActivityReader() *agent.ActivityReader {
+	instance, _ := di.GetWithNew("agent-activity-reader", func() (any, error) {
+		return agent.NewActivityReader(GetAgentActivityRepository()), nil
+	})
+	return instance.(*agent.ActivityReader)
+}
+
+func GetActivityNotifier() *agent.ActivityNotifier {
+	instance, _ := di.GetWithNew("agent-activity-notifier", func() (any, error) {
+		return agent.NewActivityNotifier(GetActivityReader(), GetAclService(), GetNotifier()), nil
+	})
+	return instance.(*agent.ActivityNotifier)
+}
+
+func GetAgentActivityController() *controller.AgentActivityController {
+	instance, _ := di.GetWithNew("agent-activity-controller", func() (any, error) {
+		return controller.NewAgentActivityController(GetActivityReader(), GetAclService()), nil
+	})
+	return instance.(*controller.AgentActivityController)
+}
+
 func GetAgentFleetController() *controller.AgentFleetController {
 	instance, _ := di.GetWithNew("agent-fleet-controller", func() (any, error) {
 		return controller.NewAgentFleetController(GetFleetReader(), GetFleetNotifier(), GetAclService()), nil
@@ -1774,6 +1804,7 @@ func GetRouter() (*router.Router, error) {
 			GetProjectSkillController(),
 			GetAgentOverviewController(),
 			GetAgentFleetController(),
+			GetAgentActivityController(),
 			appSettingsController,
 			plantUmlController,
 			GetLicenseController(),

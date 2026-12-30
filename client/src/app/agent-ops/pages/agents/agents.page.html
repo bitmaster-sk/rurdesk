@@ -9,6 +9,17 @@
             'AGENT_OPS.SUMMARY.QUEUED' | translate: { count: store.summary().queued } }}
         </span>
         }
+        <ui-button
+            class="agents__activity"
+            [label]="'AGENT_OPS.ACTIVITY.TITLE' | translate"
+            severity="secondary"
+            variant="outlined"
+            size="small"
+            data-testid="agents-activity"
+            (click)="isActivityOpen.set(true)"
+        >
+            <tabler-icon icon="activity" [size]="14" aria-hidden="true" />
+        </ui-button>
     </div>
 
     @switch (store.status()) { @case (AgentFleetStatus.Loading) {
@@ -138,6 +149,10 @@
     </div>
     } } } }
 </div>
+
+<ui-drawer [(visible)]="isActivityOpen" [header]="'AGENT_OPS.ACTIVITY.TITLE' | translate" flush>
+    <ng-template #content><app-agent-activity /></ng-template>
+</ui-drawer>
 
 <ng-template #work let-row>
     @if (hasWork(row)) {

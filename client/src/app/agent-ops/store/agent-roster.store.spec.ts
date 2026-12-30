@@ -156,6 +156,49 @@ describe('AgentRosterStore', () => {
         expect(loadUsers).toHaveBeenCalledTimes(3);
     });
 
+    it('loads the users once for a person it does not know', () => {
+        let users = USERS;
+        const { store, loadUsers } = buildStore(
+            () => of(FLEET),
+            () => of(users)
+        );
+        store.load();
+
+        store.loadNames([5]);
+        expect(loadUsers).toHaveBeenCalledTimes(1);
+
+        const anna: Partial<User> = { idUser: 9, name: 'Anna' };
+        users = [...USERS, anna as User];
+        store.loadNames([5, 9]);
+        expect(loadUsers).toHaveBeenCalledTimes(2);
+        expect(store.knownUsers().map(user => user.name)).toEqual(['Coder', 'Anna']);
+
+        store.loadNames([404]);
+        store.loadNames([404, 9]);
+        expect(loadUsers).toHaveBeenCalledTimes(3);
+    });
+
+    it('asks again for a person who is missing among the users that were loading', () => {
+        const responses: Subject<User[]>[] = [];
+        const { store, loadUsers } = buildStore(
+            () => of(FLEET),
+            () => {
+                const response = new Subject<User[]>();
+                responses.push(response);
+                return response;
+            }
+        );
+        store.load();
+
+        store.loadNames([9]);
+        expect(loadUsers).toHaveBeenCalledTimes(1);
+
+        responses[0].next(USERS);
+        expect(loadUsers).toHaveBeenCalledTimes(2);
+        responses[1].next(USERS);
+        expect(loadUsers).toHaveBeenCalledTimes(2);
+    });
+
     it('keeps the filter when an agent changes', () => {
         const { store, receive } = buildStore(() => of(MIXED_FLEET));
         store.load();

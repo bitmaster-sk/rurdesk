@@ -64,6 +64,7 @@ func New(
 	projectSkillCtrl *controller.ProjectSkillController,
 	agentOverviewCtrl *controller.AgentOverviewController,
 	agentFleetCtrl *controller.AgentFleetController,
+	agentActivityCtrl *controller.AgentActivityController,
 	appSettingsCtrl *controller.AppSettingsController,
 	plantUmlCtrl *controller.PlantUmlController,
 	licenseCtrl *controller.LicenseController,
@@ -428,6 +429,7 @@ func New(
 	pri.PUT("/project/:idProject/skills", projectSkillCtrl.Replace)
 	pri.GET("/project/:idProject/agents/overview", agentOverviewCtrl.Get)
 	pri.GET("/agent/fleet", agentFleetCtrl.Get)
+	pri.GET("/agent/activity", agentActivityCtrl.GetAgentActivity)
 
 	extend(RouteGroups{Engine: engine, Public: pub, Private: pri, Admin: admin})
 

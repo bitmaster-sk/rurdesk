@@ -1,3 +1,11 @@
+.page-header {
+    gap: var(--ui-space-m);
+
+    h2 {
+        margin-right: auto;
+    }
+}
+
 .agents__summary {
     color: var(--ui-color-text-muted);
     font-size: var(--font-size-s);
@@ -96,10 +104,14 @@ app-agent-work + app-agent-work {
         h2 {
             display: none;
         }
+    }
 
-        &:not(:has(.agents__summary)) {
-            display: none;
-        }
+    .agents__activity {
+        margin-left: auto;
+    }
+
+    .agents__activity ::ng-deep .ui-button {
+        min-height: 44px;
     }
 
     .agents__filter ::ng-deep .ui-select-trigger {

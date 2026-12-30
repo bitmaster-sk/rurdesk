@@ -27,9 +27,15 @@ type PhaseTransitioner interface {
 	Transition(ctx context.Context, idProject, idIssue int64, toPhase string)
 }
 
+// RunEventListener learns about the event of every phase change once the change is committed.
+type RunEventListener interface {
+	RunEventCommitted(ctx context.Context, idEvent int64)
+}
+
 type AgentRunRepository struct {
 	pool              *pgxpool.Pool
 	phaseTransitioner PhaseTransitioner
+	eventListener     RunEventListener
 }
 
 func NewAgentRunRepository(pool *pgxpool.Pool) *AgentRunRepository {
@@ -38,6 +44,11 @@ func NewAgentRunRepository(pool *pgxpool.Pool) *AgentRunRepository {
 
 func (r *AgentRunRepository) WithPhaseStateTransitioner(transitioner PhaseTransitioner) *AgentRunRepository {
 	r.phaseTransitioner = transitioner
+	return r
+}
+
+func (r *AgentRunRepository) WithRunEventListener(listener RunEventListener) *AgentRunRepository {
+	r.eventListener = listener
 	return r
 }
 
@@ -616,24 +627,31 @@ func (r *AgentRunRepository) transitionPhase(
 		return nil, err
 	}
 
-	reasonPtr := &reason
-	if reason == "" {
-		reasonPtr = nil
-	}
-	fromPhasePtr := &fromPhase
-	toPhasePtr := &toPhase
-	_, err = db.Exec(ctx, `
-		INSERT INTO agent.run_event (id_run, from_phase, to_phase, actor_type, id_user, reason)
-		VALUES ($1, $2, $3, $4, $5, $6)`,
-		idRun, fromPhasePtr, toPhasePtr, actorType, idUser, reasonPtr,
-	)
-	if err != nil {
-		return run, fmt.Errorf("inserting run event: %w", err)
+	if err := r.insertPhaseEvent(ctx, idRun, fromPhase, toPhase, actorType, idUser, reason); err != nil {
+		return run, err
 	}
 
 	r.transitionState(ctx, run, toPhase)
 
 	return run, nil
+}
+
+// insertPhaseEvent must record every phase change, or the activity of the agents misses it.
+func (r *AgentRunRepository) insertPhaseEvent(ctx context.Context, idRun int64, fromPhase, toPhase, actorType string, idUser *int64, reason string) error {
+	var idEvent int64
+	err := extctx.GetDb(ctx, r.pool).QueryRow(ctx, `
+		INSERT INTO agent.run_event (id_run, from_phase, to_phase, actor_type, id_user, reason)
+		VALUES ($1, $2, $3, $4, $5, nullif($6, ''))
+		RETURNING id_event`,
+		idRun, fromPhase, toPhase, actorType, idUser, reason,
+	).Scan(&idEvent)
+	if err != nil {
+		return fmt.Errorf("inserting run event: %w", err)
+	}
+	if r.eventListener != nil {
+		extctx.AfterCommit(ctx, func(ctx context.Context) { r.eventListener.RunEventCommitted(ctx, idEvent) })
+	}
+	return nil
 }
 
 func (r *AgentRunRepository) SetQueuePosition(ctx context.Context, idRun int64, position int) error {
@@ -690,13 +708,8 @@ func (r *AgentRunRepository) setPrInfoFrom(ctx context.Context, idRun int64, dto
 		return nil, err
 	}
 
-	_, err = db.Exec(ctx, `
-		INSERT INTO agent.run_event (id_run, from_phase, to_phase, actor_type, reason)
-		VALUES ($1, $2, $3, $4, $5)`,
-		idRun, fromPhase, constants.PhasePrOpen, constants.ActorTypeAgent, "PR opened",
-	)
-	if err != nil {
-		return run, fmt.Errorf("inserting run event: %w", err)
+	if err := r.insertPhaseEvent(ctx, idRun, fromPhase, constants.PhasePrOpen, constants.ActorTypeAgent, nil, constants.RunEventPrOpened); err != nil {
+		return run, err
 	}
 
 	r.transitionState(ctx, run, constants.PhasePrOpen)
@@ -737,13 +750,8 @@ func (r *AgentRunRepository) reconcileToPhase(ctx context.Context, idRun int64, 
 		return nil, err
 	}
 
-	_, err = db.Exec(ctx, `
-		INSERT INTO agent.run_event (id_run, from_phase, to_phase, actor_type, reason)
-		VALUES ($1, $2, $3, $4, $5)`,
-		idRun, fromPhase, toPhase, actorType, reason,
-	)
-	if err != nil {
-		return run, fmt.Errorf("inserting run event: %w", err)
+	if err := r.insertPhaseEvent(ctx, idRun, fromPhase, toPhase, actorType, nil, reason); err != nil {
+		return run, err
 	}
 
 	r.transitionState(ctx, run, toPhase)

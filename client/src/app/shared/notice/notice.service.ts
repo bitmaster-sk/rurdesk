@@ -20,6 +20,7 @@ import {
     AgentConversationMessage,
     AgentConversationTurnNotice
 } from 'src/app/agent-chat/model/agent-conversation.model';
+import { AgentActivityItem } from 'src/app/agent-ops/model/agent-activity.model';
 import { AgentFleetNotice } from 'src/app/agent-ops/model/agent-fleet.model';
 
 @Injectable({
@@ -74,6 +75,10 @@ export class NoticeService {
     private agentFleetSubject = new Subject<Notice<AgentFleetNotice>>();
     public agentFleet$: Observable<Notice<AgentFleetNotice>> =
         this.agentFleetSubject.asObservable();
+
+    private agentActivitySubject = new Subject<Notice<AgentActivityItem>>();
+    public agentActivity$: Observable<Notice<AgentActivityItem>> =
+        this.agentActivitySubject.asObservable();
 
     private participantSubject = new Subject<
         Notice<{ idIssue: number; participants: IssueParticipantModel[] }>
@@ -255,6 +260,9 @@ export class NoticeService {
                 break;
             case NoticeSubject.AgentFleet:
                 this.agentFleetSubject.next(notice as Notice<AgentFleetNotice>);
+                break;
+            case NoticeSubject.AgentActivity:
+                this.agentActivitySubject.next(notice as Notice<AgentActivityItem>);
                 break;
             case NoticeSubject.Participant:
                 this.participantSubject.next(

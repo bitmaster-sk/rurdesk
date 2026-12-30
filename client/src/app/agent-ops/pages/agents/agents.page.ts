@@ -33,6 +33,8 @@ export class AgentsPage implements OnInit {
 
     protected readonly AgentFleetStatus = AgentFleetStatus;
 
+    protected readonly isActivityOpen = signal(false);
+
     /** True once the translations are loaded, and also when they failed to load. */
     private readonly isTranslated = toSignal(
         this.i18n.get$('AGENT_OPS.OFFLINE.TEXT').pipe(

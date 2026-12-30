@@ -118,7 +118,7 @@ func (r *IssueRun) SendFeedback(ctx context.Context, run *model.AgentRun, idUser
 	if _, err := r.taskRepo.Insert(ctx, run.IdRun, run.IdUserAgent, completed.Stage, ResolveNextAttemptNo(tasks, completed.Stage)); err != nil {
 		return nil, err
 	}
-	return r.runRepo.TransitionPhase(ctx, run.IdRun, run.Phase, constants.PhaseQueued, constants.ActorTypeUser, &idUser, "feedback_sent")
+	return r.runRepo.TransitionPhase(ctx, run.IdRun, run.Phase, constants.PhaseQueued, constants.ActorTypeUser, &idUser, constants.RunEventFeedbackSent)
 }
 
 func (r *IssueRun) Started(ctx context.Context, dispatch *Dispatch) {

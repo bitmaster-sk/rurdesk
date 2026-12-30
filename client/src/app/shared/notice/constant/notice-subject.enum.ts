@@ -10,6 +10,7 @@ export enum NoticeSubject {
     AgentConversation = 'agent_conversation',
     AgentConversationTurn = 'agent_conversation_turn',
     AgentFleet = 'agent_fleet',
+    AgentActivity = 'agent_activity',
     Participant = 'issue_participant',
     MrStatus = 'mr_status',
     CustomField = 'custom_field',

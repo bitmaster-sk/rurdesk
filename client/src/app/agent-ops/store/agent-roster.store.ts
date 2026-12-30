@@ -22,8 +22,12 @@ export class AgentRosterStore {
     private readonly users = signal<User[] | null>(null);
     private readonly isUsersFailed = signal(false);
     private usersRequest: Subscription | null = null;
-    /** Unknown agents the users were already loaded for. */
+    /** Users outside the fleet whose names are shown. */
+    private readonly idsNamed = new Set<number>();
+    /** Unknown users that were already loaded for. */
     private readonly idsRequested = new Set<number>();
+
+    public readonly knownUsers = computed(() => this.users() ?? []);
 
     public readonly status = computed(() => {
         const status = this.fleetStore.status();
@@ -36,7 +40,7 @@ export class AgentRosterStore {
     public readonly rows = computed(() =>
         AgentRosterConverter.toRows(
             this.fleetStore.fleet(),
-            this.users() ?? [],
+            this.knownUsers(),
             this.projectContext.projects()
         )
     );
@@ -76,6 +80,12 @@ export class AgentRosterStore {
         this.loadUsers();
     }
 
+    /** Loads the users again when a name is missing, at most once for each of them. */
+    public loadNames(ids: number[]): void {
+        ids.forEach(id => this.idsNamed.add(id));
+        this.loadUnknownUsers();
+    }
+
     private loadUsers(): void {
         this.usersRequest?.unsubscribe();
         this.isUsersFailed.set(false);
@@ -97,10 +107,10 @@ export class AgentRosterStore {
             return;
         }
         const idsKnown = new Set([...users.map(user => user.idUser), ...this.idsRequested]);
-        const idsUnknown = this.fleetStore
-            .fleet()
-            .map(agent => agent.idUserAgent)
-            .filter(id => !idsKnown.has(id));
+        const idsUnknown = [
+            ...this.fleetStore.fleet().map(agent => agent.idUserAgent),
+            ...this.idsNamed
+        ].filter(id => !idsKnown.has(id));
         if (idsUnknown.length > 0) {
             idsUnknown.forEach(id => this.idsRequested.add(id));
             this.loadUsers();

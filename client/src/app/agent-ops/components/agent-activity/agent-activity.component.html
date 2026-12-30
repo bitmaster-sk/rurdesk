@@ -1,0 +1,151 @@
+<div class="activity__filter">
+    <ui-select
+        role="group"
+        [options]="agents()"
+        optionLabel="name"
+        optionValue="id"
+        [ngModel]="store.filter()"
+        (ngModelChange)="store.filterBy($event)"
+        [attr.aria-label]="'AGENT_OPS.ACTIVITY.FILTER' | translate"
+        data-testid="activity-filter"
+    >
+        <ng-template #selectedItem let-agent>
+            <ng-container *ngTemplateOutlet="option; context: { $implicit: agent }" />
+        </ng-template>
+        <ng-template #item let-agent>
+            <ng-container *ngTemplateOutlet="option; context: { $implicit: agent }" />
+        </ng-template>
+    </ui-select>
+</div>
+
+@if (store.isRefreshFailed()) {
+    <div class="activity__notice" role="alert">
+        {{ 'AGENT_OPS.ACTIVITY.REFRESH_FAILED' | translate }}
+        <ui-button
+            class="activity__button"
+            [label]="'AGENT_OPS.RETRY' | translate"
+            severity="secondary"
+            size="small"
+            data-testid="activity-refresh"
+            (click)="store.refresh()"
+        />
+    </div>
+}
+
+<div #list class="activity__list" data-testid="activity-list" (scroll)="onScroll()">
+    @switch (store.status()) {
+        @case (AgentActivityStatus.Loading) {
+            <div class="flex justify-center p-4">
+                <ui-loader [size]="32" [ariaLabel]="'UI.LOADING' | translate" />
+            </div>
+        }
+        @case (AgentActivityStatus.Failed) {
+            <ui-empty icon="alert-triangle" role="alert">
+                {{ 'AGENT_OPS.ACTIVITY.LOAD_FAILED' | translate }}
+                <ui-button
+                    uiEmptyAction
+                    class="activity__button"
+                    [label]="'AGENT_OPS.RETRY' | translate"
+                    severity="secondary"
+                    size="small"
+                    data-testid="activity-retry"
+                    (click)="store.load()"
+                />
+            </ui-empty>
+        }
+        @case (AgentActivityStatus.Ready) {
+            @if (rows().length === 0) {
+                <ui-empty icon="activity">{{ 'AGENT_OPS.ACTIVITY.EMPTY' | translate }}</ui-empty>
+            }
+            <ul class="activity__rows">
+                @for (row of rows(); track row.idEvent) {
+                    <li class="activity__row" data-testid="activity-row">
+                        <div aria-hidden="true">
+                            <app-avatar
+                                [name]="row.agent"
+                                [bgColor]="row.avatarColor"
+                                [manualInitials]="row.avatarInitials"
+                                [height]="1.375"
+                                [width]="1.375"
+                                [radius]="0.6875"
+                            />
+                        </div>
+                        <div class="activity__heading">
+                            <span class="activity__agent">{{ row.agent }}</span>
+                            <time class="activity__time" [attr.datetime]="row.createdAt">
+                                {{ row.time }}
+                            </time>
+                        </div>
+                        <div [class]="'activity__text activity__text--' + row.tone">
+                            <tabler-icon
+                                class="activity__icon"
+                                [icon]="row.icon"
+                                [size]="16"
+                                aria-hidden="true"
+                            />
+                            <span class="activity__what">{{ row.text }}</span>
+                        </div>
+                        <div class="activity__subject">
+                            @if (row.link) {
+                                <a [routerLink]="row.link" [title]="row.title">
+                                    @if (row.number !== null) {
+                                        <b>#{{ row.number }}</b>
+                                    }
+                                    {{ row.title }}
+                                </a>
+                            }
+                            @if (row.project) {
+                                <span class="activity__project">{{ row.project }}</span>
+                            }
+                        </div>
+                    </li>
+                }
+            </ul>
+            @if (store.hasMore()) {
+                <div class="activity__more">
+                    @if (store.isMoreFailed()) {
+                        <span role="alert">
+                            {{ 'AGENT_OPS.ACTIVITY.MORE_FAILED' | translate }}
+                        </span>
+                    }
+                    <ui-button
+                        class="activity__button"
+                        [label]="
+                            (store.isMoreFailed()
+                                ? 'AGENT_OPS.RETRY'
+                                : 'AGENT_OPS.ACTIVITY.LOAD_MORE'
+                            ) | translate
+                        "
+                        severity="secondary"
+                        size="small"
+                        [loading]="store.isLoadingMore()"
+                        data-testid="activity-more"
+                        (click)="store.loadMore()"
+                    />
+                </div>
+            }
+        }
+    }
+</div>
+
+<ng-template #option let-agent>
+    <div class="activity__option">
+        @if (agent.id === null) {
+            <span class="activity__option-all" aria-hidden="true">
+                <tabler-icon icon="robot" [size]="18" />
+            </span>
+        } @else {
+            <div aria-hidden="true">
+                <app-avatar
+                    [name]="agent.name"
+                    [bgColor]="agent.avatarColor"
+                    [manualInitials]="agent.avatarInitials"
+                    [height]="1.5"
+                    [width]="1.5"
+                    [radius]="0.75"
+                />
+            </div>
+        }
+        <span class="activity__option-name">{{ agent.name }}</span>
+    </div>
+</ng-template>

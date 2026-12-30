@@ -221,13 +221,13 @@ func (c *runCommon) finishTask(ctx context.Context, run *model.AgentRun, task *m
 		if isReconcile && !constants.TerminalPhases[nextPhase] {
 			// Move a crash-orphaned run out of `failed` back into the pipeline, clearing the stale
 			// failure stamp. A concurrent Restart/Continue mismatches the CAS: superseded no-op.
-			if _, err := c.runRepo.ReconcileToPhase(ctx, run.IdRun, run.Phase, nextPhase, constants.ActorTypeAgent, "complete_stage:reconcile:"+body.Outcome); err != nil {
+			if _, err := c.runRepo.ReconcileToPhase(ctx, run.IdRun, run.Phase, nextPhase, constants.ActorTypeAgent, constants.RunEventCompleteStagePrefix+"reconcile:"+body.Outcome); err != nil {
 				if errors.Is(err, repository.ErrPhaseMismatch) {
 					return model.CompleteStageRes{}, errReconcileSuperseded
 				}
 				return model.CompleteStageRes{}, fmt.Errorf("reconcile phase transition: %w", err)
 			}
-		} else if _, err := c.runRepo.TransitionPhase(ctx, run.IdRun, run.Phase, nextPhase, constants.ActorTypeAgent, nil, "complete_stage:"+body.Outcome); err != nil {
+		} else if _, err := c.runRepo.TransitionPhase(ctx, run.IdRun, run.Phase, nextPhase, constants.ActorTypeAgent, nil, constants.RunEventCompleteStagePrefix+body.Outcome); err != nil {
 			log.Debug().Err(err).Int64("idRun", run.IdRun).Str("toPhase", nextPhase).Msg("phase transition tolerated")
 		}
 	}

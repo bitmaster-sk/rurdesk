@@ -319,7 +319,7 @@ func seedUser(t testing.TB, app *issue.Application) {
 
 // createUserAsAdmin creates a human user via the admin endpoint and returns a login token
 // for that user. body is the AdminCreateUserReq JSON (must include email+password).
-func createUserAsAdmin(t *testing.T, app *issue.Application, adminToken, body string) string {
+func createUserAsAdmin(t testing.TB, app *issue.Application, adminToken, body string) string {
 	res := Request(t, app, "POST", "/api/private/admin/user", body, adminToken)
 	require.Contains(t, []int{http.StatusOK, http.StatusConflict}, res.StatusCode)
 

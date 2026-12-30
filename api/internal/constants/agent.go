@@ -67,6 +67,31 @@ const (
 
 const RunEventModelFallback = "model_fallback"
 
+// Reasons of run events that tell apart phase changes with the same phases.
+const (
+	RunEventPrOpened            = "PR opened"
+	RunEventFeedbackSent        = "feedback_sent"
+	RunEventCompleteStagePrefix = "complete_stage:"
+)
+
+const (
+	AgentActivityStarted         = "started"
+	AgentActivityStageCompleted  = "stage_completed"
+	AgentActivityWaitingAnswer   = "waiting_answer"
+	AgentActivityWaitingApproval = "waiting_approval"
+	AgentActivityApproved        = "approved"
+	AgentActivityFeedbackSent    = "feedback_sent"
+	AgentActivityQueued          = "queued"
+	AgentActivityResumed         = "resumed"
+	AgentActivityPrReady         = "pr_ready"
+	AgentActivityPrMerged        = "pr_merged"
+	AgentActivityPrClosed        = "pr_closed"
+	AgentActivityDone            = "done"
+	AgentActivityFailed          = "failed"
+	AgentActivityCancelled       = "cancelled"
+	AgentActivityOther           = "other"
+)
+
 const MaxAgentTurns = 10000
 
 const (
