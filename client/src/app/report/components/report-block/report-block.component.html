@@ -1,5 +1,10 @@
-@if (view().title) {
-    <h2 class="report-block__title">{{ view().title }}</h2>
+@if (view().title || hasTools()) {
+    <div class="report-block__head">
+        @if (view().title) {
+            <h2 class="report-block__title">{{ view().title }}</h2>
+        }
+        <ng-content />
+    </div>
 }
 @let body = view().body;
 @switch (body.kind) {
@@ -44,8 +49,11 @@
     }
     @case ('empty') {
         <div class="ui-color-text-muted" data-testid="report-no-data">
-            {{ 'REPORT.BLOCK.NO_DATA' | translate }}
+            {{ body.text ?? ('REPORT.BLOCK.NO_DATA' | translate) }}
         </div>
+    }
+    @case ('loading') {
+        <ui-loader [size]="24" [ariaLabel]="'UI.LOADING' | translate" />
     }
     @case ('error') {
         <ui-message severity="danger">{{ body.text }}</ui-message>

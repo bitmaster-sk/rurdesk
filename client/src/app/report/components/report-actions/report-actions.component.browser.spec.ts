@@ -3,6 +3,7 @@ import { TestBed } from '@angular/core/testing';
 import { ReactiveFormsModule } from '@angular/forms';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import {
+    IconCopy,
     IconDeviceFloppy,
     IconDotsVertical,
     IconPencil,
@@ -13,7 +14,7 @@ import {
     TablerIconComponent,
     provideTablerIcons
 } from '@tabler/icons-angular';
-import { of } from 'rxjs';
+import { Subject, of } from 'rxjs';
 import { AuthStore } from 'src/app/auth/store/auth.store';
 import { AclStore } from 'src/app/project/store/acl.store';
 import { UiModule } from 'src/app/ui/ui.module';
@@ -31,11 +32,13 @@ const OTHER = 2;
 describe('ReportActionsComponent', () => {
     const user = signal({ idUser: AUTHOR });
     const canUpdateProject = signal(false);
+    const canCreateReport = signal(true);
     const api = { update$: vi.fn(), delete$: vi.fn() };
 
     beforeEach(async () => {
         user.set({ idUser: AUTHOR });
         canUpdateProject.set(false);
+        canCreateReport.set(true);
         vi.resetAllMocks();
         api.update$.mockImplementation((_: number, change: UpdateReportReq) =>
             of(ReportFixture.report(change))
@@ -51,6 +54,7 @@ describe('ReportActionsComponent', () => {
             declarations: [ReportActionsComponent],
             providers: [
                 provideTablerIcons({
+                    IconCopy,
                     IconDeviceFloppy,
                     IconDotsVertical,
                     IconPencil,
@@ -60,7 +64,7 @@ describe('ReportActionsComponent', () => {
                     IconX
                 }),
                 { provide: AuthStore, useValue: { user } },
-                { provide: AclStore, useValue: { canUpdateProject } },
+                { provide: AclStore, useValue: { canUpdateProject, canCreateReport } },
                 { provide: ReportApi, useValue: api }
             ]
         }).compileComponents();
@@ -81,6 +85,8 @@ describe('ReportActionsComponent', () => {
         fixture.componentInstance.changed.subscribe(changed => events.push(changed));
         fixture.componentInstance.left.subscribe(() => events.push('left'));
         fixture.componentInstance.filtersSaved.subscribe(() => events.push('filters'));
+        fixture.componentInstance.editRequested.subscribe(() => events.push('edit'));
+        fixture.componentInstance.copyRequested.subscribe(() => events.push('copy'));
         fixture.detectChanges();
         const find = (id: string) =>
             document.querySelector<HTMLElement>(`[data-testid="${id}"]`) ?? null;
@@ -113,6 +119,7 @@ describe('ReportActionsComponent', () => {
         expect(menu().map(item => item.textContent.trim())).toEqual([
             'Rename',
             'Share with the project',
+            'Save as a copy',
             'Delete'
         ]);
         print.mockRestore();
@@ -122,12 +129,49 @@ describe('ReportActionsComponent', () => {
         expect(render({}, false).find('report-save-filters')).toBeNull();
     });
 
-    it('shows a member only the print of the report of somebody else', () => {
+    it('lets a member only print and copy the report of somebody else', () => {
         user.set({ idUser: OTHER });
-        const { find } = render({ isShared: true });
+        const { find, menu, pick, events, click } = render({ isShared: true });
         expect(find('report-print')).not.toBeNull();
-        expect(find('report-menu')).toBeNull();
+        expect(find('report-edit')).toBeNull();
         expect(find('report-save-filters')).toBeNull();
+        expect(menu().map(item => item.textContent.trim())).toEqual(['Save as a copy']);
+
+        click('report-menu');
+        pick('Save as a copy');
+        expect(events).toEqual(['copy']);
+    });
+
+    it('has no menu for a viewer of the project', () => {
+        user.set({ idUser: OTHER });
+        canCreateReport.set(false);
+        expect(render({ isShared: true }).find('report-menu')).toBeNull();
+    });
+
+    it('starts the edit, but not during another change of the report', () => {
+        const { fixture, click, find, events, pick } = render();
+        const edit = () => find('report-edit')!.querySelector('button')!;
+        click('report-edit');
+        expect(events).toEqual(['edit']);
+
+        fixture.componentRef.setInput('isSavingFilters', true);
+        fixture.detectChanges();
+        expect(edit().disabled).toBe(true);
+        fixture.componentRef.setInput('isSavingFilters', false);
+        fixture.detectChanges();
+
+        api.update$.mockReturnValue(new Subject());
+        pick('Share with the project');
+        expect(edit().disabled).toBe(true);
+    });
+
+    it('changes nothing else while the edit is starting', () => {
+        const { fixture, find } = render();
+        fixture.componentRef.setInput('isStartingEdit', true);
+        fixture.detectChanges();
+        for (const id of ['report-save-filters', 'report-menu']) {
+            expect(find(id)!.querySelector('button')!.disabled).toBe(true);
+        }
     });
 
     it('lets an owner manage a shared report', () => {

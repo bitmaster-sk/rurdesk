@@ -1,4 +1,4 @@
-<div class="report-page flex flex-col gap-4 p-4" data-testid="report-page">
+<div class="report-page" data-testid="report-page">
     @if (store.isMissing()) {
     <ui-empty
         icon="report-off"
@@ -11,81 +11,273 @@
         </a>
     </ui-empty>
     } @else if (store.hasLoadFailed()) {
-    <ng-container
-        [ngTemplateOutlet]="failure"
-        [ngTemplateOutletContext]="{ key: 'REPORT.LOAD_FAILED', isRejected: false }"
-    />
-    } @else if (store.report(); as report) {
-    <header class="flex flex-wrap items-start justify-between gap-3">
-        <div class="min-w-0">
-            <a
-                class="report-screen report-page__back"
-                data-testid="report-back"
-                [routerLink]="['/project', idProject(), 'report']"
-            >
-                <tabler-icon icon="arrow-left" [size]="16" />
-                {{ 'REPORT.BACK' | translate }}
-            </a>
-            <h1 class="report-page__name" data-testid="report-name">{{ report.name }}</h1>
-            @if (report.description) {
-            <p class="m-0 whitespace-pre-line ui-color-text-muted">{{ report.description }}</p>
+    <div class="p-4">
+        <ng-container
+            [ngTemplateOutlet]="failure"
+            [ngTemplateOutletContext]="{ key: 'REPORT.LOAD_FAILED', isRejected: false }"
+        />
+    </div>
+    } @else if (store.report(); as report) { @if (store.definition(); as definition) {
+    <header class="report-page__bar" data-testid="report-header">
+        <a
+            class="report-screen report-page__back"
+            data-testid="report-back"
+            [routerLink]="['/project', idProject(), 'report']"
+        >
+            <tabler-icon icon="arrow-left" [size]="16" />
+            {{ 'REPORT.BACK' | translate }}
+        </a>
+        <div class="report-page__title">
+            <h1 class="report-page__name text-lg font-semibold" data-testid="report-name">
+                {{ report.name }}
+            </h1>
+            @if (store.isChanged()) {
+            <ui-badge
+                class="report-screen"
+                data-testid="report-unsaved"
+                severity="warn"
+                [value]="'REPORT.EDIT.UNSAVED' | translate"
+            />
             }
         </div>
+        @if (store.isEditing()) {
+        <div class="report-screen flex flex-wrap items-center gap-2" data-testid="report-edit-bar">
+            <ui-button
+                data-testid="report-add-block"
+                size="small"
+                severity="secondary"
+                variant="outlined"
+                [label]="'REPORT.EDIT.ADD_BLOCK' | translate"
+                [disabled]="isFull() || store.isSaving()"
+                (click)="onAddBlock()"
+            >
+                <tabler-icon icon="plus" [size]="16" />
+            </ui-button>
+            <ui-button
+                data-testid="report-edit-filters"
+                size="small"
+                severity="secondary"
+                variant="outlined"
+                [label]="'REPORT.EDIT.FILTERS' | translate"
+                [disabled]="store.isSaving()"
+                (click)="dialog.set({ kind: 'filters' })"
+            >
+                <tabler-icon icon="filter" [size]="16" />
+            </ui-button>
+            <ui-button
+                data-testid="report-cancel"
+                size="small"
+                severity="secondary"
+                variant="text"
+                [label]="'CANCEL' | translate"
+                [disabled]="store.isSaving()"
+                (click)="onCancelEdit()"
+            />
+            <ui-button
+                data-testid="report-save"
+                size="small"
+                [label]="'REPORT.EDIT.SAVE' | translate"
+                [loading]="store.isSaving()"
+                [disabled]="!store.isChanged()"
+                (click)="onSaveEdit()"
+            />
+        </div>
+        } @else {
         <app-report-actions
             class="report-screen"
             [report]="report"
             [hasChosen]="store.hasChosen()"
             [isSavingFilters]="isSavingFilters()"
+            [isStartingEdit]="store.isStartingEdit()"
             (changed)="onChanged($event)"
             (left)="onLeft()"
             (filtersSaved)="onSaveFilters()"
+            (editRequested)="onEdit()"
+            (copyRequested)="dialog.set({ kind: 'copy' })"
         />
-    </header>
-
-    @if (report.definition.filters.length > 0) {
-    <app-report-filter-bar
-        class="report-screen"
-        [definition]="report.definition"
-        [values]="values()"
-        [options]="store.options()"
-        [haveOptionsFailed]="store.haveOptionsFailed()"
-        (changed)="onFilter($event)"
-        (optionsRetried)="store.loadOptions()"
-    />
-    <dl class="report-page__summary" data-testid="report-print-summary">
-        @for (filter of summary(); track $index) {
-        <div>
-            <dt>{{ filter.label }}:</dt>
-            <dd>{{ filter.text }}</dd>
-        </div>
         }
-    </dl>
-    } @if (store.queryError(); as error) {
-    <ng-container [ngTemplateOutlet]="failure" [ngTemplateOutletContext]="error" />
-    } @if (blocks(); as blocks) {
-    <div
-        class="report-page__grid"
-        data-testid="report-grid"
-        [class.report-page__grid--stale]="store.isLoading() || store.queryError()"
-        [attr.aria-busy]="store.isLoading()"
-    >
-        @for (block of blocks; track block.id) {
-        <app-report-block
-            data-testid="report-block"
-            [attr.data-block]="block.id"
-            [style.--report-width]="block.width"
-            [view]="block"
+    </header>
+    <div class="report-page__content">
+        @if (report.description) {
+        <p class="m-0 whitespace-pre-line ui-color-text-muted">{{ report.description }}</p>
+        } @if (store.hasEditFailed()) {
+        <div class="report-screen flex flex-wrap items-center gap-3">
+            <ui-message severity="danger">
+                {{ 'REPORT.EDIT.CATALOG_FAILED' | translate }}
+            </ui-message>
+            <ui-button
+                data-testid="report-edit-retry"
+                size="small"
+                severity="secondary"
+                [label]="'REPORT.TRY_AGAIN' | translate"
+                [disabled]="isWriting()"
+                (click)="onEdit()"
+            />
+        </div>
+        } @if (store.isEditing() && isFull()) {
+        <p class="report-screen m-0 text-sm ui-color-text-muted">
+            {{ 'REPORT.EDIT.ADD_BLOCK_LIMIT' | translate: { count: store.catalog()?.limits?.blocks }
+            }}
+        </p>
+        } @if (definition.filters.length > 0) {
+        <app-report-filter-bar
+            class="report-screen"
+            [definition]="definition"
+            [values]="values()"
+            [options]="store.options()"
+            [haveOptionsFailed]="store.haveOptionsFailed()"
+            (changed)="onFilter($event)"
+            (optionsRetried)="store.loadOptions()"
         />
+        <dl class="report-page__summary" data-testid="report-print-summary">
+            @for (filter of summary(); track $index) {
+            <div>
+                <dt>{{ filter.label }}:</dt>
+                <dd>{{ filter.text }}</dd>
+            </div>
+            }
+        </dl>
+        } @if (store.queryError(); as error) {
+        <ng-container [ngTemplateOutlet]="failure" [ngTemplateOutletContext]="error" />
+        } @if (definition.blocks.length === 0) {
+        <ui-empty
+            icon="report-analytics"
+            data-testid="report-no-blocks"
+            [title]="'REPORT.NO_BLOCKS_TITLE' | translate"
+        >
+            {{ 'REPORT.NO_BLOCKS' | translate }} @if (store.isEditing()) {
+            <ui-button
+                uiEmptyAction
+                data-testid="report-empty-add"
+                size="small"
+                [label]="'REPORT.EDIT.ADD_BLOCK' | translate"
+                [disabled]="store.isSaving()"
+                (click)="onAddBlock()"
+            />
+            } @else if (canEdit()) {
+            <ui-button
+                uiEmptyAction
+                data-testid="report-empty-edit"
+                size="small"
+                [label]="'REPORT.EDIT.START' | translate"
+                [loading]="store.isStartingEdit()"
+                [disabled]="isWriting()"
+                (click)="onEdit()"
+            />
+            }
+        </ui-empty>
+        } @else if (blocks(); as blocks) {
+        <div
+            class="report-page__grid"
+            cdkDropList
+            cdkDropListOrientation="mixed"
+            [cdkDropListDisabled]="!canDrag()"
+            (cdkDropListDropped)="onDrop($event)"
+            data-testid="report-grid"
+            [class.report-page__grid--stale]="store.isLoading() || store.queryError()"
+            [attr.aria-busy]="store.isLoading()"
+        >
+            @for (block of blocks; track block.id) {
+            <app-report-block
+                cdkDrag
+                data-testid="report-block"
+                [attr.data-block]="block.id"
+                [style.--report-width]="block.width"
+                [view]="block"
+                [hasTools]="store.isEditing()"
+            >
+                @if (store.isEditing()) {
+                <app-report-block-toolbar
+                    class="report-screen"
+                    [name]="block.title"
+                    [width]="block.width"
+                    [widths]="store.catalog()?.widths ?? []"
+                    [isFirst]="$first"
+                    [isLast]="$last"
+                    [canDrag]="canDrag()"
+                    [isDisabled]="store.isSaving()"
+                    (edited)="onEditBlock(block.id)"
+                    (moved)="onMoveBlock($index, $index + $event)"
+                    (resized)="onResizeBlock(block.id, $event)"
+                    (deleted)="onDeleteBlock(block.id)"
+                />
+                }
+            </app-report-block>
+            }
+        </div>
+        } @else if (store.isLoading()) {
+        <ui-loader [size]="32" [ariaLabel]="'UI.LOADING' | translate" />
+        } @if (store.data(); as data) {
+        <p class="m-0 text-sm ui-color-text-muted" data-testid="report-loaded-at">
+            {{ 'REPORT.LOADED_AT' | translate: { time: data.loadedAt | date: 'medium' } }}
+        </p>
         }
     </div>
-    } @else if (store.isLoading()) {
-    <ui-loader [size]="32" [ariaLabel]="'UI.LOADING' | translate" />
-    } @if (store.data(); as data) {
-    <p class="m-0 text-sm ui-color-text-muted" data-testid="report-loaded-at">
-        {{ 'REPORT.LOADED_AT' | translate: { time: data.loadedAt | date: 'medium' } }}
-    </p>
+    @if (dialog(); as open) { @switch (open.kind) { @case ('block') { @if (store.catalog(); as
+    catalog) {
+    <app-report-block-dialog
+        [block]="open.block"
+        [isNew]="open.isNew"
+        [idReport]="report.idReport"
+        [definition]="definition"
+        [chosen]="store.chosen()"
+        [catalog]="catalog"
+        [options]="store.options()"
+        [haveOptionsFailed]="store.haveOptionsFailed()"
+        (applied)="onBlockApplied($event)"
+        (closed)="onDialogClosed()"
+        (optionsRetried)="store.loadOptions()"
+    />
+    } } @case ('filters') { @if (store.catalog(); as catalog) {
+    <app-report-filters-dialog
+        [definition]="definition"
+        [catalog]="catalog"
+        [options]="store.options()"
+        [haveOptionsFailed]="store.haveOptionsFailed()"
+        (applied)="onFiltersApplied($event)"
+        (closed)="onDialogClosed()"
+        (optionsRetried)="store.loadOptions()"
+    />
+    } } @case ('conflict') {
+    <app-report-conflict-dialog
+        [isGone]="open.isGone"
+        [canCopy]="acl.canCreateReport()"
+        (overwritten)="onOverwrite()"
+        (copied)="dialog.set({ kind: 'copy' })"
+        (closed)="onDialogClosed()"
+    />
+    } @case ('copy') {
+    <app-report-copy-dialog
+        [report]="report"
+        [definition]="definition"
+        (copied)="onCopied($event)"
+        (closed)="onDialogClosed()"
+    />
+    } } }
+    <ui-dialog
+        width="28rem"
+        [visible]="isLeaveOpen()"
+        [header]="'REPORT.LEAVE.TITLE' | translate"
+        [closable]="false"
+    >
+        <p class="m-0">{{ 'REPORT.LEAVE.TEXT' | translate }}</p>
+        <ng-template #footer>
+            <ui-button
+                data-testid="report-leave-discard"
+                variant="text"
+                severity="danger"
+                [label]="'REPORT.LEAVE.DISCARD' | translate"
+                (click)="onLeaveDecided(true)"
+            />
+            <ui-button
+                data-testid="report-leave-stay"
+                [label]="'REPORT.LEAVE.STAY' | translate"
+                (click)="onLeaveDecided(false)"
+            />
+        </ng-template>
+    </ui-dialog>
     } } @else {
-    <ui-loader [size]="32" [ariaLabel]="'UI.LOADING' | translate" />
+    <ui-loader class="p-4" [size]="32" [ariaLabel]="'UI.LOADING' | translate" />
     }
 </div>
 

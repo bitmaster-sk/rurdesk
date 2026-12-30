@@ -1,0 +1,149 @@
+<ui-dialog
+    width="48rem"
+    [visible]="true"
+    [header]="'REPORT.FILTER_FORM.TITLE' | translate"
+    (hide)="closed.emit()"
+>
+    <div class="flex flex-col gap-4">
+        <p class="m-0 text-sm ui-color-text-muted">
+            {{ 'REPORT.FILTER_FORM.HINT' | translate }}
+        </p>
+        @for (row of rows(); track row.filter.id; let rowIndex = $index) {
+            <section
+                class="border-bottom flex flex-col gap-3 pb-4"
+                data-testid="report-filter-row"
+                [attr.aria-label]="row.name"
+            >
+                <div class="flex items-center gap-1">
+                    <h3 class="m-0 flex-1 text-base font-semibold">{{ row.name }}</h3>
+                    <ui-button
+                        data-testid="report-filter-up"
+                        size="small"
+                        severity="secondary"
+                        variant="text"
+                        [isIconOnly]="true"
+                        [disabled]="$first"
+                        [ariaLabel]="'REPORT.EDIT.MOVE_UP' | translate"
+                        (click)="onMove($index, -1)"
+                    >
+                        <tabler-icon icon="arrow-up" [size]="16" />
+                    </ui-button>
+                    <ui-button
+                        data-testid="report-filter-down"
+                        size="small"
+                        severity="secondary"
+                        variant="text"
+                        [isIconOnly]="true"
+                        [disabled]="$last"
+                        [ariaLabel]="'REPORT.EDIT.MOVE_DOWN' | translate"
+                        (click)="onMove($index, 1)"
+                    >
+                        <tabler-icon icon="arrow-down" [size]="16" />
+                    </ui-button>
+                    <ui-button
+                        data-testid="report-filter-delete"
+                        size="small"
+                        severity="secondary"
+                        variant="text"
+                        [isIconOnly]="true"
+                        [ariaLabel]="'REPORT.EDIT.DELETE' | translate"
+                        (click)="onDelete(row.filter.id)"
+                    >
+                        <tabler-icon icon="trash" [size]="16" />
+                    </ui-button>
+                </div>
+                <div class="grid gap-3 sm:grid-cols-3">
+                    @for (target of row.targets; track target.entity) {
+                        <div class="ui-field mb-0!">
+                            <label [for]="'report-filter-' + target.entity + '-' + rowIndex">
+                                {{ 'REPORT.ENTITY.' + target.entity | translate }}
+                            </label>
+                            <ui-select
+                                optionLabel="label"
+                                optionValue="value"
+                                [inputId]="'report-filter-' + target.entity + '-' + rowIndex"
+                                [options]="target.choices"
+                                [ngModel]="target.field"
+                                (ngModelChange)="onTarget(row.filter.id, target.entity, $event)"
+                            />
+                        </div>
+                    }
+                    @if (row.kind; as kind) {
+                        <div class="ui-field mb-0!">
+                            <label [for]="'report-filter-default-' + rowIndex">
+                                {{ 'REPORT.FILTER_FORM.DEFAULT' | translate }}
+                            </label>
+                            <app-report-value-input
+                                [inputId]="'report-filter-default-' + rowIndex"
+                                [kind]="kind"
+                                [source]="row.source"
+                                [value]="row.filter.default ?? null"
+                                [isNullable]="row.isNullable"
+                                [options]="options()"
+                                [placeholder]="'REPORT.FILTER.ANY' | translate"
+                                (changed)="onDefault(row.filter.id, $event)"
+                            />
+                        </div>
+                    }
+                </div>
+                @if (row.error; as error) {
+                    <small class="ui-field-hint--error">
+                        {{
+                            'REPORT.FILTER_FORM.' + error
+                                | translate: { count: catalog().limits.values }
+                        }}
+                    </small>
+                }
+            </section>
+        } @empty {
+            <p class="m-0">{{ 'REPORT.FILTER_FORM.EMPTY' | translate }}</p>
+        }
+        @if (haveOptionsFailed()) {
+            <div class="flex flex-wrap items-center gap-2 text-sm" role="status">
+                {{ 'REPORT.EDIT.OPTIONS_FAILED' | translate }}
+                <ui-button
+                    size="small"
+                    severity="secondary"
+                    variant="text"
+                    [label]="'REPORT.TRY_AGAIN' | translate"
+                    (click)="optionsRetried.emit()"
+                />
+            </div>
+        }
+        <div class="flex flex-wrap items-center gap-3">
+            <ui-button
+                data-testid="report-filter-add"
+                size="small"
+                severity="secondary"
+                [label]="'REPORT.FILTER_FORM.ADD' | translate"
+                [disabled]="isFull()"
+                (click)="filterMenu.toggle($event)"
+            >
+                <tabler-icon icon="plus" [size]="16" />
+            </ui-button>
+            <ui-menu #filterMenu [model]="newFilters()" />
+            @if (isFull()) {
+                <span class="text-sm ui-color-text-muted">
+                    {{
+                        'REPORT.FILTER_FORM.LIMIT' | translate: { count: catalog().limits.filters }
+                    }}
+                </span>
+            }
+        </div>
+    </div>
+    <ng-template #footer>
+        <ui-button
+            data-testid="report-filters-cancel"
+            severity="secondary"
+            variant="text"
+            [label]="'CANCEL' | translate"
+            (click)="closed.emit()"
+        />
+        <ui-button
+            data-testid="report-filters-apply"
+            [label]="'REPORT.EDIT.APPLY' | translate"
+            [disabled]="!isValid()"
+            (click)="onApply()"
+        />
+    </ng-template>
+</ui-dialog>

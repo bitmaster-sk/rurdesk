@@ -12,7 +12,11 @@ const TRACKED_TIME: ReportQuery = { entity: 'track', measure: { op: 'sum', field
 const ANY_PERIOD: ReportBlock['filters'] = { period: null };
 
 export abstract class ReportStarterConverter {
-    /** The content every new report starts with. */
+    public static toEmpty(): ReportDefinition {
+        return { v: VERSION, filters: [], blocks: [] };
+    }
+
+    /** Common numbers and charts to start a report with. */
     public static toDefinition(translate: (key: string) => string): ReportDefinition {
         const title = (key: string): string => translate(`REPORT.STARTER.${key}`);
         return {

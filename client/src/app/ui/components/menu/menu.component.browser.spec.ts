@@ -475,4 +475,23 @@ describe('UiMenuComponent (browser)', () => {
             expect(sheetBackdrop()).toBeNull();
         });
     });
+
+    it('shows a disabled item that neither runs nor takes the focus', async () => {
+        let last = '';
+        await open(host => {
+            host.model = [
+                { label: 'First', isDisabled: true, command: () => (last = 'First') },
+                { label: 'Second', command: () => (last = 'Second') }
+            ];
+        });
+        await Promise.resolve();
+        const [first, second] = items();
+        expect((first as HTMLButtonElement).disabled).toBe(true);
+        expect(document.activeElement).toBe(second);
+
+        first.click();
+        expect(last).toBe('');
+        key('ArrowDown');
+        expect(document.activeElement).toBe(second);
+    });
 });

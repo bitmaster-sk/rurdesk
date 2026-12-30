@@ -41,6 +41,12 @@ describe('ReportBlockComponent', () => {
         );
     });
 
+    it('tells data on their way from data that never came', () => {
+        expect(render({ kind: 'loading' }).querySelector('ui-loader')).not.toBeNull();
+        expect(render({ kind: 'empty', text: 'No data yet' }).textContent).toContain('No data yet');
+        expect(render({ kind: 'empty' }).textContent).toContain(en.REPORT.BLOCK.NO_DATA);
+    });
+
     it.each(['pie', 'bar', 'line'] as const)('draws a %s', async type => {
         const element = render({
             kind: 'chart',

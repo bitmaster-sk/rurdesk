@@ -129,6 +129,11 @@ describe('ReportFilterBarComponent', () => {
         expect(toggle !== null).toBe(isOffered);
     });
 
+    it('turns off a filter whose own values did not load', async () => {
+        const { trigger } = await render({ options: { sprints: [{ name: 'Sprint 1' }] } });
+        expect(trigger('people').getAttribute('aria-disabled')).toBe('true');
+    });
+
     it('turns off only the filters whose values did not load', async () => {
         const { element, retries, trigger } = await render({
             options: null,

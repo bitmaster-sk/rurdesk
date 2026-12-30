@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { ActivatedRoute } from '@angular/router';
 import { AclStore } from 'src/app/project/store/acl.store';
+import { UiMenuItem } from 'src/app/ui/components/menu/menu-item.model';
 import { ReportApi } from '../../api/report.api.service';
 import { ReportSummary } from '../../model/report.model';
 import { ReportCreateService } from '../../service/report-create.service';
@@ -24,6 +25,19 @@ export class ReportListPage {
     protected readonly hasFailed = signal(false);
     protected readonly isCreating = this.creator.isBusy;
 
+    protected readonly newReports: UiMenuItem[] = [
+        {
+            labelKey: 'REPORT.NEW_EMPTY',
+            icon: 'plus',
+            command: () => this.creator.create(this.idProject, 'empty')
+        },
+        {
+            labelKey: 'REPORT.NEW_STARTER',
+            icon: 'report-analytics',
+            command: () => this.creator.create(this.idProject, 'starter')
+        }
+    ];
+
     public constructor() {
         this.load();
     }
@@ -34,9 +48,5 @@ export class ReportListPage {
             next: reports => this.reports.set(reports),
             error: () => this.hasFailed.set(true)
         });
-    }
-
-    protected onCreate(): void {
-        this.creator.create(this.idProject);
     }
 }

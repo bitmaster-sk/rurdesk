@@ -1,0 +1,21 @@
+// The handle stands before the title of the block and the buttons after it. Negative margins
+// keep the row as high as the title alone.
+:host {
+    display: contents;
+}
+
+.report-block-toolbar__handle {
+    display: inline-flex;
+    order: -1;
+    margin: -0.375rem 0 -0.375rem -0.25rem;
+    padding: 0.375rem 0;
+    color: var(--ui-color-text-muted);
+    cursor: grab;
+}
+
+.report-block-toolbar__buttons {
+    display: inline-flex;
+    flex-shrink: 0;
+    order: 1;
+    margin: -0.375rem -0.375rem -0.375rem auto;
+}

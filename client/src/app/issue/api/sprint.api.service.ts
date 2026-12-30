@@ -1,4 +1,4 @@
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpContext } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 import { Sprint } from '../model/sprint.model';
@@ -10,8 +10,8 @@ import { SprintVelocity } from '../model/sprint-velocity.model';
 export class SprintApi {
     private readonly http = inject(HttpClient);
 
-    public loadByProject$(idProject: number): Observable<Sprint[]> {
-        return this.http.get<Sprint[]>(`/api/private/project/${idProject}/sprint`);
+    public loadByProject$(idProject: number, context?: HttpContext): Observable<Sprint[]> {
+        return this.http.get<Sprint[]>(`/api/private/project/${idProject}/sprint`, { context });
     }
 
     public insert$(idProject: number, body: Partial<Sprint>): Observable<Sprint> {

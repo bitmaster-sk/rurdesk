@@ -131,6 +131,14 @@ async function gotoApp(page, url) {
         throw new Error(`redirected to /login at ${url} — session lost`);
 }
 
+// opens the first report of the project for changes; a page is left without saving
+async function openReportEditor(page) {
+    await gotoApp(page, `${BASE}/project/${PROJECT}/report`);
+    await page.getByTestId("report-open").first().click();
+    await page.getByTestId("report-edit").click();
+    await page.getByTestId("report-edit-bar").waitFor({ timeout: 15000 });
+}
+
 async function settle(page, ms = SETTLE) {
     await page.waitForTimeout(ms);
 }
@@ -1605,6 +1613,38 @@ const SHOTS = [
             await page.locator(".wiki-article").first().waitFor({ timeout: 15000 });
             await settle(page);
             await shoot(page, "release-notes.png");
+        },
+    },
+
+    {
+        id: "report-editor",
+        file: "report-editor.png",
+        kind: "png",
+        desc: "Report opened for changes (needs a report of the user in the project, nothing saved)",
+        run: async (page) => {
+            await openReportEditor(page);
+            await page.getByTestId("report-block-menu").first().click();
+            await page.getByRole("menuitem", { name: "Move later" }).click();
+            await settle(page);
+            await shoot(page, "report-editor.png");
+        },
+    },
+
+    {
+        id: "report-block-dialog",
+        file: "report-block-dialog.png",
+        kind: "png",
+        desc: "Dialog of a new report block with its preview (nothing saved)",
+        run: async (page) => {
+            await openReportEditor(page);
+            await page.getByTestId("report-add-block").click();
+            await page.locator("#report-block-title").fill("Tasks by status");
+            await page
+                .getByTestId("report-block-preview")
+                .locator("canvas")
+                .waitFor({ timeout: 15000 });
+            await settle(page);
+            await shoot(page, "report-block-dialog.png");
         },
     },
 

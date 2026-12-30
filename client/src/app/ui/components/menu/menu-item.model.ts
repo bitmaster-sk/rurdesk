@@ -35,4 +35,6 @@ export interface UiMenuItem {
     /** One of several options: present makes the row a `menuitemradio`, `true` marks it chosen.
      *  Only for `command` items. */
     isChecked?: boolean;
+    /** Shown, but neither runs nor takes the focus. Only for `command` items. */
+    isDisabled?: boolean;
 }

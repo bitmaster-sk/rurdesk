@@ -3,7 +3,7 @@ import { Router } from '@angular/router';
 import { Command, CommandContext, CommandProvider } from 'src/app/core/command/command.model';
 import { AclStore } from 'src/app/project/store/acl.store';
 import { I18nService } from 'src/app/shared/i18n/i18n.service';
-import { ReportCreateService } from '../service/report-create.service';
+import { ReportContent, ReportCreateService } from '../service/report-create.service';
 
 @Injectable({ providedIn: 'root' })
 export class ReportCommandProvider implements CommandProvider {
@@ -29,15 +29,19 @@ export class ReportCommandProvider implements CommandProvider {
             }
         ];
         if (this.acl.canCreateReport()) {
-            commands.push({
-                id: 'report.new',
-                title: this.i18n.instant('REPORT.COMMAND.NEW'),
+            const create = (id: string, key: string, content: ReportContent): Command => ({
+                id,
+                title: this.i18n.instant(`REPORT.COMMAND.${key}`),
                 group,
                 icon: 'report-analytics',
                 keywords: 'report create chart statistics',
                 modes: ['all', 'commands'],
-                run: () => this.creator.create(idProject)
+                run: () => this.creator.create(idProject, content)
             });
+            commands.push(
+                create('report.new-empty', 'NEW_EMPTY', 'empty'),
+                create('report.new', 'NEW', 'starter')
+            );
         }
         return commands;
     }

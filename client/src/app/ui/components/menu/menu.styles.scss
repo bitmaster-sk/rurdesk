@@ -74,6 +74,11 @@
         transition: background-color 0.2s;
     }
 
+    &:disabled {
+        opacity: 0.5;
+        pointer-events: none;
+    }
+
     &:hover,
     &:focus-visible {
         background-color: var(--ui-menu-item-hover-bg);

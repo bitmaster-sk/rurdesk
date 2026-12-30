@@ -11,6 +11,7 @@ import {
     ReportFilterValue,
     ReportFilterValues,
     ReportOptionControl,
+    ReportOptionSource,
     ReportOptions,
     ReportPeriod
 } from '../model/report.model';
@@ -94,13 +95,30 @@ export abstract class ReportFilterConverter {
         value: ReportFilterValue | null,
         translate: Translate
     ): ReportFilterChoice[] {
-        const offered = options[filter.control as ReportOptionControl] ?? [];
+        return ReportFilterConverter.toChoices(
+            filter.control as ReportOptionControl,
+            ReportFilterConverter.isNullable(definition, filter),
+            options,
+            value,
+            translate
+        );
+    }
+
+    /** What a source offers, followed by chosen values that are no longer offered. */
+    public static toChoices(
+        source: ReportOptionSource,
+        isNullable: boolean,
+        options: ReportOptions,
+        value: ReportFilterValue | null,
+        translate: Translate
+    ): ReportFilterChoice[] {
+        const offered = options[source] ?? [];
         const choices: ReportFilterChoice[] = offered.map(option => ({
             value: option.idUser ?? option.idProject ?? option.name,
             label: option.name,
             ...(option.color ? { color: option.color } : {})
         }));
-        if (ReportFilterConverter.isNullable(definition, filter)) {
+        if (isNullable) {
             choices.push({ value: null, label: translate('REPORT.VALUE.NONE') });
         }
         const known = new Set(choices.map(choice => choice.value));
@@ -109,7 +127,7 @@ export abstract class ReportFilterConverter {
             if (item === null) {
                 return translate('REPORT.VALUE.NONE');
             }
-            if (filter.control !== 'users') {
+            if (source !== 'users') {
                 return String(item);
             }
             return options.users ? translate('REPORT.VALUE.UNKNOWN_USER') : `#${item}`;
@@ -119,7 +137,7 @@ export abstract class ReportFilterConverter {
 
     /** The usual windows, then the one of the report and the current one. */
     public static toPresets(
-        filter: ReportFilter,
+        filter: Pick<ReportFilter, 'default'>,
         value: ReportFilterValue | null,
         translate: Translate
     ): UiDateRangePreset[] {
@@ -237,7 +255,7 @@ export abstract class ReportFilterConverter {
     }
 
     /** People can be missing only where a task has no assignee. */
-    private static isNullable({ blocks }: ReportDefinition, filter: ReportFilter): boolean {
+    public static isNullable({ blocks }: ReportDefinition, filter: ReportFilter): boolean {
         if (filter.control === 'projects') {
             return false;
         }

@@ -1,0 +1,46 @@
+@switch (kind()) {
+    @case ('period') {
+        <ui-date-range-select
+            [inputId]="inputId()"
+            [presets]="period().presets"
+            [openEndedLabel]="openEndedLabel"
+            [placeholder]="placeholder()"
+            [ngModel]="period().range"
+            (ngModelChange)="onPeriod($event)"
+        />
+    }
+    @case ('flag') {
+        <ui-select
+            optionLabel="label"
+            optionValue="value"
+            [inputId]="inputId()"
+            [options]="flags"
+            [placeholder]="placeholder()"
+            [ngModel]="value()"
+            (ngModelChange)="changed.emit($event)"
+        />
+    }
+    @default {
+        <ui-multiselect
+            optionLabel="label"
+            optionValue="value"
+            [inputId]="inputId()"
+            [options]="list().choices"
+            [showToggleAll]="list().canSelectAll"
+            [disabled]="list().isDisabled"
+            [placeholder]="placeholder()"
+            [ngModel]="list().value"
+            (ngModelChange)="changed.emit($event)"
+        >
+            <ng-template #item let-choice>
+                @if (choice.color) {
+                    <span
+                        class="mr-2 inline-block h-[0.625rem] w-[0.625rem] rounded-full"
+                        [style.background]="choice.color"
+                    ></span>
+                }
+                {{ choice.label }}
+            </ng-template>
+        </ui-multiselect>
+    }
+}

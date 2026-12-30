@@ -28,13 +28,16 @@ describe('ReportCommandProvider', () => {
     const commands = (idProject: number | null) =>
         TestBed.inject(ReportCommandProvider).getCommands({ idProject, issue: null });
 
-    it('opens the reports and creates one for a member', () => {
-        const [open, create] = commands(3);
+    it('opens the reports and creates both kinds for a member', () => {
+        const [open, ...create] = commands(3);
         open.run();
-        create.run();
+        create.forEach(command => command.run());
 
         expect(router.navigate).toHaveBeenCalledWith(['/project', 3, 'report']);
-        expect(creator.create).toHaveBeenCalledWith(3);
+        expect(creator.create.mock.calls).toEqual([
+            [3, 'empty'],
+            [3, 'starter']
+        ]);
     });
 
     it('offers no new report to a viewer', () => {

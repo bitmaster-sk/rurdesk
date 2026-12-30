@@ -1,6 +1,7 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
 import { Subject, of, throwError } from 'rxjs';
+import { SprintApi } from 'src/app/issue/api/sprint.api.service';
 import { ReportFixture } from 'src/testing/report.fixture';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ReportApi } from '../api/report.api.service';
@@ -25,7 +26,11 @@ describe('ReportStore', () => {
         api.query$.mockReturnValue(of(ReportFixture.answer()));
         api.loadOptions$.mockReturnValue(of(ReportFixture.options));
         TestBed.configureTestingModule({
-            providers: [ReportStore, { provide: ReportApi, useValue: api }]
+            providers: [
+                ReportStore,
+                { provide: ReportApi, useValue: api },
+                { provide: SprintApi, useValue: { loadByProject$: vi.fn() } }
+            ]
         });
         store = TestBed.inject(ReportStore);
     });

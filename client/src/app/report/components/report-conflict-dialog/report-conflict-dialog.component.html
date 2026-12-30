@@ -1,0 +1,34 @@
+<ui-dialog
+    width="36rem"
+    [visible]="true"
+    [header]="(isGone() ? 'REPORT.CONFLICT.GONE_TITLE' : 'REPORT.CONFLICT.TITLE') | translate"
+    (hide)="closed.emit()"
+>
+    <p class="m-0" data-testid="report-conflict-text">
+        {{ (isGone() ? 'REPORT.CONFLICT.GONE' : 'REPORT.CONFLICT.TEXT') | translate }}
+    </p>
+    <ng-template #footer>
+        @if (!isGone()) {
+            <ui-button
+                data-testid="report-conflict-overwrite"
+                severity="danger"
+                variant="text"
+                [label]="'REPORT.CONFLICT.OVERWRITE' | translate"
+                (click)="overwritten.emit()"
+            />
+        }
+        @if (canCopy()) {
+            <ui-button
+                data-testid="report-conflict-copy"
+                severity="secondary"
+                [label]="'REPORT.COPY' | translate"
+                (click)="copied.emit()"
+            />
+        }
+        <ui-button
+            data-testid="report-conflict-keep"
+            [label]="'REPORT.CONFLICT.KEEP' | translate"
+            (click)="closed.emit()"
+        />
+    </ng-template>
+</ui-dialog>

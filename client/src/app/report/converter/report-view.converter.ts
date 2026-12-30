@@ -50,9 +50,9 @@ export class ReportViewConverter {
         result: ReportResult | undefined,
         context: ReportViewContext
     ): ReportBlockView {
-        const view = { id: block.id, title: block.title ?? '', width: block.w, notes: [] };
+        const view = ReportViewConverter.emptyView(block);
         if (block.type === 'text') {
-            return { ...view, body: { kind: 'text', text: block.text ?? '' } };
+            return ReportViewConverter.textView(block);
         }
         if (!result || result.status === 'error') {
             const code = result?.error?.code ?? '';
@@ -62,6 +62,23 @@ export class ReportViewConverter {
         }
         const converter = new ReportViewConverter(block, result, context);
         return { ...view, body: converter.body(), notes: converter.notes() };
+    }
+
+    /** A block whose data have not come. */
+    public static toPending(
+        block: ReportBlock,
+        isLoading: boolean,
+        { translate }: ReportViewContext
+    ): ReportBlockView {
+        if (block.type === 'text') {
+            return ReportViewConverter.textView(block);
+        }
+        return {
+            ...ReportViewConverter.emptyView(block),
+            body: isLoading
+                ? { kind: 'loading' }
+                : { kind: 'empty', text: translate('REPORT.BLOCK.NO_RESULT') }
+        };
     }
 
     /** A value in the unit of its measure. */
@@ -75,6 +92,17 @@ export class ReportViewConverter {
         }
         const maximumFractionDigits = measure.op === 'count' ? 0 : 1;
         return value.toLocaleString('en-US', { maximumFractionDigits });
+    }
+
+    private static emptyView(block: ReportBlock): Omit<ReportBlockView, 'body'> {
+        return { id: block.id, title: block.title ?? '', width: block.w, notes: [] };
+    }
+
+    private static textView(block: ReportBlock): ReportBlockView {
+        return {
+            ...ReportViewConverter.emptyView(block),
+            body: { kind: 'text', text: block.text ?? '' }
+        };
     }
 
     private get measure(): ReportColumn {

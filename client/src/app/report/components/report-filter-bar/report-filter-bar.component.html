@@ -25,7 +25,7 @@
                     [inputId]="'report-filter-' + $index"
                     [options]="control.choices"
                     [showToggleAll]="control.canSelectAll"
-                    [disabled]="options() === null"
+                    [disabled]="control.isDisabled"
                     [placeholder]="'REPORT.FILTER.ANY' | translate"
                     [ngModel]="control.list"
                     (ngModelChange)="onValues(control.id, $event)"

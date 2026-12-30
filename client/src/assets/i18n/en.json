@@ -2515,7 +2515,7 @@
         "NEW_NAME": "New report",
         "HINT": "Reports show the tasks and tracked time of the project as numbers, charts and tables. The data are up to date each time you open one.",
         "EMPTY_TITLE": "No reports yet",
-        "EMPTY": "A report starts with a set of common numbers and charts that you can filter and print.",
+        "EMPTY": "Start with an empty report, or with a set of common numbers and charts.",
         "EMPTY_VIEWER": "Nobody has shared a report in this project yet.",
         "NAME": "Name",
         "DESCRIPTION": "Description",
@@ -2549,7 +2549,8 @@
         "COMMAND": {
             "GROUP": "Reports",
             "OPEN": "Open reports",
-            "NEW": "New report"
+            "NEW": "New report with common numbers and charts",
+            "NEW_EMPTY": "New empty report"
         },
         "STARTER": {
             "OPEN": "Open tasks",
@@ -2617,7 +2618,134 @@
                 "BUDGET": "The report ran out of time before this block. Narrow it down.",
                 "TOO_MANY_BUCKETS": "The period is too long for this chart. Choose a shorter one.",
                 "INTERNAL": "The block could not be computed."
-            }
+            },
+            "NO_RESULT": "No data yet"
+        },
+        "NEW_EMPTY": "Empty report",
+        "NEW_STARTER": "Common numbers and charts",
+        "NO_BLOCKS_TITLE": "This report is empty",
+        "NO_BLOCKS": "It has no numbers, charts or tables yet.",
+        "COPY": "Save as a copy",
+        "COPY_NAME": "Copy of {{name}}",
+        "COPY_HINT": "The copy is private. You can change it and share it later.",
+        "ENTITY": {
+            "issue": "Tasks",
+            "track": "Time entries"
+        },
+        "BLOCK_TYPE": {
+            "number": "Number",
+            "pie": "Pie chart",
+            "bar": "Bar chart",
+            "line": "Line chart",
+            "table": "Table",
+            "text": "Text"
+        },
+        "BUCKET": {
+            "day": "By day",
+            "week": "By week",
+            "month": "By month"
+        },
+        "ORDER": {
+            "value": "Highest value first",
+            "label": "By name"
+        },
+        "WIDTH": {
+            "3": "Quarter width",
+            "4": "Third width",
+            "6": "Half width",
+            "8": "Two thirds width",
+            "12": "Full width"
+        },
+        "CONTROL": {
+            "dateRange": "Period",
+            "users": "People",
+            "states": "Status",
+            "severities": "Severity",
+            "issueTypes": "Type",
+            "tags": "Tag",
+            "projects": "Project"
+        },
+        "EDIT": {
+            "START": "Edit",
+            "ADD_BLOCK": "Add block",
+            "ADD_BLOCK_LIMIT": "A report can have at most {{count}} blocks",
+            "FILTERS": "Filters",
+            "SAVE": "Save",
+            "SAVED": "Report saved",
+            "UNSAVED": "Unsaved changes",
+            "CATALOG_FAILED": "The report cannot be edited right now.",
+            "GONE": "The report is no longer available, so its data cannot be loaded. You can still save your work as a copy.",
+            "OPTIONS_FAILED": "Some of the offered values could not be loaded.",
+            "BLOCK_EDIT": "Edit block {{name}}",
+            "BLOCK_ACTIONS": "More actions for block {{name}}",
+            "MOVE_EARLIER": "Move earlier",
+            "MOVE_LATER": "Move later",
+            "WIDTH": "Width",
+            "DELETE": "Delete",
+            "MOVE_UP": "Move up",
+            "MOVE_DOWN": "Move down",
+            "APPLY": "Apply"
+        },
+        "LEAVE": {
+            "TITLE": "Discard unsaved changes?",
+            "TEXT": "Your changes to this report are not saved.",
+            "DISCARD": "Discard changes",
+            "STAY": "Keep editing"
+        },
+        "CONFLICT": {
+            "TITLE": "The report changed in the meantime",
+            "TEXT": "Somebody else changed the content of this report while you were editing it. Overwriting it replaces their changes with yours.",
+            "GONE_TITLE": "The report is no longer available",
+            "GONE": "It was deleted, or you can no longer open it. Save your work as a copy to keep it.",
+            "OVERWRITE": "Overwrite",
+            "KEEP": "Keep editing"
+        },
+        "BLOCK_FORM": {
+            "TITLE_NEW": "New block",
+            "TITLE_EDIT": "Edit block",
+            "TYPE": "Show as",
+            "NAME": "Title",
+            "NAME_INVALID": "Write a title of at most 100 characters.",
+            "WIDTH": "Width",
+            "TEXT": "Text",
+            "TEXT_INVALID": "Write at most {{count}} characters.",
+            "ENTITY": "Data",
+            "MEASURE": "Value",
+            "GROUP": "Split by",
+            "GROUP_SECOND": "Then by",
+            "GROUP_NONE": "Nothing",
+            "BUCKET": "Step",
+            "LIMIT": "Groups shown",
+            "LIMIT_INVALID": "Write a whole number from 1 to {{count}}.",
+            "ORDER": "Order",
+            "CONDITIONS": "Conditions",
+            "CONDITIONS_HINT": "Only data that meet every condition are counted.",
+            "CONDITION_ADD": "Add condition",
+            "CONDITION_REMOVE": "Remove condition {{name}}",
+            "CONDITION_INVALID": "Choose from 1 to {{count}} values.",
+            "CONDITION_PERIOD_INVALID": "Choose a period.",
+            "CONDITION_UNKNOWN": "This condition cannot be changed here.",
+            "CHOOSE": "Choose",
+            "EXCEPTIONS": "Report filters",
+            "FOLLOW": "Used for {{field}}",
+            "NOT_APPLIED": "Not used",
+            "OFF": "Ignored by this block",
+            "OTHER_FIELD": "Used for {{field}} instead",
+            "PREVIEW": "Preview",
+            "PREVIEW_INVALID": "Complete the form to see the preview.",
+            "PREVIEW_FAILED": "The preview could not be loaded."
+        },
+        "FILTER_FORM": {
+            "TITLE": "Report filters",
+            "HINT": "Everyone who opens the report can change the values of its filters.",
+            "EMPTY": "The report has no filters yet.",
+            "ADD": "Add filter",
+            "LIMIT": "A report can have at most {{count}} filters",
+            "NOT_APPLIED": "Not used",
+            "DEFAULT": "Default value",
+            "NO_TARGET": "Choose where the filter is used.",
+            "DUPLICATE": "Another filter already has this name.",
+            "VALUES_INVALID": "Choose at most {{count}} values."
         }
     },
     "USER_API_KEY": {
