@@ -11,6 +11,7 @@ const (
 	ConversationMessageError         = "error"
 	ConversationMessageCodeRefreshed = "code_refreshed"
 	ConversationMessageCancelled     = "cancelled"
+	ConversationMessageReportDraft   = "report_draft"
 )
 
 // ChatTurnStoppedBody is the body of the system message that ends a turn the owner stopped.
@@ -38,6 +39,14 @@ const (
 	ChatMessageKindReply     = "chat_reply"
 	ChatMessageKindTaskDraft = "task_draft"
 )
+
+// complete_stage message kinds of a report turn: a question or an explanation, and a new definition.
+const (
+	ReportMessageKindReply = "report_reply"
+	ReportMessageKindDraft = "report_draft"
+)
+
+var ReportMessageKinds = []string{ReportMessageKindReply, ReportMessageKindDraft}
 
 var ChatMessageKinds = []string{ChatMessageKindReply, ChatMessageKindTaskDraft}
 

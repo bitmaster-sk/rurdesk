@@ -14,7 +14,7 @@ type StageExecutePayload struct {
 	// IsEffortConfirmed is set when the tracker knows the model has the effort level.
 	IsEffortConfirmed bool           `json:"isEffortConfirmed"`
 	ContextBundle     *ContextBundle `json:"contextBundle"`
-	// RunToken is the MCP token of this attempt; a chat turn's is scoped to its conversation.
+	// RunToken is the MCP token of this attempt; a conversation turn's is scoped to its conversation.
 	RunToken string `json:"runToken"`
 }
 
@@ -40,7 +40,9 @@ type ContextBundle struct {
 	// IdMessageSeen is the newest message the previous completed attempt of this stage was given;
 	// people's comments above it are feedback that attempt has not seen. Absent on a first attempt.
 	IdMessageSeen *int64 `json:"idMessageSeen"`
-	// HistoryTruncated is set when a chat turn's reviewThread lost its oldest messages.
-	HistoryTruncated bool         `json:"historyTruncated"`
-	Chat             *ChatContext `json:"chat"`
+	// HistoryTruncated is set when a conversation turn's reviewThread lost its oldest messages.
+	HistoryTruncated bool           `json:"historyTruncated"`
+	Chat             *ChatContext   `json:"chat"`
+	Report           *ReportContext `json:"report"`
+	Project          *Project       `json:"project"`
 }

@@ -1,11 +1,15 @@
 package model
 
-import "time"
+import (
+	"encoding/json"
+	"time"
+)
 
 // AgentConversation is a user's private chat with an agent. IdProject is the main
 // project (its repo is the agent's code context); IdsProjectContext are extra
 // projects whose tasks and wiki the agent may read. Model and Effort are what the
-// agent answers with; nil is the default.
+// agent answers with; nil is the default. A conversation with IdReport is about that report and is not
+// an agent chat; IsDraftSettled tells that the report content of its messages needs no more care.
 type AgentConversation struct {
 	IdConversation     int64      `json:"idConversation"     db:"id_conversation"`
 	IdUser             int64      `json:"idUser"             db:"id_user"`
@@ -13,6 +17,8 @@ type AgentConversation struct {
 	IdProject          *int64     `json:"idProject"          db:"id_project"`
 	IdsProjectContext  []int64    `json:"idsProjectContext"  db:"ids_project_context"`
 	IdRun              *int64     `json:"idRun"              db:"id_run"`
+	IdReport           *int64     `json:"idReport"           db:"id_report"`
+	IsDraftSettled     bool       `json:"isDraftSettled"     db:"is_draft_settled"`
 	Title              string     `json:"title"              db:"title"`
 	HeadCommit         *string    `json:"headCommit"         db:"head_commit"`
 	IsLocked           bool       `json:"isLocked"           db:"is_locked"`
@@ -28,23 +34,28 @@ type AgentConversation struct {
 }
 
 // AgentConversationMessage is one entry of a conversation. HasThinking tells the
-// client whether the agent turn behind it (IdTask) recorded thinking to replay.
+// client whether the agent turn behind it (IdTask) recorded thinking to replay. Definition is the
+// content of the report editor sent with a user message, or the draft of the agent.
 type AgentConversationMessage struct {
-	IdMessage      int64     `json:"idMessage"      db:"id_message"`
-	IdConversation int64     `json:"idConversation" db:"id_conversation"`
-	Author         string    `json:"author"         db:"author"`
-	Kind           string    `json:"kind"           db:"kind"`
-	Body           string    `json:"body"           db:"body"`
-	IdUser         *int64    `json:"idUser"         db:"id_user"`
-	IdTask         *int64    `json:"idTask"         db:"id_task"`
-	HasThinking    bool      `json:"hasThinking"    db:"has_thinking"`
-	CreatedAt      time.Time `json:"createdAt"      db:"created_at"`
+	IdMessage      int64           `json:"idMessage"      db:"id_message"`
+	IdConversation int64           `json:"idConversation" db:"id_conversation"`
+	Author         string          `json:"author"         db:"author"`
+	Kind           string          `json:"kind"           db:"kind"`
+	Body           string          `json:"body"           db:"body"`
+	IdUser         *int64          `json:"idUser"         db:"id_user"`
+	IdTask         *int64          `json:"idTask"         db:"id_task"`
+	HasThinking    bool            `json:"hasThinking"    db:"has_thinking"`
+	CreatedAt      time.Time       `json:"createdAt"      db:"created_at"`
+	Definition     json.RawMessage `json:"definition,omitempty" db:"definition"`
+	ReportUpdateAt *time.Time      `json:"reportUpdateAt,omitempty" db:"report_update_at"`
 }
 
-// CreateAgentConversationReq: an empty Model or Effort means the default.
+// CreateAgentConversationReq: an empty Model or Effort means the default. IdReport starts a
+// conversation about a report, in the project of the report.
 type CreateAgentConversationReq struct {
 	IdUserAgent int64   `json:"idUserAgent" binding:"required"`
 	IdProject   *int64  `json:"idProject"`
+	IdReport    *int64  `json:"idReport"`
 	Model       *string `json:"model"`
 	Effort      *string `json:"effort"`
 }
@@ -73,6 +84,14 @@ type SetAgentConversationPinnedReq struct {
 
 type CreateAgentConversationMessageReq struct {
 	Message string `json:"message" binding:"required,max=20000"`
+	AgentConversationReportContent
+}
+
+// AgentConversationReportContent is what the owner has in the report editor and when the report it
+// started from was last changed. A conversation about a report requires both, a chat refuses them.
+type AgentConversationReportContent struct {
+	Definition     json.RawMessage `json:"definition"`
+	ReportUpdateAt *time.Time      `json:"reportUpdateAt"`
 }
 
 // StopAgentConversationReq names what to stop: the running turn by the agentStatus.idTask the client
@@ -114,15 +133,35 @@ type AddAgentConversationProjectReq struct {
 	IdProject int64 `json:"idProject" binding:"required"`
 }
 
-// AgentConversationState is what a turn changes on a conversation, in the shape of its detail.
+// AgentConversationState is what a turn changes on a conversation, in the shape of its detail, and the
+// report the conversation is about.
 type AgentConversationState struct {
+	IdReport         *int64       `json:"idReport"`
 	IdRun            *int64       `json:"idRun"`
 	AgentStatus      AgentStatus  `json:"agentStatus"`
 	Stats            *RunStatsRes `json:"stats"`
 	TaskDraftRequest *string      `json:"taskDraftRequest"`
+	IsDraftSettled   bool         `json:"isDraftSettled"`
 }
 
-// AgentConversationMessageNotice tells the owner about a new message.
+// AgentConversationStateNotice tells the owner's other tabs that the report content was settled.
+type AgentConversationStateNotice struct {
+	IdConversation int64 `json:"idConversation"`
+	*AgentConversationState
+}
+
+type AgentConversationDeletedNotice struct {
+	IdConversation int64 `json:"idConversation"`
+}
+
+// DeletedAgentConversation is a conversation deleted with its report; Run is nil before the first message.
+type DeletedAgentConversation struct {
+	IdConversation int64
+	IdUser         int64
+	Run            *AgentRun
+}
+
+// AgentConversationMessageNotice tells the owner about a new message, or about new report content of one.
 type AgentConversationMessageNotice struct {
 	*AgentConversationMessage
 	*AgentConversationState

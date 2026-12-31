@@ -32,6 +32,11 @@ export class ReportListPage {
             command: () => this.creator.create(this.idProject, 'empty')
         },
         {
+            labelKey: 'REPORT.NEW_AI',
+            icon: 'sparkles',
+            command: () => this.onNewWithAi()
+        },
+        {
             labelKey: 'REPORT.NEW_STARTER',
             icon: 'report-analytics',
             command: () => this.creator.create(this.idProject, 'starter')
@@ -40,6 +45,10 @@ export class ReportListPage {
 
     public constructor() {
         this.load();
+    }
+
+    protected onNewWithAi(): void {
+        this.creator.create(this.idProject, 'ai');
     }
 
     protected load(): void {

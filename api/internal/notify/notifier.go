@@ -39,8 +39,11 @@ const (
 	// a new message, and a turn the agent took up.
 	SubjectAgentConversation     NoticeSubject = "agent_conversation"
 	SubjectAgentConversationTurn NoticeSubject = "agent_conversation_turn"
-	SubjectAgentFleet            NoticeSubject = "agent_fleet"
-	SubjectAgentActivity         NoticeSubject = "agent_activity"
+	// SubjectAgentConversationState goes to the owner of a conversation about a report: its content was
+	// settled, or the conversation was deleted.
+	SubjectAgentConversationState NoticeSubject = "agent_conversation_state"
+	SubjectAgentFleet             NoticeSubject = "agent_fleet"
+	SubjectAgentActivity          NoticeSubject = "agent_activity"
 )
 
 const (

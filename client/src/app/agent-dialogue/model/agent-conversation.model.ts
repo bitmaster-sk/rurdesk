@@ -3,6 +3,7 @@ import { AgentEffortChoices } from 'src/app/agent/model/agent-effort-choices.mod
 import { AgentEffortDefault } from 'src/app/agent/model/agent-stage-options.model';
 import { RunStats } from 'src/app/agent/model/agent-run.model';
 import { User } from 'src/app/auth/model/user.model';
+import { ReportDefinition } from 'src/app/report/model/report.model';
 import { AgentConversationAuthor } from '../constants/agent-conversation-author.enum';
 import { AgentConversationMessageKind } from '../constants/agent-conversation-message-kind.enum';
 import { AgentState } from 'src/app/agent/constants/agent-state.enum';
@@ -12,12 +13,16 @@ export interface AgentConversation {
     idUser: number;
     idUserAgent: number;
     idProject: number | null;
+    /** Set when the conversation belongs to a report instead of the agent chat. */
+    idReport: number | null;
     idsProjectContext: number[];
     idRun: number | null;
     title: string;
     headCommit: string | null;
     isLocked: boolean;
     taskDraftRequest: string | null;
+    /** The report content of the last turn was used or discarded. */
+    isDraftSettled: boolean;
     readAt: string | null;
     pinnedAt: string | null;
     /** null: the gateway's default model. */
@@ -45,13 +50,41 @@ export interface AgentConversationMessage {
     idUser: number | null;
     idTask: number | null;
     hasThinking: boolean;
+    /** What the report editor held when the user wrote, or the draft of the agent. */
+    definition?: ReportDefinition | null;
+    /** The last change of the report the user's content started from. */
+    reportUpdateAt?: string | null;
     createdAt: string;
 }
 
-/** The agent took up a turn of the conversation. */
-export interface AgentConversationTurnNotice {
+/** The content of the report editor that goes with a message about a report. */
+export interface AgentConversationReportContent {
+    definition: ReportDefinition;
+    reportUpdateAt: string;
+}
+
+/** What a turn changes on a conversation; its notices carry it, so nothing has to be loaded again. */
+export interface AgentConversationState {
+    idReport: number | null;
+    idRun: number | null;
+    agentStatus: AgentStatus;
+    stats: RunStats | null;
+    taskDraftRequest: string | null;
+    isDraftSettled: boolean;
+}
+
+export interface AgentConversationMessageNotice
+    extends AgentConversationMessage, Partial<AgentConversationState> {}
+
+/** The agent took up a turn of the conversation, or the turn waits in the queue again. */
+export interface AgentConversationTurnNotice extends Partial<AgentConversationState> {
     idConversation: number;
     idTask: number;
+}
+
+/** A delete carries only the id. */
+export interface AgentConversationStateNotice extends Partial<AgentConversationState> {
+    idConversation: number;
 }
 
 export interface AgentConversationProject {
@@ -98,7 +131,13 @@ export interface AgentConversationSettings {
     effort: AgentEffort | null;
 }
 
+/** Who answers in a new dialogue. */
+export interface AgentDialogueChoice extends AgentConversationSettings {
+    idUserAgent: number;
+}
+
 export interface CreateAgentConversationReq extends Partial<AgentConversationSettings> {
     idUserAgent: number;
     idProject?: number | null;
+    idReport?: number;
 }

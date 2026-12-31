@@ -2,14 +2,15 @@ import {
     ChangeDetectionStrategy,
     Component,
     ElementRef,
+    OnDestroy,
     TemplateRef,
     effect,
     inject,
     input,
     output,
+    untracked,
     viewChild
 } from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { MessageEditorComponent } from 'src/app/message/components/message-editor/message-editor.component';
 import { AgentConversationAuthor } from '../../constants/agent-conversation-author.enum';
 import { AgentConversationMessageKind } from '../../constants/agent-conversation-message-kind.enum';
@@ -29,8 +30,13 @@ const CONTINUATION_MS = 5 * 60 * 1000;
     changeDetection: ChangeDetectionStrategy.OnPush,
     standalone: false
 })
-export class DialogueThreadComponent {
+export class DialogueThreadComponent implements OnDestroy {
     public readonly isComposerShown = input(true);
+    /** Keeps the composer with its text, but nothing can be written or sent. */
+    public readonly isComposerDisabled = input(false);
+    public readonly isRetryDisabled = input(false);
+    /** Translation key shown before the first message. */
+    public readonly emptyKey = input('AGENT_CHAT.EMPTY_CONVERSATION');
     /** Shows the body of a task draft. */
     public readonly taskDraft = input<TemplateRef<{ $implicit: string }> | null>(null);
     /** The action beside a text answer of the agent. */
@@ -52,9 +58,25 @@ export class DialogueThreadComponent {
                 this.scrollToBottom();
             }
         });
-        this.store.refused$
-            .pipe(takeUntilDestroyed())
-            .subscribe(text => this.composer()?.writeValue(text));
+        // Runs before the effect below, so a new composer gets the kept text before its empty one is kept.
+        effect(() => {
+            const composer = this.composer();
+            const text = this.store.composerText();
+            if (composer && untracked(composer.currentText) !== text) {
+                composer.writeValue(text);
+            }
+        });
+        effect(() => {
+            const composer = this.composer();
+            if (composer) {
+                this.store.keepComposerText(composer.currentText());
+            }
+        });
+    }
+
+    public ngOnDestroy(): void {
+        // Nothing collects the stream while the thread is closed.
+        this.store.dropLiveThinking();
     }
 
     protected answerActionOf(

@@ -37,6 +37,18 @@
                 [title]="'REPORT.EMPTY_TITLE' | translate"
             >
                 {{ (acl.canCreateReport() ? 'REPORT.EMPTY' : 'REPORT.EMPTY_VIEWER') | translate }}
+                @if (acl.canCreateReport()) {
+                <ui-button
+                    uiEmptyAction
+                    data-testid="report-empty-ai"
+                    size="small"
+                    [label]="'REPORT.NEW_AI' | translate"
+                    [loading]="isCreating()"
+                    (click)="onNewWithAi()"
+                >
+                    <tabler-icon icon="sparkles" [size]="16" />
+                </ui-button>
+                }
             </ui-empty>
             } @else {
             <div class="overflow-x-auto">

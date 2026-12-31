@@ -169,6 +169,8 @@ type CompleteStageReq struct {
 	ToolCallsCount *int    `json:"toolCallsCount"`
 	ErrorReason    *string `json:"errorReason"`
 	ErrorDetail    *string `json:"errorDetail"`
+	// Definition is the report an agent drafts, a JSON object or a text that holds one.
+	Definition json.RawMessage `json:"definition"`
 }
 
 type CompleteStageRes struct {

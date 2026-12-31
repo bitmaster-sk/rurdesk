@@ -24,14 +24,14 @@ import (
 
 const defaultClaudeBinary = "claude"
 
-// chatBuiltinTools is the allow-list of built-in tools for a chat turn: reading, the shell and web
+// conversationBuiltinTools is the allow-list of built-in tools for a conversation turn: reading, the shell and web
 // research. MCP tools (the tracker) are not built-ins and stay available. The shell is there to
 // search the code and to download attachments with curl; as with Goose, the chat is read-only by
 // instruction, not by tool set. The CLI does not offer Grep and Glob next to Bash.
-const chatBuiltinTools = "Read,Bash,WebSearch,WebFetch"
+const conversationBuiltinTools = "Read,Bash,WebSearch,WebFetch"
 
-// chatDisallowedTools is the second fence behind the allow-list: no file edits or subagents.
-const chatDisallowedTools = "Write,Edit,NotebookEdit,Task"
+// conversationDisallowedTools is the second fence behind the allow-list: no file edits or subagents.
+const conversationDisallowedTools = "Write,Edit,NotebookEdit,Task"
 
 // noAttributionSettings keeps the CLI from signing commits with a Co-Authored-By trailer. The
 // flag outranks the settings files, so a repository cannot turn it back on.
@@ -133,12 +133,12 @@ func (a *ClaudeCodeAdapter) Run(ctx context.Context, task common.Task) (common.R
 	if display := a.cfg.ClaudeCode.ThinkingDisplay; display != "" {
 		args = append(args, "--thinking-display", display)
 	}
-	if task.Stage == common.StageChat {
-		// A chat is private to its owner: the CLI must not keep the turn's transcript on the gateway
+	if task.IsConversation() {
+		// A conversation is private to its owner: the CLI must not keep the turn's transcript on the gateway
 		// host. Each turn gets the whole history, so nothing is resumed.
 		args = append(args, "--no-session-persistence",
-			"--tools", chatBuiltinTools,
-			"--disallowedTools", chatDisallowedTools)
+			"--tools", conversationBuiltinTools,
+			"--disallowedTools", conversationDisallowedTools)
 	}
 
 	// Every stage process gets its own TMPDIR for the attachments it downloads or prepares.

@@ -83,9 +83,10 @@ type RunKinds struct {
 func NewRunKinds(deps RunKindDeps) *RunKinds {
 	common := newRunCommon(deps)
 	return &RunKinds{byName: map[string]RunKind{
-		constants.RunKindIssue:        &IssueRun{runCommon: common},
-		constants.RunKindReleaseNotes: &ReleaseNotesRun{runCommon: common},
+		constants.RunKindIssue:        newIssueRun(common),
+		constants.RunKindReleaseNotes: newReleaseNotesRun(common),
 		constants.RunKindChat:         newChatRun(common),
+		constants.RunKindReport:       newReportRun(common),
 	}}
 }
 

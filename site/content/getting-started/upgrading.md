@@ -10,6 +10,9 @@ Most releases need nothing beyond pulling the new images, see
 more. Go through every section between your current version and the one you
 move to, oldest first.
 
+Update the tracker first, then every gateway. A gateway older than the tracker does
+not know the work added in the new release.
+
 ## Upgrading to 1.10.0
 
 This release closes a security hole present in all versions up to 1.9.0: without an
@@ -30,6 +33,10 @@ Everybody signs in again, and every gateway and MCP client needs a new key.
    the gateway.
 5. Every user clicks **Regenerate** on their [API keys](../using-the-tracker/api-keys.md)
    in **User settings** and puts the new values into their MCP clients.
+
+Update every gateway too. An older one cannot
+[build reports with an agent](../using-the-tracker/reports.md#building-a-report-with-an-agent):
+the message in the report ends with an error. Its other work runs as before.
 
 New API keys start with `rak_`. A client that still gets `401` after the update has
 a key without that prefix.

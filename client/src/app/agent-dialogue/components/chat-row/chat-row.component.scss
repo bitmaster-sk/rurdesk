@@ -17,7 +17,7 @@
 
 .chat-row-avatar {
     flex-shrink: 0;
-    width: 2.25rem;
+    width: 1.75rem;
     padding-top: var(--ui-space-xs);
 }
 
@@ -55,15 +55,7 @@
     }
 
     .chat-row-avatar {
-        width: 1.75rem;
         padding-top: 0;
-
-        ::ng-deep .initials-avatar {
-            width: 1.75rem !important;
-            height: 1.75rem !important;
-            border-radius: 50% !important;
-            font-size: 0.875rem !important;
-        }
     }
 
     .chat-row.is-continuation .chat-row-avatar {

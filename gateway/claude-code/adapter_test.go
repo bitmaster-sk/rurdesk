@@ -829,7 +829,7 @@ func assertAgentEnvHasNoSecrets(t *testing.T, envFile string, secrets ...string)
 	}
 }
 
-// A chat turn has no file edits or subagents: its built-in tools are an allow-list (Read, Bash, web)
+// A conversation turn has no file edits or subagents: its built-in tools are an allow-list (Read, Bash, web)
 // backed by a deny list, and it leaves no session transcript on the gateway host. Bash stays, as in the
 // Goose chat, so it can download attachments with curl; it is read-only by instruction. Issue stages
 // keep every tool and session.
@@ -846,6 +846,7 @@ func TestClaudeAdapter_ChatRestrictsToolsAndSkipsSessionPersistence(t *testing.T
 		isRestricted bool
 	}{
 		{"chat", common.Task{Stage: common.StageChat, RunToken: testRunToken, Chat: &common.ChatContext{Mode: common.ChatModeReply}}, true},
+		{"report", common.Task{Stage: common.StageReport, RunToken: testRunToken, Report: &common.ReportContext{}}, true},
 		{"design", common.Task{Stage: common.StageDesign}, false},
 		{"implementation", common.Task{Stage: common.StageImplementation}, false},
 	} {

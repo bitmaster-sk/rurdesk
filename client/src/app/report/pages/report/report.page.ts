@@ -15,6 +15,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router } from '@angular/router';
 import { Observable, Subject, of } from 'rxjs';
 import { finalize, take } from 'rxjs/operators';
+import { AgentDialogueStore } from 'src/app/agent-dialogue/store/agent-dialogue.store';
 import { ToastNotificationService } from 'src/app/core/toast-notification.service';
 import { AclStore } from 'src/app/project/store/acl.store';
 import { ChartPalette } from 'src/app/shared/components/chart/chart-palette';
@@ -30,6 +31,7 @@ import { ReportFilterConverter } from '../../converter/report-filter.converter';
 import { ReportViewContext, ReportViewConverter } from '../../converter/report-view.converter';
 import { Report, ReportBlock, ReportDefinition, ReportFilter } from '../../model/report.model';
 import { ReportAccessService } from '../../service/report-access.service';
+import { ReportAgentStore } from '../../store/report-agent.store';
 import { ReportSaveOutcome, ReportStore } from '../../store/report.store';
 
 type Dialog =
@@ -47,7 +49,7 @@ type Dialog =
         '(window:beforeunload)': 'onBeforeUnload($event)'
     },
     hostDirectives: [CdkScrollable],
-    providers: [ReportStore],
+    providers: [ReportStore, AgentDialogueStore, ReportAgentStore],
     standalone: false,
     changeDetection: ChangeDetectionStrategy.OnPush
 })
@@ -61,6 +63,7 @@ export class ReportPage {
     private readonly actions = viewChild(ReportActionsComponent);
     protected readonly acl = inject(AclStore);
     protected readonly store = inject(ReportStore);
+    protected readonly agent = inject(ReportAgentStore);
 
     protected readonly idProject = signal(0);
     protected readonly isSavingFilters = signal(false);
@@ -69,6 +72,8 @@ export class ReportPage {
 
     /** The address asks to open the report for changes. */
     private readonly isEditWanted = signal(false);
+    /** The address asks to open the panel of the agent. */
+    private readonly isAgentWanted = signal(false);
     private leaveDecision: Subject<boolean> | null = null;
 
     private readonly context: ReportViewContext = {
@@ -84,8 +89,10 @@ export class ReportPage {
     protected readonly isWriting = computed(
         () => this.isSavingFilters() || !!this.actions()?.isBusy()
     );
+    /** The content cannot be changed now. */
+    protected readonly isFrozen = computed(() => this.store.isSaving() || this.store.isLocked());
     protected readonly canDrag = computed(
-        () => this.store.isEditing() && !this.store.isSaving() && !this.isPhone()
+        () => this.store.isEditing() && !this.isFrozen() && !this.isPhone()
     );
     protected readonly isFull = computed(() => {
         const limit = this.store.catalog()?.limits.blocks ?? 0;
@@ -137,6 +144,8 @@ export class ReportPage {
             this.idProject.set(idProject);
             this.dialog.set(null);
             this.isEditWanted.set(this.route.snapshot.queryParamMap.get('edit') === 'true');
+            this.isAgentWanted.set(this.isAgentInAddress());
+            this.agent.isOpen.set(false);
             this.store.load(
                 idProject,
                 Number(params.get('idReport')),
@@ -148,6 +157,25 @@ export class ReportPage {
                 untracked(() => this.onEdit());
             }
         });
+        effect(() => {
+            if (this.isAgentWanted() && this.canEdit()) {
+                this.isAgentWanted.set(false);
+                this.agent.isOpen.set(true);
+            }
+        });
+        effect(() => {
+            const isOpen = this.agent.isOpen();
+            untracked(() => {
+                if (!this.isAgentWanted() && isOpen !== this.isAgentInAddress()) {
+                    this.writeAddress();
+                }
+            });
+        });
+        effect(() =>
+            this.agent.isDialogOpen.set(
+                this.dialog() !== null || this.isLeaveOpen() || this.isWriting()
+            )
+        );
         effect(() => {
             if (this.store.isEditing()) {
                 untracked(() => this.writeAddress());
@@ -183,10 +211,16 @@ export class ReportPage {
         this.store.startEdit();
     }
 
+    protected onEditWithAgent(): void {
+        this.agent.isOpen.set(true);
+        this.onEdit();
+    }
+
     protected onCancelEdit(): void {
         this.confirmLeave$().subscribe(isLeaving => {
             if (isLeaving) {
                 this.store.cancelEdit();
+                this.agent.settle();
                 this.writeAddress();
             }
         });
@@ -255,6 +289,7 @@ export class ReportPage {
         this.dialog.set(null);
         this.onLeaveDecided(false);
         this.store.discardEdit();
+        this.agent.settle();
         void this.router.navigate(['/project', this.idProject(), 'report', idReport], {
             queryParams: { filters }
         });
@@ -319,6 +354,7 @@ export class ReportPage {
                     this.dialog.set({ kind: 'conflict', isGone: outcome === 'gone' });
                     return;
                 }
+                this.agent.settle();
                 // A change of the address would cancel the navigation that waits for the answer.
                 if (this.leaveDecision) {
                     this.onLeaveDecided(true);
@@ -332,7 +368,11 @@ export class ReportPage {
         });
     }
 
-    /** Keeps the filters and the edit in the address. */
+    private isAgentInAddress(): boolean {
+        return this.route.snapshot.queryParamMap.get('ai') === 'true';
+    }
+
+    /** Keeps the filters, the edit and the panel of the agent in the address. */
     private writeAddress(): void {
         const definition = this.store.definition();
         if (!definition) {
@@ -340,9 +380,10 @@ export class ReportPage {
         }
         const filters = ReportFilterConverter.toParam(definition, this.store.chosen());
         const edit = this.store.isEditing() ? true : null;
+        const ai = this.agent.isOpen() || this.isAgentWanted() ? true : null;
         void this.router.navigate([], {
             relativeTo: this.route,
-            queryParams: { filters, edit },
+            queryParams: { filters, edit, ai },
             queryParamsHandling: 'merge',
             replaceUrl: true
         });

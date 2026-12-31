@@ -34,12 +34,13 @@ export class ReportCommandProvider implements CommandProvider {
                 title: this.i18n.instant(`REPORT.COMMAND.${key}`),
                 group,
                 icon: 'report-analytics',
-                keywords: 'report create chart statistics',
+                keywords: 'report create chart statistics ai agent',
                 modes: ['all', 'commands'],
                 run: () => this.creator.create(idProject, content)
             });
             commands.push(
                 create('report.new-empty', 'NEW_EMPTY', 'empty'),
+                create('report.new-ai', 'NEW_AI', 'ai'),
                 create('report.new', 'NEW', 'starter')
             );
         }

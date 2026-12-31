@@ -88,8 +88,9 @@ only with an agent you no longer want to use.
 A task shows its number, title, project, stage and time, and links to the task.
 Release notes show the name of the release and link to it. Your own
 [agent chat](./agent-chat.md) shows its name while the agent answers, and links to
-the conversation. When the agent also works on a task or release notes, the row shows
-that instead.
+the conversation. A [report you build with an agent](../using-the-tracker/reports.md#building-a-report-with-an-agent)
+shows the name of the report and links to it. When the agent also works on a task or
+release notes, the row shows that instead.
 
 The time counts only the work of the agent, including failed and cancelled
 attempts, not the wait for a person. It ticks while the agent works.
@@ -132,7 +133,7 @@ task over later. **Load more** adds older events.
 
 The panel leaves out:
 
-- all [agent chats](./agent-chat.md), also your own,
+- all [agent chats](./agent-chat.md) and dialogues about reports, also your own,
 - events of projects you cannot see,
 - the text of an error; open the task to read it,
 - the start of a stage that follows right after another one. The end of the previous stage
@@ -164,7 +165,8 @@ only whether it is running, failed or needs others:
 
 - a task or a release of a project you cannot see,
 - an [agent chat](./agent-chat.md) of somebody else. Conversations are private, so
-  only their owner sees the name and the link.
+  only their owner sees the name and the link,
+- a dialogue of somebody else about a report, even if the report is shared.
 
 The number in the menu leaves out agents that need others, but counts every agent that
 is offline or failed, also on private work.
@@ -173,7 +175,7 @@ is offline or failed, also on private work.
 
 These make an agent neither **Failed** nor **Needs you**:
 
-- An agent chat that waits for your next message.
+- An agent chat or a dialogue about a report that waits for your next message.
 - A task that is no longer assigned to the agent.
 - A task in a final state, even if its run failed or was never approved or
   cancelled. If a project maps a waiting phase or the failed phase to a final state

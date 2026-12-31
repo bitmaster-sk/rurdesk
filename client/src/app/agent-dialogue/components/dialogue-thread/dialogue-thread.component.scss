@@ -22,7 +22,7 @@
 }
 
 .agent-chat-pending {
-    padding: 0 var(--ui-space-l) var(--ui-space-s) calc(2.25rem + 2 * var(--ui-space-l));
+    padding: 0 var(--ui-space-l) var(--ui-space-s) calc(1.75rem + 2 * var(--ui-space-l));
     font-size: var(--font-size-s);
     color: var(--ui-color-text-muted);
 }
@@ -57,6 +57,10 @@
     flex: 0 0 auto;
     padding: var(--ui-space) var(--ui-space-l) var(--ui-space-l);
     border-top: 1px solid var(--ui-color-border);
+
+    &.is-disabled {
+        opacity: 0.5;
+    }
 }
 
 // The pill of a continued message and the opened thinking, between the author line and the text.
@@ -127,15 +131,7 @@ app-chat-thinking-pill[messageMeta] {
         .message-avatar {
             grid-column: 1;
             grid-row: 1;
-            width: 1.75rem;
             padding-top: 0;
-        }
-
-        .initials-avatar {
-            width: 1.75rem !important;
-            height: 1.75rem !important;
-            border-radius: 50% !important;
-            font-size: 0.875rem !important;
         }
 
         &.continuation .message-avatar {

@@ -148,6 +148,8 @@ func defaultCannedBody(stage string, payload map[string]any) map[string]any {
 		}
 	case constants.StageChat:
 		return chatCannedBody(payload)
+	case constants.StageReport:
+		return reportCannedBody(payload)
 	case constants.StageReleaseNotes:
 		return map[string]any{
 			"outcome":        "output_submitted",
@@ -159,6 +161,26 @@ func defaultCannedBody(stage string, payload map[string]any) map[string]any {
 	default:
 		return map[string]any{"outcome": "no_action_needed"}
 	}
+}
+
+const stubReportDefinition = `{"v":1,"filters":[],"blocks":[` +
+	`{"id":"open","type":"number","title":"Open tasks","w":4,"query":{"entity":"issue","measure":{"op":"count"},"where":{"isOpen":true}}},` +
+	`{"id":"by-status","type":"table","title":"Tasks by status","w":8,"query":{"entity":"issue","measure":{"op":"count"},"groupBy":[{"field":"state"}]}}]}`
+
+// reportCannedBody answers a report turn: a question when the owner's last message holds a question
+// mark, otherwise a sample report.
+func reportCannedBody(payload map[string]any) map[string]any {
+	bundle, _ := payload["contextBundle"].(map[string]any)
+	body := map[string]any{"outcome": "output_submitted", "tokensUsed": 300, "durationMs": 800, "toolCallsCount": 1}
+	if strings.Contains(lastUserMessage(bundle), "?") {
+		body["messageKind"] = constants.ReportMessageKindReply
+		body["message"] = "Stub question: which tasks should the report count?"
+		return body
+	}
+	body["messageKind"] = constants.ReportMessageKindDraft
+	body["message"] = "Stub report: open tasks and tasks by status."
+	body["definition"] = json.RawMessage(stubReportDefinition)
+	return body
 }
 
 // chatCannedBody answers a chat turn: a reply echoing the owner's last message, or a task draft when the turn asks for one.

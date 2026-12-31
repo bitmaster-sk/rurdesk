@@ -62,6 +62,8 @@ function issue(
         releaseName: null,
         idConversation: null,
         conversationTitle: null,
+        idReport: null,
+        reportName: null,
         stage: 'design',
         elapsedMs: 0,
         runningSince: null,

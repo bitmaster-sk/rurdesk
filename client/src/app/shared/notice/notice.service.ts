@@ -17,7 +17,8 @@ import { WikiSavedNotice } from 'src/app/wiki/model/wiki-page.model';
 import { WikiProposalNotice } from 'src/app/wiki/model/wiki-proposal.model';
 import { Release } from 'src/app/release/model/release.model';
 import {
-    AgentConversationMessage,
+    AgentConversationMessageNotice,
+    AgentConversationStateNotice,
     AgentConversationTurnNotice
 } from 'src/app/agent-dialogue/model/agent-conversation.model';
 import { AgentActivityItem } from 'src/app/agent-ops/model/agent-activity.model';
@@ -64,13 +65,17 @@ export class NoticeService {
     private agentThinkingSubject = new Subject<Notice<unknown>>();
     public agentThinking$: Observable<Notice<unknown>> = this.agentThinkingSubject.asObservable();
 
-    private agentConversationSubject = new Subject<Notice<AgentConversationMessage>>();
-    public agentConversation$: Observable<Notice<AgentConversationMessage>> =
+    private agentConversationSubject = new Subject<Notice<AgentConversationMessageNotice>>();
+    public agentConversation$: Observable<Notice<AgentConversationMessageNotice>> =
         this.agentConversationSubject.asObservable();
 
     private agentConversationTurnSubject = new Subject<Notice<AgentConversationTurnNotice>>();
     public agentConversationTurn$: Observable<Notice<AgentConversationTurnNotice>> =
         this.agentConversationTurnSubject.asObservable();
+
+    private agentConversationStateSubject = new Subject<Notice<AgentConversationStateNotice>>();
+    public agentConversationState$: Observable<Notice<AgentConversationStateNotice>> =
+        this.agentConversationStateSubject.asObservable();
 
     private agentFleetSubject = new Subject<Notice<AgentFleetNotice>>();
     public agentFleet$: Observable<Notice<AgentFleetNotice>> =
@@ -251,11 +256,18 @@ export class NoticeService {
                 this.agentThinkingSubject.next(notice);
                 break;
             case NoticeSubject.AgentConversation:
-                this.agentConversationSubject.next(notice as Notice<AgentConversationMessage>);
+                this.agentConversationSubject.next(
+                    notice as Notice<AgentConversationMessageNotice>
+                );
                 break;
             case NoticeSubject.AgentConversationTurn:
                 this.agentConversationTurnSubject.next(
                     notice as Notice<AgentConversationTurnNotice>
+                );
+                break;
+            case NoticeSubject.AgentConversationState:
+                this.agentConversationStateSubject.next(
+                    notice as Notice<AgentConversationStateNotice>
                 );
                 break;
             case NoticeSubject.AgentFleet:

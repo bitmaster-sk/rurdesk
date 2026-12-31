@@ -1,0 +1,26 @@
+<div class="ui-field m-0">
+    <label class="required" [for]="inputId()">
+        {{ 'AGENT_CHAT.NEW_FORM.AGENT' | translate }}
+    </label>
+    <app-user-dropdown
+        class="w-full"
+        [inputId]="inputId()"
+        [formControl]="agentControl"
+        [users]="agents() ?? []"
+        [showClear]="false"
+        [emptyMessage]="'AGENT_CHAT.NEW_FORM.NO_AGENTS' | translate"
+    />
+    @if (agents()?.length === 0) {
+        <span class="ui-field-hint" data-testid="agent-picker-empty">
+            {{ emptyKey() | translate }}
+        </span>
+    }
+</div>
+@if (agent(); as choices) {
+    <app-chat-model-settings
+        [choices]="choices"
+        [agentName]="choices.name"
+        [settings]="settings()"
+        (settingsChange)="onSettings($event)"
+    />
+}

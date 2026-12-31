@@ -31,7 +31,8 @@ export class AgentConversationUnreadStore {
             filter(
                 notice =>
                     notice.action === NoticeAction.Create &&
-                    notice.payload.author === AgentConversationAuthor.Agent
+                    notice.payload.author === AgentConversationAuthor.Agent &&
+                    !notice.payload.idReport
             ),
             debounceTime(REPLY_REFRESH_DEBOUNCE_MS)
         );

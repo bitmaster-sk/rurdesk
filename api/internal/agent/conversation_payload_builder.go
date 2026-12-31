@@ -114,9 +114,8 @@ func (r *conversationRun) addTurnConfig(ctx context.Context, payload map[string]
 	return nil
 }
 
-// chatThread keeps the newest messages whose JSON fits in maxBytes, oldest first, and reports
-// whether older ones were dropped. A body over ChatMessageMaxBytes is cut with a marker first;
-// entries are pre-encoded so the budget counts what the gateway receives.
+// chatThread keeps the newest messages whose JSON fits in maxBytes, oldest first, and reports whether
+// older ones were dropped. A body over ChatMessageMaxBytes is cut and report content is left out.
 func chatThread(messages []*model.AgentConversationMessage, maxBytes int) ([]json.RawMessage, bool, error) {
 	kept := make([]json.RawMessage, 0, len(messages))
 	size := 0
@@ -136,9 +135,14 @@ func chatThread(messages []*model.AgentConversationMessage, maxBytes int) ([]jso
 	return kept, false, nil
 }
 
-// capChatMessage returns the message with its body cut to maxBytes on a rune boundary plus a
-// marker saying how much was left out. The original is not modified.
+// capChatMessage returns a copy without report content and with the body cut to maxBytes on a rune
+// boundary, plus a marker saying how much was left out.
 func capChatMessage(message *model.AgentConversationMessage, maxBytes int) *model.AgentConversationMessage {
+	if message.Definition != nil || message.ReportUpdateAt != nil {
+		bare := *message
+		bare.Definition, bare.ReportUpdateAt = nil, nil
+		message = &bare
+	}
 	if len(message.Body) <= maxBytes {
 		return message
 	}

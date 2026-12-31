@@ -108,6 +108,7 @@
                             size="small"
                             variant="text"
                             data-testid="chat-retry"
+                            [disabled]="isRetryDisabled()"
                             (click)="retry.emit()"
                         >
                             {{ 'AGENT_CHAT.RETRY' | translate }}
@@ -126,7 +127,7 @@
                 }
             }
         } @empty {
-            <div class="agent-chat-empty">{{ 'AGENT_CHAT.EMPTY_CONVERSATION' | translate }}</div>
+            <div class="agent-chat-empty">{{ emptyKey() | translate }}</div>
         }
         @if (store.isAnswering()) {
             <app-chat-row [author]="current.agent">
@@ -138,6 +139,15 @@
                     (thinkingChange)="store.keepThinking($event)"
                 />
             </app-chat-row>
+        } @else if (store.isQueued()) {
+            <div class="agent-chat-system" data-testid="chat-queued">
+                {{
+                    'AGENT_CHAT.QUEUED'
+                        | translate: { position: current.agentStatus.queuePosition ?? 1 }
+                }}
+            </div>
+        }
+        @if (store.isTurnUnderway()) {
             <div class="flex justify-center py-[var(--ui-space-s)]">
                 <ui-button
                     variant="outlined"
@@ -145,7 +155,9 @@
                     size="small"
                     data-testid="chat-stop"
                     [label]="'AGENT_CHAT.STOP' | translate"
-                    [disabled]="store.isStopping() || store.idTaskLive() === null"
+                    [disabled]="
+                        store.isStopping() || (!store.isQueued() && store.idTaskLive() === null)
+                    "
                     (click)="store.stop()"
                 >
                     <tabler-icon icon="player-stop" [size]="14" />
@@ -160,7 +172,11 @@
     }
     <ng-content select="[threadNotice]" />
     @if (isComposerShown()) {
-        <div class="agent-chat-composer">
+        <div
+            class="agent-chat-composer"
+            [class.is-disabled]="isComposerDisabled()"
+            [inert]="isComposerDisabled()"
+        >
             <app-message-editor
                 #composer
                 mode="create"

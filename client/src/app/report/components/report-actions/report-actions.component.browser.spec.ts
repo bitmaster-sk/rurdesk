@@ -9,6 +9,7 @@ import {
     IconPencil,
     IconPrinter,
     IconShare,
+    IconSparkles,
     IconTrash,
     IconX,
     TablerIconComponent,
@@ -60,6 +61,7 @@ describe('ReportActionsComponent', () => {
                     IconPencil,
                     IconPrinter,
                     IconShare,
+                    IconSparkles,
                     IconTrash,
                     IconX
                 }),
@@ -86,6 +88,7 @@ describe('ReportActionsComponent', () => {
         fixture.componentInstance.left.subscribe(() => events.push('left'));
         fixture.componentInstance.filtersSaved.subscribe(() => events.push('filters'));
         fixture.componentInstance.editRequested.subscribe(() => events.push('edit'));
+        fixture.componentInstance.aiRequested.subscribe(() => events.push('ai'));
         fixture.componentInstance.copyRequested.subscribe(() => events.push('copy'));
         fixture.detectChanges();
         const find = (id: string) =>
@@ -117,12 +120,19 @@ describe('ReportActionsComponent', () => {
         expect(print).toHaveBeenCalledTimes(1);
         expect(events).toEqual(['filters']);
         expect(menu().map(item => item.textContent.trim())).toEqual([
+            'Edit with AI',
             'Rename',
             'Share with the project',
             'Save as a copy',
             'Delete'
         ]);
         print.mockRestore();
+    });
+
+    it('hands the report over to the agent', () => {
+        const { pick, events } = render();
+        pick('Edit with AI');
+        expect(events).toEqual(['ai']);
     });
 
     it('offers to save filters only when they differ', () => {

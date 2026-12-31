@@ -1,6 +1,6 @@
 ---
 title: Reports
-description: See the tasks and tracked time of a project as numbers, charts and tables. Filter a report, share it with the project and print it.
+description: See the tasks and tracked time of a project as numbers, charts and tables. Build a report by hand or with an agent, filter it, share it with the project and print it.
 ---
 
 # Reports
@@ -15,10 +15,12 @@ first and your private ones after them.
 
 ## Creating a report
 
-Click **New report** and choose what it starts with. Both choices are also in the
+Click **New report** and choose what it starts with. All choices are also in the
 command palette.
 
 - **Empty report** has no content and opens for editing.
+- **New report with AI** is also empty and opens with a panel where you
+  [tell an agent](#building-a-report-with-an-agent) what the report should show.
 - **Common numbers and charts** has the number of open tasks, the tracked time,
   the number of new tasks, open tasks by status and by severity, new tasks by
   week and tracked time by person.
@@ -80,6 +82,64 @@ If the content was changed while you were editing it, saving asks what to do:
 
 If the report was deleted or you can no longer open it, you can still save your
 work as a copy.
+
+## Building a report with an agent
+
+Instead of adding blocks yourself, you can describe the report to an
+[agent](../agentic-workflow/agents.md) and it builds the content for you. Open the
+panel with:
+
+- **New report with AI**,
+- **Edit with AI** in the menu next to **Print** of an existing report,
+- **AI** in the bar of a report that is open for editing.
+
+![Dialogue with an agent beside the report it builds](../../assets/img/report-agent.png)
+
+Pick one of the agents of the project, its model and thinking effort, and click
+**Start**. Without an agent in the project the panel says so; an owner of the
+project adds one in the project settings.
+
+Write what the report should show, for example *open tasks by person and the time
+tracked last month*. The agent sees the report as you have it in the editor, with
+your unsaved changes. It answers in one of two ways:
+
+- **It asks**, when something is not clear. The report stays as it was; answer in the
+  panel.
+- **It puts a draft into the report.** You see it with its data at once, but it is not
+  saved. Go on by hand, write what to change, or click **Save**. **Undo** in the panel
+  returns the content from before the draft, until you change something, save or send
+  another message.
+
+While the agent works, the content cannot be changed or saved; the filters work.
+**Stop** ends its work and leaves the report as it is. After an error, **Retry**
+sends the same message again with what is in the editor now.
+
+You can close the panel to look at the report. The agent goes on, and a message you have
+not sent yet is still there when you open the panel again.
+
+The agent changes the blocks and the filters only. It cannot save the report, rename
+it or share it, and it does not change tasks.
+
+### Coming back to an unfinished draft
+
+You can leave the page while the agent works. When you return before it finishes, the
+report opens with the content you sent and waits for the draft. When it has finished
+in the meantime, or somebody has saved the report since you sent the message, the
+report opens as it is saved and offers the unfinished draft once it is ready:
+
+- **Use draft** puts it into the editor,
+- **Discard** forgets it and keeps the report as it is saved.
+
+Until you choose, you cannot send another message. The offer also tells you when the
+report has changed since. The same offer appears in another tab where you have the
+report open; that tab is never overwritten by itself.
+
+### Who sees the dialogue
+
+Only you see it, even in a shared report. Everybody who may manage the report can have
+their own dialogue. **Start over** deletes yours, so you can start again, also with
+another agent; what is in the editor stays there. Deleting the report deletes all
+dialogues about it.
 
 ## Copying a report
 

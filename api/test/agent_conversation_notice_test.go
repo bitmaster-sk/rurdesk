@@ -25,6 +25,7 @@ func (s *AgentConversationDispatchSuite) requireNoticeMatchesDetail(conv *model.
 	s.Require().NoError(err)
 	for key, want := range map[string]any{
 		"idConversation":   conv.IdConversation,
+		"idReport":         detail.Conversation.IdReport,
 		"idRun":            detail.Conversation.IdRun,
 		"agentStatus":      detail.AgentStatus,
 		"stats":            detail.Stats,

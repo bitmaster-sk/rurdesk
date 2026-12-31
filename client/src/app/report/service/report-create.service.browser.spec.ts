@@ -42,6 +42,17 @@ describe('ReportCreateService', () => {
         expect(service.isBusy()).toBe(false);
     });
 
+    it('opens an empty report with the panel of the agent', () => {
+        service.create(3, 'ai');
+        response.next({ idReport: 8 });
+        expect(api.insert$.mock.calls[0][0]).toMatchObject({
+            definition: { v: 1, filters: [], blocks: [] }
+        });
+        expect(router.navigate).toHaveBeenCalledWith(['/project', 3, 'report', 8], {
+            queryParams: { edit: true, ai: true }
+        });
+    });
+
     it('opens an empty report to be edited', () => {
         service.create(3, 'empty');
         response.next({ idReport: 8 });

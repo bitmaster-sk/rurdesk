@@ -11,13 +11,17 @@ import (
 
 // registerPlanTools registers the sole agent-only tool that ends a stage
 // attempt. Available in every stage subset since every productive stage
-// completes through it; a chat turn gets its own wording and message kinds.
+// completes through it; a chat and a report turn get their own wording and message kinds.
 func registerPlanTools(server *mcpsdk.MCPServer, dispatcher *Dispatcher, stage string) {
 	handler := func(ctx context.Context, req mcpgo.CallToolRequest) (*mcpgo.CallToolResult, error) {
 		return handleCompleteStage(ctx, req, dispatcher)
 	}
-	if stage == StageChat {
+	switch stage {
+	case StageChat:
 		server.AddTool(chatCompleteStageTool(), handler)
+		return
+	case StageReport:
+		server.AddTool(reportCompleteStageTool(), handler)
 		return
 	}
 	server.AddTool(
@@ -55,23 +59,41 @@ func registerPlanTools(server *mcpsdk.MCPServer, dispatcher *Dispatcher, stage s
 // chatCompleteStageTool ends a chat turn: the message is the reply shown to the
 // user in the conversation.
 func chatCompleteStageTool() mcpgo.Tool {
-	return mcpgo.NewTool("complete_stage",
-		mcpgo.WithDescription(
-			"End the current chat turn. Required exactly once per turn: output_submitted posts your message into the conversation; errored ends the turn with an error the user sees.",
-		),
+	return turnCompleteStageTool(
+		"End the current chat turn. Required exactly once per turn: output_submitted posts your message into the conversation; errored ends the turn with an error the user sees.",
+		mcpgo.WithString("message_kind",
+			mcpgo.Enum(constants.ChatMessageKinds...),
+			mcpgo.Description("chat_reply: an answer to the user. task_draft: the task draft the user asked for, a Markdown document whose first line is \"# <title>\". Required when message is set.")),
+	)
+}
+
+// reportCompleteStageTool ends a turn of a conversation about a report: the definition replaces
+// what the user has in the report editor.
+func reportCompleteStageTool() mcpgo.Tool {
+	return turnCompleteStageTool(
+		"End the current turn. Required exactly once per turn: output_submitted sends your message, and the report when you have one, to the user; errored ends the turn with an error the user sees. "+
+			"A definition with mistakes is refused with a list of all of them and the turn stays open: correct them and call this tool again.",
+		mcpgo.WithString("message_kind",
+			mcpgo.Enum(constants.ReportMessageKinds...),
+			mcpgo.Description("report_draft: a report, sent with definition. report_reply: a question or an explanation, sent without definition. Required when message is set.")),
+		mcpgo.WithObject("definition", mcpgo.Description("The whole report definition as one JSON object, see get_report_guide. Required with report_draft, not allowed with report_reply.")),
+	)
+}
+
+// turnCompleteStageTool holds what every conversation turn is completed with.
+func turnCompleteStageTool(description string, options ...mcpgo.ToolOption) mcpgo.Tool {
+	return mcpgo.NewTool("complete_stage", append([]mcpgo.ToolOption{
+		mcpgo.WithDescription(description),
 		mcpgo.WithNumber("id_task", mcpgo.Required(), mcpgo.Description("The id_task from the stage_execute event payload.")),
 		mcpgo.WithString("outcome", mcpgo.Required(), mcpgo.Enum(constants.StageOutcomeOutputSubmitted, constants.StageOutcomeErrored),
 			mcpgo.Description("output_submitted with your reply, or errored when you cannot answer.")),
 		mcpgo.WithString("message", mcpgo.Description("Your reply, plain markdown. Required when outcome=output_submitted."+taskLinkHint)),
-		mcpgo.WithString("message_kind",
-			mcpgo.Enum(constants.ChatMessageKinds...),
-			mcpgo.Description("chat_reply: an answer to the user. task_draft: the task draft the user asked for, a Markdown document whose first line is \"# <title>\". Required when message is set.")),
 		mcpgo.WithNumber("tokens_used", mcpgo.Description("Tokens used by this turn.")),
 		mcpgo.WithNumber("duration_ms", mcpgo.Description("Wall time of this turn in milliseconds.")),
 		mcpgo.WithNumber("tool_calls", mcpgo.Description("Tool calls made by this turn.")),
 		mcpgo.WithString("error_reason", mcpgo.Description("Short machine-friendly reason. Required when outcome=errored.")),
 		mcpgo.WithString("error_detail", mcpgo.Description("Free-form human-readable detail. Optional.")),
-	)
+	}, options...)...)
 }
 
 func handleCompleteStage(ctx context.Context, req mcpgo.CallToolRequest, dispatcher *Dispatcher) (*mcpgo.CallToolResult, error) {
@@ -99,6 +121,9 @@ func handleCompleteStage(ctx context.Context, req mcpgo.CallToolRequest, dispatc
 		if v := req.GetString(snake, ""); v != "" {
 			body[camel] = v
 		}
+	}
+	if definition, isSet := req.GetArguments()["definition"]; isSet {
+		body["definition"] = definition
 	}
 	intMappings := map[string]string{
 		"tokens_used": "tokensUsed",

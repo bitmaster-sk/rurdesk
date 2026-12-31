@@ -35,26 +35,28 @@ func DefaultLimits(pool *pgxpool.Pool) Limits {
 }
 
 type Service struct {
-	pool        *pgxpool.Pool
-	queryRepo   *repository.ReportQueryRepository
-	reportRepo  *repository.ReportRepository
-	projectRepo *repository.ProjectRepository
-	acl         *service.AclService
-	catalog     *model.ReportCatalog
-	limits      Limits
-	limiter     *requestLimiter
+	pool             *pgxpool.Pool
+	queryRepo        *repository.ReportQueryRepository
+	reportRepo       *repository.ReportRepository
+	conversationRepo *repository.AgentConversationRepository
+	projectRepo      *repository.ProjectRepository
+	acl              *service.AclService
+	catalog          *model.ReportCatalog
+	limits           Limits
+	limiter          *requestLimiter
 }
 
 func NewService(
 	pool *pgxpool.Pool,
 	queryRepo *repository.ReportQueryRepository,
 	reportRepo *repository.ReportRepository,
+	conversationRepo *repository.AgentConversationRepository,
 	projectRepo *repository.ProjectRepository,
 	acl *service.AclService,
 	limits Limits,
 ) *Service {
 	return &Service{
-		pool: pool, queryRepo: queryRepo, reportRepo: reportRepo, projectRepo: projectRepo, acl: acl,
+		pool: pool, queryRepo: queryRepo, reportRepo: reportRepo, conversationRepo: conversationRepo, projectRepo: projectRepo, acl: acl,
 		catalog: buildCatalog(), limits: limits, limiter: newRequestLimiter(limits.ProcessSlots),
 	}
 }

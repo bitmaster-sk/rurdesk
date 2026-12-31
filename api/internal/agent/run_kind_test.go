@@ -78,6 +78,7 @@ var runKindRuleExceptions = map[string]string{
 	"model/attachment.go":              "IdIssue of an attachment scope, not of a run",
 	"agent/run_kind.go":                "the registry",
 	"agent/run_kind_chat.go":           "the chat implementation",
+	"agent/run_kind_report.go":         "the report implementation",
 	"agent/run_kind_issue.go":          "the issue implementation",
 	"agent/run_kind_release_notes.go":  "the release notes implementation",
 	"agent/run_kind_planned.go":        "steps the issue and release notes implementations share",

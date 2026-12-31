@@ -121,7 +121,12 @@ export abstract class AgentRosterConverter {
     ): Omit<AgentWorkView, 'reason'> {
         return {
             number: work.idIssuePublic,
-            title: work.issueTitle ?? work.releaseName ?? work.conversationTitle ?? '',
+            title:
+                work.issueTitle ??
+                work.releaseName ??
+                work.reportName ??
+                work.conversationTitle ??
+                '',
             untitled: work.idConversation === null ? null : 'AGENT_CHAT.UNTITLED',
             link: this.toLink(work),
             project: (work.idProject !== null && projectNames.get(work.idProject)) || null,
@@ -136,6 +141,9 @@ export abstract class AgentRosterConverter {
     private static toLink(work: AgentFleetWork): string | null {
         if (work.idIssuePublic !== null) {
             return `/project/${work.idProject}/issue/${work.idIssuePublic}`;
+        }
+        if (work.idReport !== null) {
+            return `/project/${work.idProject}/report/${work.idReport}`;
         }
         if (work.idConversation !== null) {
             return `/agent-chat/${work.idConversation}`;

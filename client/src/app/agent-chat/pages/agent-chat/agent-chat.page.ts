@@ -25,8 +25,7 @@ import { AgentConversationApi } from 'src/app/agent-dialogue/api/agent-conversat
 import { AgentConversationAuthor } from 'src/app/agent-dialogue/constants/agent-conversation-author.enum';
 import {
     AgentConversation,
-    AgentConversationListItem,
-    AgentConversationSettings
+    AgentConversationListItem
 } from 'src/app/agent-dialogue/model/agent-conversation.model';
 import { AgentDialogueStore } from 'src/app/agent-dialogue/store/agent-dialogue.store';
 import { AgentConversationUnreadStore } from '../../store/agent-conversation-unread.store';
@@ -124,7 +123,7 @@ export class AgentChatPage implements OnInit {
         this.sNotice.agentConversation$
             .pipe(takeUntilDestroyed(this.destroyRef))
             .subscribe(notice => {
-                if (notice.action === NoticeAction.Create) {
+                if (notice.action === NoticeAction.Create && !notice.payload.idReport) {
                     this.listRequest.next();
                 }
             });
@@ -136,6 +135,14 @@ export class AgentChatPage implements OnInit {
         });
 
         this.store.opened$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(detail => {
+            const { idReport, idProject } = detail.conversation;
+            if (idReport !== null) {
+                void this.router.navigate(['/project', idProject, 'report', idReport], {
+                    queryParams: { ai: true },
+                    replaceUrl: true
+                });
+                return;
+            }
             if (AgentChatPage.isUnread(detail.conversation)) {
                 this.markRead(detail.conversation.idConversation);
             }
@@ -213,14 +220,6 @@ export class AgentChatPage implements OnInit {
             if (this.idConversation() === idConversation) {
                 this.store.reload();
             }
-        });
-    }
-
-    // The header shows what was stored; a refusal (the agent started answering) shows the current model again.
-    protected onChangeSettings(idConversation: number, settings: AgentConversationSettings): void {
-        this.api.updateSettings$(idConversation, settings).subscribe({
-            next: () => this.store.reload(),
-            error: () => this.store.reload()
         });
     }
 

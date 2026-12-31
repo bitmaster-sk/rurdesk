@@ -10,13 +10,16 @@ import (
 
 // agentStages are the stages the gateway starts an agent for.
 var agentStages = []string{
-	StageBrainstorming, StageDesign, StageImplementationPlan, StageImplementation, StageReleaseNotes, StageChat,
+	StageBrainstorming, StageDesign, StageImplementationPlan, StageImplementation, StageReleaseNotes, StageChat, StageReport,
 }
 
 func runTokenTask(repo AgentRunGitRepo, stage string) Task {
 	task := Task{Repo: repo, IdTask: 100, IdRun: 500, IdUserAgent: 1, IdIssue: 300, Stage: stage, AttemptNo: 1, RunToken: testRunToken}
 	if stage == StageChat {
 		task.Chat = &ChatContext{IdConversation: 9, Mode: ChatModeReply}
+	}
+	if stage == StageReport {
+		task.Report = &ReportContext{Name: "Weekly"}
 	}
 	return task
 }

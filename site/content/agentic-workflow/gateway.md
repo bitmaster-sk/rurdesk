@@ -44,7 +44,7 @@ The gateway refuses to start without all four:
 
 | Var                        | Purpose                                                                                                                                                                                                                                                                                |
 | -------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `TRACKER_URL`              | Base URL of the tracker, e.g. `http://rurdesk:1000`. The fixed paths are appended in code: `/mcp/http` for the agent's MCP client (non-implementation stages get the restricted `/mcp/plan/http` subset automatically), `/mcp/chat/http` for chat stages, and `/api/private` for REST calls (status, heartbeats, recovery). The agent reaches the tracker at this URL, so it must work from inside the gateway container. |
+| `TRACKER_URL`              | Base URL of the tracker, e.g. `http://rurdesk:1000`. The fixed paths are appended in code: `/mcp/http` for the agent's MCP client (non-implementation stages get the restricted `/mcp/plan/http` subset automatically), `/mcp/chat/http` for chat stages, `/mcp/report/http` for report stages, and `/api/private` for REST calls (status, heartbeats, recovery). The agent reaches the tracker at this URL, so it must work from inside the gateway container. |
 | `GATEWAY_TO_TRACKER_TOKEN` | The agent's API token, sent as Bearer on the gateway's own tracker requests (status, heartbeats, stats). The agent process never gets it: its MCP client uses a [run token](#the-run-token). **Issued from the tracker admin UI** (agent credentials).                                                                                                                       |
 | `TRACKER_TO_GATEWAY_TOKEN` | Hex-encoded 32-byte HMAC token shared with the tracker. Verifies the `X-Tracker-Signature` on incoming `POST /event`. **Shown once when you register the agent's gateway** (see [Agents](./agents.md)).                                                                                |
 | `MODELS`                   | The models this gateway allows, separated by commas. See [Models](#models).                                                                                                                                                                                                            |
@@ -415,8 +415,8 @@ to be configured.
   API token is regenerated or revoked, and after **24 hours** at the latest. A revision, an answer or **Continue** starts a new
   attempt with a new token, however long the run waited.
 - **Permissions.** In an issue or release notes run the agent reaches with it what
-  it reaches with its API token. A chat turn is limited, see
-  [The chat stage](#the-chat-stage). A run token completes only tasks of its own
+  it reaches with its API token. Chat and report turns are limited, see
+  [The chat stage](#the-chat-stage) and [The report stage](#the-report-stage). A run token completes only tasks of its own
   run, cannot manage API keys and cannot open the WebSocket. Neither token can
   approve a stage or use the other run actions
   [reserved for people](./agents.md#approving-a-stage).
@@ -425,7 +425,8 @@ to be configured.
 - **Missing token.** A stage that arrives without one fails with
   `tracker_missing_run_token`. **Update the tracker before its gateways**: a new
   gateway does not work with a tracker that sends no run token, while an older
-  gateway keeps working with a new tracker.
+  gateway runs the stages it knows. It refuses new ones, such as the
+  [report stage](#the-report-stage), until you update it.
 - **Limits.** Apart from those run actions, the token limits how long leaked
   credentials work, not what the agent may do while it runs. The agent runs as the
   same system user as the gateway, so an agent with a shell can still reach the
@@ -440,7 +441,7 @@ download [task attachments](../using-the-tracker/features.md#mcp-server)
 there with `curl` and prepare files to upload there, so neither lands in the
 worktree. The prompt allows this download and upload even in stages that
 otherwise forbid file writes and shell commands, and tells the agent to unpack
-and pack archives there too. Brainstorming and the chat only download;
+and pack archives there too. Brainstorming, the chat and the report stage only download;
 brainstorming submits a fixed message when nothing is unclear, so it has no
 place for an upload link. If the gateway is killed
 mid-stage, the directory stays until the container is recreated.
@@ -494,6 +495,23 @@ An [agent chat](./agent-chat.md) message arrives as a `stage_execute` for the
   and before queued issue runs, and re-queues it when the gateway restarts, up to 3
   attempts per message. Steady chat traffic on a shared agent therefore delays
   its queued issue runs.
+
+## The report stage
+
+When somebody [builds a report with an agent](../using-the-tracker/reports.md#building-a-report-with-an-agent),
+each of their messages arrives as a `stage_execute` for the `report` stage. It runs
+like [the chat stage](#the-chat-stage), with these differences:
+
+- **Endpoint and token.** The agent's MCP client uses `/mcp/report/http`, which has the
+  reading tools of a chat and a guide to report definitions. The
+  [run token](#the-run-token) can only read, in the project of the report; it reaches
+  the list of what a report may contain, but no saved reports.
+- **Result.** The agent hands in a question or a whole report. The tracker checks the
+  report and returns every error to the agent, which corrects it in the same turn.
+- **Worktree.** None. The agent works in a scratch directory and nothing is cloned.
+
+A gateway older than the tracker does not know this stage, so the message ends with an
+error. Update the gateway and click **Retry**.
 
 ## Healthcheck & verifying a deploy
 

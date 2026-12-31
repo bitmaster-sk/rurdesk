@@ -17,6 +17,7 @@ import { UserDropdownComponent } from '../../../shared/user-dropdown/user-dropdo
 import { UiModule } from '../../../ui/ui.module';
 import { AgentConversationApi } from 'src/app/agent-dialogue/api/agent-conversation.api.service';
 import { AgentConversationAgent } from 'src/app/agent-dialogue/model/agent-conversation.model';
+import { AgentPickerComponent } from 'src/app/agent-dialogue/components/agent-picker/agent-picker.component';
 import { ChatModelSettingsComponent } from 'src/app/agent-dialogue/components/chat-model-settings/chat-model-settings.component';
 import { NewConversationComponent } from './new-conversation.component';
 
@@ -55,6 +56,7 @@ describe('NewConversationComponent (browser)', () => {
         await TestBed.configureTestingModule({
             declarations: [
                 NewConversationComponent,
+                AgentPickerComponent,
                 ChatModelSettingsComponent,
                 AgentEffortHintComponent,
                 AgentEffortLabelComponent,

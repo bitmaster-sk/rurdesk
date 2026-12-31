@@ -76,10 +76,14 @@ func parseStageExecutePayload(event WebhookEvent) (Task, error) {
 		task.Wiki = parseWiki(bundle.Wiki)
 		task.WikiProposals = parseWikiProposals(bundle.WikiProposals)
 		task.Release = parseRelease(bundle.Release)
-		if payload.Stage == StageChat {
+		switch payload.Stage {
+		case StageChat:
 			task.Chat = parseChat(bundle)
 			task.Conversation = parseChatThread(bundle.ReviewThread)
-		} else {
+		case StageReport:
+			task.Report = parseReport(bundle)
+			task.Conversation = parseChatThread(bundle.ReviewThread)
+		default:
 			task.Conversation = parseIssueThread(bundle.ReviewThread, bundle.IdMessageSeen)
 			task.HasNewFeedback = slices.ContainsFunc(task.Conversation, func(message TaskMessage) bool { return message.IsNew })
 		}

@@ -11,7 +11,7 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
-// The routes below bound a run token without the agent's own access, i.e. a chat turn's.
+// The routes below bound a run token without the agent's own access, i.e. the token of a conversation turn.
 
 // runTokenProjectRoute roots the per-project routes, whose project role checks the run scope
 // restricts to the run's projects.
@@ -28,8 +28,9 @@ const runTokenWebsocketRoute = "/api/private/ws"
 const runTokenMessageRoute = "/api/private/message"
 
 // runTokenReadRoutes are the reads outside a project a run token may make. Most list only the
-// caller's visible projects or the caller itself. The two attachment routes are not such lists:
-// the attachment service applies the run scope to them. Every other route outside a project is refused.
+// caller's visible projects or the caller itself; the report catalog is the same for everybody.
+// The two attachment routes are not such lists: the attachment service applies the run scope to
+// them. Every other route outside a project is refused.
 var runTokenReadRoutes = map[string]bool{
 	"/api/private/user":                              true,
 	"/api/private/project":                           true,
@@ -38,6 +39,7 @@ var runTokenReadRoutes = map[string]bool{
 	"/api/private/issue-type":                        true,
 	"/api/private/tag":                               true,
 	"/api/private/custom-field":                      true,
+	"/api/private/report/catalog":                    true,
 	"/api/private/attachment/:id/download-temp-link": true,
 	"/api/private/issue/:idIssue/attachment":         true,
 }

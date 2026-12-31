@@ -27,9 +27,12 @@ type AgentFleetWork struct {
 	IssueTitle    *string `json:"issueTitle"`
 	IdRelease     *int64  `json:"idRelease"`
 	ReleaseName   *string `json:"releaseName"`
-	// IdConversation and ConversationTitle are set only for a chat of the viewer.
+	// IdConversation and ConversationTitle are set only for a conversation of the viewer, IdReport and
+	// ReportName when it is about a report.
 	IdConversation    *int64  `json:"idConversation"`
 	ConversationTitle *string `json:"conversationTitle"`
+	IdReport          *int64  `json:"idReport"`
+	ReportName        *string `json:"reportName"`
 	Stage             string  `json:"stage"`
 	// ElapsedMs is the time of the finished attempts, without the wait for a person.
 	ElapsedMs int64 `json:"elapsedMs"`
@@ -74,10 +77,12 @@ type AgentFleetRun struct {
 	// IsPrClosed means that the run failed because its pull request was closed without a merge.
 	IsPrClosed bool
 	Attempts   []TaskAttempt
-	// IdOwner is the user a chat run's conversation belongs to.
+	// IdOwner is the user the conversation of the run belongs to.
 	IdOwner           *int64
 	IdConversation    *int64
 	ConversationTitle *string
+	IdReport          *int64
+	ReportName        *string
 }
 
 // TaskAttempt is the part of an agent task that the time of its run is counted from.

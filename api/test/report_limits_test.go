@@ -20,7 +20,7 @@ import (
 var relaxedLimits = report.Limits{Wait: 5 * time.Second, BlockTimeout: 5 * time.Second, Budget: 20 * time.Second, ProcessSlots: 2}
 
 func (s *reportSeed) service(pool *pgxpool.Pool, limits report.Limits) *report.Service {
-	return report.NewService(pool, repository.NewReportQueryRepository(pool), repository.NewReportRepository(pool), injector.GetProjectRepository(), injector.GetAclService(), limits)
+	return report.NewService(pool, repository.NewReportQueryRepository(pool), repository.NewReportRepository(pool), injector.GetAgentConversationRepository(), injector.GetProjectRepository(), injector.GetAclService(), limits)
 }
 
 // lock makes every query over the table wait until the returned function is called.

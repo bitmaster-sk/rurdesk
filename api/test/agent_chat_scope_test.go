@@ -328,7 +328,11 @@ func (s *AgentChatScopeSuite) TestChatScope_RejectsReadsOutsideProjectRoutes() {
 	}
 	s.Equal(http.StatusForbidden, s.status("GET", "/api/private/ws", "", turn.token))
 
-	// Reports are not open to a chat turn.
+	// A turn learns what a report may contain, and nothing about the reports themselves.
+	s.Equal(http.StatusOK, s.status("GET", "/api/private/report/catalog", "", turn.token))
+	s.Equal(http.StatusForbidden, s.status("GET", "/api/private/report/1", "", turn.token))
+	s.Equal(http.StatusForbidden, s.status("PATCH", "/api/private/report/1", "{}", turn.token))
+	s.Equal(http.StatusForbidden, s.status("GET", "/api/private/report/1/conversation", "", turn.token))
 	s.Equal(http.StatusForbidden, s.status("GET", fmt.Sprintf("/api/private/report?idProject=%d", s.P1), "", turn.token))
 	s.Equal(http.StatusForbidden, s.status("POST", "/api/private/report", "{}", turn.token))
 	s.Equal(http.StatusForbidden, s.status("POST", "/api/private/report/query", "{}", turn.token))

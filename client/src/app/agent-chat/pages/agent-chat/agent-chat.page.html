@@ -33,7 +33,7 @@
             (attachProject)="onAttachProject($event)"
             (detachProject)="onDetachProject($event)"
             (pinChange)="onPinConversation(current.conversation.idConversation, $event)"
-            (settingsChange)="onChangeSettings(current.conversation.idConversation, $event)"
+            (settingsChange)="store.updateSettings($event)"
             (deleteConversation)="onDeleteConversation(current.conversation.idConversation)"
         />
         <app-dialogue-thread

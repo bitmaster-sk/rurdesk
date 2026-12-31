@@ -47,6 +47,7 @@ export class ReportActionsComponent {
     public readonly filtersSaved = output<void>();
     public readonly editRequested = output<void>();
     public readonly copyRequested = output<void>();
+    public readonly aiRequested = output<void>();
 
     private readonly api = inject(ReportApi);
     private readonly access = inject(ReportAccessService);
@@ -82,6 +83,11 @@ export class ReportActionsComponent {
             return copy;
         }
         return [
+            {
+                labelKey: 'REPORT.AI.EDIT',
+                icon: 'sparkles',
+                command: () => this.aiRequested.emit()
+            },
             { labelKey: 'REPORT.RENAME', icon: 'pencil', command: () => this.onRename() },
             this.report().isShared
                 ? { labelKey: 'REPORT.UNSHARE', icon: 'share', command: () => this.onUnshare() }

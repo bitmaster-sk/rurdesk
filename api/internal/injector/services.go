@@ -489,14 +489,14 @@ func GetSavedViewController() *controller.SavedViewController {
 func GetReportService() *report.Service {
 	instance, _ := di.GetWithNew("report-service", func() (any, error) {
 		pool := mustDb()
-		return report.NewService(pool, repository.NewReportQueryRepository(pool), repository.NewReportRepository(pool), GetProjectRepository(), GetAclService(), report.DefaultLimits(pool)), nil
+		return report.NewService(pool, repository.NewReportQueryRepository(pool), repository.NewReportRepository(pool), GetAgentConversationRepository(), GetProjectRepository(), GetAclService(), report.DefaultLimits(pool)), nil
 	})
 	return instance.(*report.Service)
 }
 
 func GetReportController() *controller.ReportController {
 	instance, _ := di.GetWithNew("report-controller", func() (any, error) {
-		return controller.NewReportController(GetReportService()), nil
+		return controller.NewReportController(GetReportService(), GetAgentConversationService(), GetDispatcher()), nil
 	})
 	return instance.(*controller.ReportController)
 }
@@ -772,6 +772,8 @@ func GetAgentConversationService() *service.AgentConversationService {
 			GetProjectRepository(),
 			GetAclService(),
 			GetAgentTaskConfigService(),
+			GetReportService(),
+			GetNotifier(),
 		), nil
 	})
 	return instance.(*service.AgentConversationService)
@@ -837,6 +839,7 @@ func GetRunKindDeps() agent.RunKindDeps {
 		Releases:          GetReleaseService(),
 		AgentTaskConfig:   GetAgentTaskConfigService(),
 		Conversations:     GetAgentConversationService(),
+		Reports:           GetReportService(),
 		AttachmentLinkSvc: GetAttachmentLinkService(),
 		Thinking:          mustAgentThinkingService(),
 		Notifier:          GetNotifier(),

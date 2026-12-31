@@ -40,8 +40,8 @@ func registerAttachmentTools(server *mcpsdk.MCPServer, dispatcher *Dispatcher, s
 			return handleListAttachments(ctx, req, dispatcher)
 		},
 	)
-	// The one write tool of the plan stage: the chat cannot upload, every other stage can.
-	if stage == StageChat {
+	// The one write tool of the plan stage: a conversation cannot upload, every other stage can.
+	if isConversation(stage) {
 		return
 	}
 	server.AddTool(

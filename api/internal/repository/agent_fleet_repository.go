@@ -81,13 +81,14 @@ func (r *AgentFleetRepository) LoadRuns(ctx context.Context, idsUserAgent []int6
 		       coalesce(fr.stage, last_task.stage, ''), coalesce(fr.is_stale, false),
 		       last_failure.from_phase IS NOT DISTINCT FROM $5,
 		       r.id_issue IS NOT NULL, i.id_issue_public, i.title, i.assigned_to, coalesce(st.final, false),
-		       rel.id_release, rel.name, conv.id_user, conv.id_conversation, conv.title
+		       rel.id_release, rel.name, conv.id_user, conv.id_conversation, conv.title, conv.id_report, rep.name
 		FROM fleet_run fr
 		JOIN agent.run r ON r.id_run = fr.id_run
 		LEFT JOIN issues.issue i ON i.id_issue = r.id_issue
 		LEFT JOIN issues.state st ON st.id_state = i.id_state
 		LEFT JOIN issues.release rel ON rel.id_release = r.id_release
 		LEFT JOIN agent.conversation conv ON conv.id_run = r.id_run
+		LEFT JOIN issues.report rep ON rep.id_report = conv.id_report
 		LEFT JOIN LATERAL (
 			SELECT t.stage FROM agent.task t WHERE t.id_run = fr.id_run ORDER BY t.id_task DESC LIMIT 1
 		) last_task ON fr.stage IS NULL
@@ -112,7 +113,8 @@ func (r *AgentFleetRepository) LoadRuns(ctx context.Context, idsUserAgent []int6
 		err := row.Scan(&run.IdRun, &run.IdUserAgent, &run.Kind, &run.IdProject, &run.Phase, &run.IsExecuting, &run.Stage,
 			&run.IsStale, &run.IsPrClosed,
 			&run.HasIssue, &run.IdIssuePublic, &run.IssueTitle, &run.IdAssignee, &run.IsIssueFinal,
-			&run.IdRelease, &run.ReleaseName, &run.IdOwner, &run.IdConversation, &run.ConversationTitle)
+			&run.IdRelease, &run.ReleaseName, &run.IdOwner, &run.IdConversation, &run.ConversationTitle,
+			&run.IdReport, &run.ReportName)
 		return run, err
 	})
 	if err != nil {

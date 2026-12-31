@@ -3,6 +3,7 @@ package agent
 import (
 	"cmp"
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"slices"
@@ -49,21 +50,19 @@ type turnRules interface {
 
 // turnResult is the agent message a finished turn stores.
 type turnResult struct {
-	kind string
+	kind       string
+	definition json.RawMessage
 }
 
-// conversationRun is the run of a conversation. Each turn is a task: an answer becomes an agent
-// message, a failed turn an error message or a retry. A turn never fails its run, and every notice
-// goes to the conversation owner only.
+// conversationRun is the run of a conversation, where each turn is a task: an answer becomes an agent
+// message, a failed turn an error message or a retry. A turn never fails its run.
 type conversationRun struct {
 	*runCommon
 	rules turnRules
 }
 
-// Complete records complete_stage for a turn: output_submitted stores the answer,
-// errored ends the turn with an error message. A task that is no longer active is a no-op. The
-// turn's thinking is compacted before the reply goes out, so the notice tells whether the reply
-// has thinking even when only the tail is kept.
+// Complete records complete_stage for a turn: output_submitted stores the answer, errored ends the turn
+// with an error message. A task that is no longer active is a no-op.
 func (r *conversationRun) Complete(ctx context.Context, run *model.AgentRun, task *model.AgentTask, body *model.CompleteStageReq) (model.CompleteStageRes, error) {
 	unchanged := model.CompleteStageRes{IdTask: task.IdTask, Status: task.Status, NextPhase: run.Phase}
 	if body.Outcome == constants.StageOutcomeErrored {
@@ -125,10 +124,17 @@ func (r *conversationRun) Complete(ctx context.Context, run *model.AgentRun, tas
 		if err := r.taskRepo.SetResultAndStats(ctx, task.IdTask, nil, body.TokensUsed, body.DurationMs, body.ToolCallsCount); err != nil {
 			return err
 		}
-		message, err = r.conversationRepo.InsertMessage(ctx, conversation.IdConversation,
-			constants.ConversationAuthorAgent, result.kind, body.Message, &run.IdUserAgent, &task.IdTask)
+		message, err = r.conversationRepo.InsertReportMessage(ctx, &model.AgentConversationMessage{
+			IdConversation: conversation.IdConversation, Author: constants.ConversationAuthorAgent, Kind: result.kind,
+			Body: body.Message, IdUser: &run.IdUserAgent, IdTask: &task.IdTask, Definition: result.definition,
+		})
 		if err != nil {
 			return err
+		}
+		if result.definition != nil {
+			if err := r.conversationRepo.SetDraftSettled(ctx, conversation.IdConversation, false); err != nil {
+				return err
+			}
 		}
 		idOwner = conversation.IdUser
 		nextPhase, err = r.endTurn(ctx, run.IdRun, conversation, task)
@@ -163,10 +169,8 @@ func (r *conversationRun) NextTask(ctx context.Context, run *model.AgentRun, tas
 	return r.taskRepo.Insert(ctx, run.IdRun, run.IdUserAgent, r.rules.stage(), ResolveNextAttemptNo(tasks, r.rules.stage()))
 }
 
-// Activate starts a turn's attempt: under the conversation and run locks it binds a fresh run
-// token to the run and fixes what the turn is for before the task becomes active. No run snapshot is
-// broadcast, as the run is private to its owner. A run whose conversation is gone is cancelled
-// and not dispatched.
+// Activate starts a turn's attempt with a fresh run token and fixes what the turn is for. A run whose
+// conversation is gone is cancelled and not dispatched.
 func (r *conversationRun) Activate(ctx context.Context, run *model.AgentRun, task *model.AgentTask) (*Dispatch, error) {
 	rawToken, hash, err := MintRunToken()
 	if err != nil {
@@ -298,9 +302,8 @@ func (r *conversationRun) fail(ctx context.Context, run *model.AgentRun, task *m
 	return nextPhase, nil
 }
 
-// Stop ends the owner's active turn idTask: the task is cancelled, a system message of kind cancelled
-// closes the turn and the run parks as after any other turn. Returns ErrAgentConversationNotAnswering
-// when idTask is not the run's active latest turn.
+// Stop cancels the owner's active turn and closes it with a system message of kind cancelled. Returns
+// ErrAgentConversationNotAnswering when idTask is not the run's active latest turn.
 func (r *conversationRun) Stop(ctx context.Context, run *model.AgentRun, idTask int64) error {
 	var message *model.AgentConversationMessage
 	var idOwner int64
@@ -408,8 +411,8 @@ func (r *conversationRun) failTask(ctx context.Context, task *model.AgentTask, f
 	}
 }
 
-// Interrupt never fails the conversation. A turn the gateway lost on restart is re-queued; any other
-// lost turn ends with an error message. An attempt a newer one superseded is left as it is.
+// Interrupt re-queues a turn the gateway lost on restart; any other lost turn ends with an error message.
+// An attempt a newer one superseded is left as it is.
 func (r *conversationRun) Interrupt(ctx context.Context, run *model.AgentRun, task *model.AgentTask, reason InterruptReason, detail string) error {
 	if reason == InterruptGatewayRestart {
 		tasks, err := r.taskRepo.LoadByRun(ctx, run.IdRun)
@@ -581,7 +584,7 @@ func (r *conversationRun) notifyTurn(ctx context.Context, conversation *model.Ag
 		Payload: &model.AgentConversationTurnNotice{
 			IdConversation:         conversation.IdConversation,
 			IdTask:                 idTask,
-			AgentConversationState: r.noticeState(ctx, conversation.IdConversation),
+			AgentConversationState: r.conversations.NoticeState(ctx, conversation.IdConversation),
 		},
 	})
 }
@@ -592,30 +595,7 @@ func (r *conversationRun) notifyOwner(ctx context.Context, idOwner int64, messag
 	if idOwner == 0 || message == nil {
 		return
 	}
-	source := ""
-	if message.Author == constants.ConversationAuthorAgent {
-		source = "agent"
-	}
-	r.notifier.Send(&notify.Notice{
-		IdsUser: []int64{idOwner},
-		Subject: notify.SubjectAgentConversation,
-		Action:  notify.ActionCreate,
-		Payload: &model.AgentConversationMessageNotice{
-			AgentConversationMessage: message,
-			AgentConversationState:   r.noticeState(ctx, message.IdConversation),
-		},
-		Source: source,
-	})
-}
-
-// noticeState returns nil when the state cannot be loaded; the notice then goes out without it.
-func (r *conversationRun) noticeState(ctx context.Context, idConversation int64) *model.AgentConversationState {
-	state, err := r.conversations.LoadState(ctx, idConversation)
-	if err != nil {
-		log.Warn().Err(err).Int64("idConversation", idConversation).Msg("loading the state of a conversation for a notice")
-		return nil
-	}
-	return state
+	r.notifier.Send(r.conversations.MessageNotice(ctx, idOwner, notify.ActionCreate, message))
 }
 
 func latestTurn(tasks []*model.AgentTask) *model.AgentTask {

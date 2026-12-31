@@ -125,11 +125,20 @@ func (r *AgentRunRepository) InsertForRelease(ctx context.Context, idRelease, id
 // InsertForConversation creates the chat run of a conversation, queued for its
 // first turn. A chat without a main project has no project (NULL).
 func (r *AgentRunRepository) InsertForConversation(ctx context.Context, idUserAgent int64, idProject *int64) (*model.AgentRun, error) {
+	return r.insertConversationRun(ctx, constants.RunKindChat, idUserAgent, idProject)
+}
+
+// InsertForReportConversation creates the run of a conversation about a report, queued for its first turn.
+func (r *AgentRunRepository) InsertForReportConversation(ctx context.Context, idUserAgent int64, idProject *int64) (*model.AgentRun, error) {
+	return r.insertConversationRun(ctx, constants.RunKindReport, idUserAgent, idProject)
+}
+
+func (r *AgentRunRepository) insertConversationRun(ctx context.Context, kind string, idUserAgent int64, idProject *int64) (*model.AgentRun, error) {
 	row := extctx.GetDb(ctx, r.pool).QueryRow(ctx, fmt.Sprintf(`
 		INSERT INTO agent.run (id_user_agent, id_project, kind, phase, stage_plan)
 		VALUES ($1, $2, $3, $4, '{"stages":[]}')
 		RETURNING %s`, agentRunColumns),
-		idUserAgent, idProject, constants.RunKindChat, constants.PhaseQueued,
+		idUserAgent, idProject, kind, constants.PhaseQueued,
 	)
 	return scanAgentRun(row)
 }

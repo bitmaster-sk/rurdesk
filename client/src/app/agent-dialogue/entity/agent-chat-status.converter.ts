@@ -7,7 +7,10 @@ import { AgentChatStatus } from './agent-chat-status.entity';
 export abstract class AgentChatStatusConverter {
     /** The stage of a turn is named only to the owner of its conversation. */
     public static isAnswering(status: AgentStatus): boolean {
-        return status.state === AgentState.Working && status.stage === AgentStage.Chat;
+        return (
+            status.state === AgentState.Working &&
+            (status.stage === AgentStage.Chat || status.stage === AgentStage.Report)
+        );
     }
 
     // The ids are set only when the owner can read the project the agent works

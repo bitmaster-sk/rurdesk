@@ -5,7 +5,10 @@ import { NoticeSubject } from 'src/app/shared/notice/constant/notice-subject.enu
 import { Notice } from 'src/app/shared/notice/model/notice.model';
 import { NoticeService } from 'src/app/shared/notice/notice.service';
 import { AgentConversationApi } from 'src/app/agent-dialogue/api/agent-conversation.api.service';
-import { AgentConversationMessage } from 'src/app/agent-dialogue/model/agent-conversation.model';
+import {
+    AgentConversationMessage,
+    AgentConversationMessageNotice
+} from 'src/app/agent-dialogue/model/agent-conversation.model';
 import { AgentConversationUnreadStore } from './agent-conversation-unread.store';
 import { AgentConversationAuthor } from 'src/app/agent-dialogue/constants/agent-conversation-author.enum';
 
@@ -25,9 +28,9 @@ class FakeServer {
 
 function buildStore(server: FakeServer): {
     store: AgentConversationUnreadStore;
-    notices: Subject<Notice<AgentConversationMessage>>;
+    notices: Subject<Notice<AgentConversationMessageNotice>>;
 } {
-    const notices = new Subject<Notice<AgentConversationMessage>>();
+    const notices = new Subject<Notice<AgentConversationMessageNotice>>();
     const api = {
         loadUnreadCount$: () =>
             defer(() => {
@@ -49,7 +52,7 @@ function notice(
     idConversation: number,
     author: AgentConversationMessage['author'],
     action = NoticeAction.Create
-): Notice<AgentConversationMessage> {
+): Notice<AgentConversationMessageNotice> {
     return {
         subject: NoticeSubject.AgentConversation,
         action,
@@ -69,7 +72,7 @@ describe('AgentConversationUnreadStore', () => {
     /** An agent reply: the server stores it unread, then the notice reaches the tab. */
     function agentReply(
         server: FakeServer,
-        notices: Subject<Notice<AgentConversationMessage>>,
+        notices: Subject<Notice<AgentConversationMessageNotice>>,
         idConversation: number
     ): void {
         server.reply(idConversation);
@@ -122,6 +125,17 @@ describe('AgentConversationUnreadStore', () => {
 
         expect(server.requests).toBe(0);
         expect(store.count()).toBe(0);
+    });
+
+    it('ignores answers about a report, which are never counted', () => {
+        const server = new FakeServer();
+        const { notices } = buildStore(server);
+        const reply = notice(7, AgentConversationAuthor.Agent);
+
+        notices.next({ ...reply, payload: { ...reply.payload, idReport: 5 } });
+        vi.advanceTimersByTime(300);
+
+        expect(server.requests).toBe(0);
     });
 
     // The badge drifted: load() counted A, a second reply in A counted it again,

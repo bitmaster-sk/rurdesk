@@ -54,6 +54,8 @@ conversation uses the first of these that is set:
 1. the agent's effort for chat;
 2. the agent's default effort.
 
+The same applies to a [report you build with an agent](../using-the-tracker/reports.md#building-a-report-with-an-agent).
+
 An admin sets them in the agent's edit dialog in **Admin → Users**. If
 none is set, the model decides. The **?** next to **Thinking effort** says which
 level applies and where it comes from.
@@ -69,7 +71,8 @@ See [Thinking effort](./agents.md#thinking-effort) for what the levels mean.
 
 - Your message waits behind the step the agent is working on, but **ahead of
   its queued task runs**, so you do not wait for its whole backlog. While it
-  waits, the header shows its position in the queue.
+  waits, the conversation shows its position in the queue, and **Stop** takes it
+  back.
 - While the agent answers, you see its **thinking** and tool calls live. Later,
   the **Thinking** pill on the answer shows them again.
 - **Stop**, under the live thinking, ends the answer at once: the agent and the

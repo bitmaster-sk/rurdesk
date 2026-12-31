@@ -252,7 +252,7 @@ const (
 )
 
 // stageRules is what differs between the kinds of stage the gateway runs: a stage of an issue run,
-// release notes and a chat turn.
+// release notes, a chat turn and a report turn.
 type stageRules struct {
 	repo repoUse
 	// prepareWorkspace points the task at the directory the agent runs in. It returns a cleanup
@@ -262,7 +262,7 @@ type stageRules struct {
 
 func stageRulesOf(stage string) stageRules {
 	switch stage {
-	case StageReleaseNotes:
+	case StageReleaseNotes, StageReport:
 		return stageRules{repo: repoUnused, prepareWorkspace: (*Orchestrator).prepareScratchDir}
 	case StageChat:
 		return stageRules{repo: repoOptional, prepareWorkspace: (*Orchestrator).prepareChatWorkspace}
