@@ -62,6 +62,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   filters. The settings of a block show a preview of its data. A report shared by somebody
   else can be saved as your own copy, and a change made by two people at once is never
   overwritten without asking.
+- **Reports with an agent** — tell an agent in a panel beside the report what it should
+  show. The agent asks when something is not clear and puts a draft with its data into the
+  editor; you change it, take it back or save it. Only you see the dialogue. It needs
+  gateways of this version.
 
 ### Changed
 
@@ -92,6 +96,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   MCP tools their arguments, in both agents. The gateway masks the values of its
   `*_TOKEN`, `*_KEY`, `*_SECRET` and `*_PASSWORD` variables before it cuts a long call,
   and sends thinking in batches of at most 256 KB (`THINKING_BATCH_MAX_KB`).
+- **Unsubmitted results in Claude Code** — when the tracker refuses the agent's result, or the
+  agent stops without submitting one, the Claude Code gateway sends it back up to three times
+  (`CLAUDE_CODE_STOP_HOOK_BLOCK_CAP`) and then fails the stage at once, as the Goose gateway
+  does. Until now such a stage could wait for the inactivity check.
+- **Stop in Agent chat** — also takes back a message that still waits in the queue.
 - **Icon of Agent chat** — it is now a chat bubble; the robot belongs to the new Agents page.
 
 ### Fixed
@@ -127,6 +136,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   cancelled run, and delete a task together with its run.
 - **Run history names the agent** — a run continued by an agent that assigned the task is
   recorded as continued by an agent, not by a person.
+
+### Database
+
+| Migration                         | Purpose                                         |
+| --------------------------------- | ----------------------------------------------- |
+| `20261230120000_agent_report.sql` | dialogues with an agent about a report, drafts  |
+
+Applied automatically on startup. Rolling back requires `goose down`, which deletes the
+dialogues about reports; the saved reports stay. Removing the image is not enough.
 
 ## [1.9.0] - 2026-12-03
 

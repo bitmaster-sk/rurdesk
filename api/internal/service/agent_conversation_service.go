@@ -12,6 +12,7 @@ import (
 	"github.com/bitmaster-sk/rurdesk/api/internal/errs"
 	"github.com/bitmaster-sk/rurdesk/api/internal/extctx"
 	"github.com/bitmaster-sk/rurdesk/api/internal/model"
+	"github.com/bitmaster-sk/rurdesk/api/internal/notify"
 	"github.com/bitmaster-sk/rurdesk/api/internal/repository"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -30,6 +31,8 @@ type AgentConversationService struct {
 	projectRepo *repository.ProjectRepository
 	acl         *AclService
 	taskConfig  *AgentTaskConfigService
+	reports     ConversationReports
+	notifier    notify.INotifier
 }
 
 func NewAgentConversationService(
@@ -42,6 +45,8 @@ func NewAgentConversationService(
 	projectRepo *repository.ProjectRepository,
 	acl *AclService,
 	taskConfig *AgentTaskConfigService,
+	reports ConversationReports,
+	notifier notify.INotifier,
 ) *AgentConversationService {
 	return &AgentConversationService{
 		pool:        pool,
@@ -53,12 +58,14 @@ func NewAgentConversationService(
 		projectRepo: projectRepo,
 		acl:         acl,
 		taskConfig:  taskConfig,
+		reports:     reports,
+		notifier:    notifier,
 	}
 }
 
 // CreateConversation starts a conversation. With a project the agent must be its member;
 // without one it must share at least one project with the owner. The model must be one the
-// agent's gateway offers.
+// agent's gateway offers. A conversation about a report belongs to the project of the report.
 func (s *AgentConversationService) CreateConversation(ctx context.Context, owner *model.User, req model.CreateAgentConversationReq) (*model.AgentConversation, error) {
 	if err := s.checkAgent(ctx, req.IdUserAgent); err != nil {
 		return nil, err
@@ -70,6 +77,13 @@ func (s *AgentConversationService) CreateConversation(ctx context.Context, owner
 	if err := checkEffort(effort); err != nil {
 		return nil, err
 	}
+	if req.IdReport != nil {
+		idProject, err := s.reportProject(ctx, owner, *req.IdReport, req.IdProject)
+		if err != nil {
+			return nil, err
+		}
+		req.IdProject = idProject
+	}
 	if req.IdProject != nil {
 		if err := s.checkProject(ctx, owner.IdUser, req.IdUserAgent, *req.IdProject); err != nil {
 			return nil, err
@@ -78,7 +92,7 @@ func (s *AgentConversationService) CreateConversation(ctx context.Context, owner
 		return nil, err
 	}
 
-	idConversation, err := s.repo.InsertConversation(ctx, owner.IdUser, req.IdUserAgent, req.IdProject, chatModel, effort)
+	idConversation, err := s.repo.InsertConversation(ctx, owner.IdUser, req.IdUserAgent, req.IdProject, req.IdReport, chatModel, effort)
 	if err != nil {
 		return nil, err
 	}
@@ -91,6 +105,9 @@ func (s *AgentConversationService) AddProject(ctx context.Context, owner *model.
 	return extctx.RunInTx(ctx, s.pool, func(ctx context.Context) error {
 		conversation, err := s.loadOwned(ctx, owner, idConversation, true)
 		if err != nil {
+			return err
+		}
+		if err := refuseReportConversation(conversation); err != nil {
 			return err
 		}
 		if conversation.IdProject != nil && *conversation.IdProject == idProject {
@@ -112,6 +129,9 @@ func (s *AgentConversationService) RemoveProject(ctx context.Context, owner *mod
 	return extctx.RunInTx(ctx, s.pool, func(ctx context.Context) error {
 		conversation, err := s.loadOwned(ctx, owner, idConversation, true)
 		if err != nil {
+			return err
+		}
+		if err := refuseReportConversation(conversation); err != nil {
 			return err
 		}
 		if conversation.IdProject != nil && *conversation.IdProject == idProject {
@@ -245,11 +265,13 @@ func (s *AgentConversationService) LoadOwnedRun(ctx context.Context, owner *mode
 // deleted chat run (nil before the first message) so the caller can drop its worktree.
 func (s *AgentConversationService) DeleteConversation(ctx context.Context, owner *model.User, idConversation int64) (*model.AgentRun, error) {
 	var run *model.AgentRun
+	isAboutReport := false
 	err := extctx.RunInTx(ctx, s.pool, func(ctx context.Context) error {
 		conversation, err := s.loadOwned(ctx, owner, idConversation, true)
 		if err != nil {
 			return err
 		}
+		isAboutReport = conversation.IdReport != nil
 		// Locking the run waits out a turn the scheduler is activating.
 		if run, err = s.lockRun(ctx, conversation); err != nil {
 			return err
@@ -258,6 +280,9 @@ func (s *AgentConversationService) DeleteConversation(ctx context.Context, owner
 	})
 	if err != nil {
 		return nil, err
+	}
+	if isAboutReport {
+		s.NotifyDeleted(owner.IdUser, idConversation)
 	}
 	return run, nil
 }
@@ -346,7 +371,7 @@ func (s *AgentConversationService) LoadDetail(ctx context.Context, owner *model.
 	if err != nil {
 		return nil, fmt.Errorf("loading agent %d: %w", conversation.IdUserAgent, err)
 	}
-	status, err := s.agentStatus(ctx, owner, conversation)
+	status, err := s.agentStatus(ctx, conversation)
 	if err != nil {
 		return nil, err
 	}
@@ -358,11 +383,9 @@ func (s *AgentConversationService) LoadDetail(ctx context.Context, owner *model.
 	if err != nil {
 		return nil, err
 	}
-	stats := &model.RunStatsRes{AttemptsPerStage: map[string]int{}, TokensByModel: map[string]int{}}
-	if conversation.IdRun != nil {
-		if stats, err = s.taskRepo.StatsForRun(ctx, *conversation.IdRun); err != nil {
-			return nil, err
-		}
+	stats, err := s.turnStats(ctx, conversation)
+	if err != nil {
+		return nil, err
 	}
 	return &model.AgentConversationDetail{
 		Conversation: conversation,
@@ -372,6 +395,41 @@ func (s *AgentConversationService) LoadDetail(ctx context.Context, owner *model.
 		AgentModels:  chatModels,
 		Stats:        stats,
 	}, nil
+}
+
+// LoadState is what a turn changes on the conversation, as LoadDetail returns it.
+func (s *AgentConversationService) LoadState(ctx context.Context, idConversation int64) (*model.AgentConversationState, error) {
+	conversation, err := s.repo.LoadConversation(ctx, idConversation)
+	if err != nil {
+		return nil, err
+	}
+	if conversation == nil {
+		return nil, errs.ErrNotFound
+	}
+	status, err := s.agentStatus(ctx, conversation)
+	if err != nil {
+		return nil, err
+	}
+	stats, err := s.turnStats(ctx, conversation)
+	if err != nil {
+		return nil, err
+	}
+	return &model.AgentConversationState{
+		IdReport:         conversation.IdReport,
+		IdRun:            conversation.IdRun,
+		AgentStatus:      status,
+		Stats:            stats,
+		TaskDraftRequest: conversation.TaskDraftRequest,
+		IsDraftSettled:   conversation.IsDraftSettled,
+	}, nil
+}
+
+// turnStats sums the usage of every turn.
+func (s *AgentConversationService) turnStats(ctx context.Context, conversation *model.AgentConversation) (*model.RunStatsRes, error) {
+	if conversation.IdRun == nil {
+		return &model.RunStatsRes{AttemptsPerStage: map[string]int{}, TokensByModel: map[string]int{}}, nil
+	}
+	return s.taskRepo.StatsForRun(ctx, *conversation.IdRun)
 }
 
 // attachedProjects lists the main project first, then the context projects.
@@ -399,7 +457,7 @@ func (s *AgentConversationService) attachedProjects(ctx context.Context, convers
 // queued. The stage is named only when it belongs to an issue or release run of a project the
 // owner can read; anything else shows as plain working, and this conversation's own running turn as
 // working with stage "chat".
-func (s *AgentConversationService) agentStatus(ctx context.Context, owner *model.User, conversation *model.AgentConversation) (model.AgentStatus, error) {
+func (s *AgentConversationService) agentStatus(ctx context.Context, conversation *model.AgentConversation) (model.AgentStatus, error) {
 	status := model.AgentStatus{State: constants.AgentStateIdle}
 	active, err := s.taskRepo.LoadAgentActiveTask(ctx, conversation.IdUserAgent)
 	if err != nil {
@@ -413,7 +471,7 @@ func (s *AgentConversationService) agentStatus(ctx context.Context, owner *model
 			status.Stage = &active.Stage
 			status.IdTask = &active.IdTask
 		case !constants.IsPrivateRunKind(active.Kind) && active.IdProject != 0 &&
-			s.acl.CanReadProject(ctx, owner.IdUser, active.IdProject):
+			s.acl.CanReadProject(ctx, conversation.IdUser, active.IdProject):
 			status.IdProject = &active.IdProject
 			status.IdIssuePublic = active.IdIssuePublic
 			status.Stage = &active.Stage
@@ -437,6 +495,10 @@ func (s *AgentConversationService) agentStatus(ctx context.Context, owner *model
 // titles the conversation, locks its main project and creates the chat run; while a turn is
 // queued or running the message is only stored.
 func (s *AgentConversationService) CreateMessage(ctx context.Context, owner *model.User, idConversation int64, text string) (*model.AgentConversationMessage, error) {
+	return s.createMessage(ctx, owner, idConversation, text, nil)
+}
+
+func (s *AgentConversationService) createMessage(ctx context.Context, owner *model.User, idConversation int64, text string, content *model.AgentConversationReportContent) (*model.AgentConversationMessage, error) {
 	if strings.TrimSpace(text) == "" {
 		return nil, errs.ErrValidation.WithMessage("the message is empty")
 	}
@@ -446,6 +508,9 @@ func (s *AgentConversationService) CreateMessage(ctx context.Context, owner *mod
 		if err != nil {
 			return err
 		}
+		if err := s.checkReportContent(ctx, owner, conversation, content); err != nil {
+			return err
+		}
 		if err := s.checkCanSend(ctx, owner, conversation); err != nil {
 			return err
 		}
@@ -453,8 +518,24 @@ func (s *AgentConversationService) CreateMessage(ctx context.Context, owner *mod
 		if err != nil {
 			return err
 		}
-		message, err = s.repo.InsertMessage(ctx, idConversation,
-			constants.ConversationAuthorUser, constants.ConversationMessageText, text, &owner.IdUser, nil)
+		newMessage := &model.AgentConversationMessage{
+			IdConversation: idConversation, Author: constants.ConversationAuthorUser,
+			Kind: constants.ConversationMessageText, Body: text, IdUser: &owner.IdUser,
+		}
+		if conversation.IdReport != nil {
+			if run != nil && (run.Phase == constants.PhaseQueued || run.Phase == constants.PhaseInProgress) {
+				return errs.ErrAgentConversationBusy.WithMessage("wait for the answer of the agent, or stop it")
+			}
+			if err := s.repo.ClearDefinitions(ctx, idConversation); err != nil {
+				return err
+			}
+			if err := s.repo.SetDraftSettled(ctx, idConversation, false); err != nil {
+				return err
+			}
+			reportUpdateAt := content.ReportUpdateAt.UTC()
+			newMessage.Definition, newMessage.ReportUpdateAt = content.Definition, &reportUpdateAt
+		}
+		message, err = s.repo.InsertReportMessage(ctx, newMessage)
 		if err != nil {
 			return err
 		}
@@ -479,6 +560,9 @@ func (s *AgentConversationService) CreateTaskDraft(ctx context.Context, owner *m
 	return extctx.RunInTx(ctx, s.pool, func(ctx context.Context) error {
 		conversation, err := s.loadOwned(ctx, owner, idConversation, true)
 		if err != nil {
+			return err
+		}
+		if err := refuseReportConversation(conversation); err != nil {
 			return err
 		}
 		if err := requireMainProject(conversation); err != nil {
@@ -522,9 +606,19 @@ func (s *AgentConversationService) CreateTaskDraft(ctx context.Context, owner *m
 // It applies only while the run waits for input and the newest message is that error; anything
 // else is a conflict.
 func (s *AgentConversationService) Retry(ctx context.Context, owner *model.User, idConversation int64) error {
-	return extctx.RunInTx(ctx, s.pool, func(ctx context.Context) error {
+	_, err := s.retry(ctx, owner, idConversation, nil)
+	return err
+}
+
+// retry returns the owner's message whose report content it replaced, nil in a chat.
+func (s *AgentConversationService) retry(ctx context.Context, owner *model.User, idConversation int64, content *model.AgentConversationReportContent) (*model.AgentConversationMessage, error) {
+	var message *model.AgentConversationMessage
+	err := extctx.RunInTx(ctx, s.pool, func(ctx context.Context) error {
 		conversation, err := s.loadOwned(ctx, owner, idConversation, true)
 		if err != nil {
+			return err
+		}
+		if err := s.checkReportContent(ctx, owner, conversation, content); err != nil {
 			return err
 		}
 		if err := requireMainProject(conversation); err != nil {
@@ -551,8 +645,31 @@ func (s *AgentConversationService) Retry(ctx context.Context, owner *model.User,
 			latest.Kind != constants.ConversationMessageError {
 			return errs.ErrAgentConversationNotRetryable
 		}
+		if conversation.IdReport != nil {
+			if message, err = s.replaceContent(ctx, idConversation, content); err != nil {
+				return err
+			}
+		}
 		return s.queueTurn(ctx, owner, conversation, run)
 	})
+	return message, err
+}
+
+// replaceContent gives the owner's newest message the current content of the report editor.
+func (s *AgentConversationService) replaceContent(ctx context.Context, idConversation int64, content *model.AgentConversationReportContent) (*model.AgentConversationMessage, error) {
+	if err := s.repo.SetDraftSettled(ctx, idConversation, false); err != nil {
+		return nil, err
+	}
+	reportUpdateAt := content.ReportUpdateAt.UTC()
+	message, err := s.repo.UpdateLastUserContent(ctx, idConversation,
+		&model.AgentConversationReportContent{Definition: content.Definition, ReportUpdateAt: &reportUpdateAt})
+	if err != nil {
+		return nil, err
+	}
+	if message == nil {
+		return nil, errs.ErrAgentConversationNotRetryable
+	}
+	return message, nil
 }
 
 // lockRun locks the conversation's chat run, or returns nil before the first message. The
@@ -574,7 +691,11 @@ func (s *AgentConversationService) lockRun(ctx context.Context, conversation *mo
 // conversation row.
 func (s *AgentConversationService) queueTurn(ctx context.Context, owner *model.User, conversation *model.AgentConversation, run *model.AgentRun) error {
 	if run == nil {
-		created, err := s.runRepo.InsertForConversation(ctx, conversation.IdUserAgent, conversation.IdProject)
+		insertRun := s.runRepo.InsertForConversation
+		if conversation.IdReport != nil {
+			insertRun = s.runRepo.InsertForReportConversation
+		}
+		created, err := insertRun(ctx, conversation.IdUserAgent, conversation.IdProject)
 		if err != nil {
 			return err
 		}

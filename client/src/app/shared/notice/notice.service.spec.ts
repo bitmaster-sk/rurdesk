@@ -234,6 +234,20 @@ describe('NoticeService agent conversation notices', () => {
         expect(turns).toHaveBeenCalledTimes(1);
         expect(turns.mock.calls[0][0].payload).toEqual({ idConversation: 4, idTask: 3 });
     });
+
+    it('routes a settled draft and a deleted conversation to the state stream', () => {
+        const service = buildListening(() => 'jwt');
+        const states = vi.fn();
+        service.agentConversationState$.subscribe(states);
+
+        ListeningSocket.created[0].fire(
+            'message',
+            noticeEvent('agent_conversation_state', 'd', { idConversation: 4 })
+        );
+
+        expect(states).toHaveBeenCalledTimes(1);
+        expect(states.mock.calls[0][0].payload).toEqual({ idConversation: 4 });
+    });
 });
 
 describe('NoticeService agent fleet notices', () => {

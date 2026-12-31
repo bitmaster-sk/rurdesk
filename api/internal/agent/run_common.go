@@ -34,6 +34,7 @@ type RunKindDeps struct {
 	Releases          *service.ReleaseService
 	AgentTaskConfig   *service.AgentTaskConfigService
 	Conversations     *service.AgentConversationService
+	Reports           service.ConversationReports
 	AttachmentLinkSvc *service.AttachmentLinkService
 	Thinking          thinkingCompactor
 	Notifier          notify.INotifier
@@ -60,6 +61,7 @@ type runCommon struct {
 	releases          *service.ReleaseService
 	agentTaskConfig   *service.AgentTaskConfigService
 	conversations     *service.AgentConversationService
+	reports           service.ConversationReports
 	attachmentLinkSvc *service.AttachmentLinkService
 	thinking          thinkingCompactor
 	notifier          notify.INotifier
@@ -85,6 +87,7 @@ func newRunCommon(deps RunKindDeps) *runCommon {
 		releases:          deps.Releases,
 		agentTaskConfig:   deps.AgentTaskConfig,
 		conversations:     deps.Conversations,
+		reports:           deps.Reports,
 		attachmentLinkSvc: deps.AttachmentLinkSvc,
 		thinking:          deps.Thinking,
 		notifier:          deps.Notifier,

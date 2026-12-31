@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/bitmaster-sk/rurdesk/api/internal/constants"
+	"github.com/bitmaster-sk/rurdesk/api/internal/errs"
 	"github.com/bitmaster-sk/rurdesk/api/internal/extctx"
 	"github.com/bitmaster-sk/rurdesk/api/internal/model"
 	"github.com/jackc/pgx/v5"
@@ -18,7 +19,7 @@ const agentConversationColumns = `cnv.id_conversation, cnv.id_user, cnv.id_user_
 	coalesce((SELECT array_agg(cpr.id_project ORDER BY cpr.id_project)
 	          FROM agent.conversation_project cpr
 	          WHERE cpr.id_conversation = cnv.id_conversation), '{}') AS ids_project_context,
-	cnv.id_run, cnv.title, cnv.head_commit, cnv.is_locked, cnv.task_draft_request, cnv.task_draft_message_id, cnv.read_at, cnv.pinned_at, cnv.model, cnv.effort, cnv.last_agent_message_at,
+	cnv.id_run, cnv.id_report, cnv.is_draft_settled, cnv.title, cnv.head_commit, cnv.is_locked, cnv.task_draft_request, cnv.task_draft_message_id, cnv.read_at, cnv.pinned_at, cnv.model, cnv.effort, cnv.last_agent_message_at,
 	cnv.created_at, cnv.updated_at`
 
 // conversationMessageQuery reads the messages a query names `msg` in a WITH clause. A turn has
@@ -30,7 +31,7 @@ const conversationMessageQuery = `
 	                OR coalesce(tsk.thinking_tail, '') <> ''
 	                OR EXISTS (SELECT 1 FROM agent.task_thinking thk WHERE thk.id_task = tsk.id_task),
 	                false) AS has_thinking,
-	       msg.created_at
+	       msg.created_at, msg.definition, msg.report_update_at
 	FROM msg
 	LEFT JOIN agent.task tsk ON tsk.id_task = msg.id_task`
 
@@ -42,14 +43,18 @@ func NewAgentConversationRepository(pool *pgxpool.Pool) *AgentConversationReposi
 	return &AgentConversationRepository{pool: pool}
 }
 
-func (r *AgentConversationRepository) InsertConversation(ctx context.Context, idUser, idUserAgent int64, idProject *int64, chatModel, effort *string) (int64, error) {
+// InsertConversation refuses a second conversation of the user about the same report.
+func (r *AgentConversationRepository) InsertConversation(ctx context.Context, idUser, idUserAgent int64, idProject, idReport *int64, chatModel, effort *string) (int64, error) {
 	var idConversation int64
 	err := extctx.GetDb(ctx, r.pool).QueryRow(ctx, `
-		INSERT INTO agent.conversation(id_user, id_user_agent, id_project, model, effort)
-		VALUES ($1, $2, $3, $4, $5)
+		INSERT INTO agent.conversation(id_user, id_user_agent, id_project, id_report, model, effort)
+		VALUES ($1, $2, $3, $4, $5, $6)
 		RETURNING id_conversation`,
-		idUser, idUserAgent, idProject, chatModel, effort,
+		idUser, idUserAgent, idProject, idReport, chatModel, effort,
 	).Scan(&idConversation)
+	if isUniqueViolation(err) {
+		return 0, errs.ErrAgentConversationReportExists
+	}
 	if err != nil {
 		return 0, fmt.Errorf("inserting agent conversation: %w", err)
 	}
@@ -61,6 +66,11 @@ func (r *AgentConversationRepository) LoadConversation(ctx context.Context, idCo
 	return r.loadOne(ctx, idConversation, "")
 }
 
+// LoadConversationByReport returns the user's conversation about the report, or nil.
+func (r *AgentConversationRepository) LoadConversationByReport(ctx context.Context, idUser, idReport int64) (*model.AgentConversation, error) {
+	return r.loadWhere(ctx, "cnv.id_user = $1 AND cnv.id_report = $2", "", idUser, idReport)
+}
+
 // LoadConversationForUpdate locks the row so a project change cannot race the first message
 // that locks the main project. Call it inside a transaction.
 func (r *AgentConversationRepository) LoadConversationForUpdate(ctx context.Context, idConversation int64) (*model.AgentConversation, error) {
@@ -69,20 +79,20 @@ func (r *AgentConversationRepository) LoadConversationForUpdate(ctx context.Cont
 
 // LoadConversationByRun returns the conversation a chat run belongs to, or nil.
 func (r *AgentConversationRepository) LoadConversationByRun(ctx context.Context, idRun int64) (*model.AgentConversation, error) {
-	return r.loadWhere(ctx, "cnv.id_run = $1", idRun, "")
+	return r.loadWhere(ctx, "cnv.id_run = $1", "", idRun)
 }
 
 func (r *AgentConversationRepository) loadOne(ctx context.Context, idConversation int64, lockClause string) (*model.AgentConversation, error) {
-	return r.loadWhere(ctx, "cnv.id_conversation = $1", idConversation, lockClause)
+	return r.loadWhere(ctx, "cnv.id_conversation = $1", lockClause, idConversation)
 }
 
-func (r *AgentConversationRepository) loadWhere(ctx context.Context, condition string, id int64, lockClause string) (*model.AgentConversation, error) {
+func (r *AgentConversationRepository) loadWhere(ctx context.Context, condition, lockClause string, ids ...any) (*model.AgentConversation, error) {
 	rows, err := extctx.GetDb(ctx, r.pool).Query(ctx, `
 		SELECT `+agentConversationColumns+`
 		FROM agent.conversation cnv
 		WHERE `+condition+`
 		`+lockClause,
-		id,
+		ids...,
 	)
 	if err != nil {
 		return nil, fmt.Errorf("querying agent conversation: %w", err)
@@ -102,7 +112,7 @@ func (r *AgentConversationRepository) loadWhere(ctx context.Context, condition s
 const conversationUnread = `cnv.last_agent_message_at IS NOT NULL
 	AND (cnv.read_at IS NULL OR cnv.last_agent_message_at > cnv.read_at)`
 
-// LoadConversationsByUser returns the user's conversations, pinned first (latest pin on top), then newest activity. A non-nil
+// LoadConversationsByUser returns the user's chats, not the conversations about reports, pinned first (latest pin on top), then newest activity. A non-nil
 // idProject keeps only conversations whose main project it is.
 func (r *AgentConversationRepository) LoadConversationsByUser(ctx context.Context, idUser int64, idProject *int64) ([]*model.AgentConversationListItem, error) {
 	rows, err := extctx.GetDb(ctx, r.pool).Query(ctx, `
@@ -112,7 +122,7 @@ func (r *AgentConversationRepository) LoadConversationsByUser(ctx context.Contex
 		       (SELECT sum(tsk.cost_usd) FROM agent.task tsk WHERE tsk.id_run = cnv.id_run) AS cost_usd,
 		       coalesce((SELECT bool_or(tsk.cost_estimated) FROM agent.task tsk WHERE tsk.id_run = cnv.id_run), false) AS cost_estimated
 		FROM agent.conversation cnv
-		WHERE cnv.id_user = $1
+		WHERE cnv.id_user = $1 AND cnv.id_report IS NULL
 		  AND ($2::bigint IS NULL OR cnv.id_project = $2)
 		ORDER BY cnv.pinned_at DESC NULLS LAST, cnv.updated_at DESC, cnv.id_conversation DESC`,
 		idUser, idProject,
@@ -127,12 +137,12 @@ func (r *AgentConversationRepository) LoadConversationsByUser(ctx context.Contex
 	return conversations, nil
 }
 
-// CountUnread counts the user's conversations with an agent message they have not read.
+// CountUnread counts the user's chats with an agent message they have not read.
 func (r *AgentConversationRepository) CountUnread(ctx context.Context, idUser int64) (int, error) {
 	var count int
 	err := extctx.GetDb(ctx, r.pool).QueryRow(ctx, `
 		SELECT count(*) FROM agent.conversation cnv
-		WHERE cnv.id_user = $1 AND `+conversationUnread,
+		WHERE cnv.id_user = $1 AND cnv.id_report IS NULL AND `+conversationUnread,
 		idUser,
 	).Scan(&count)
 	if err != nil {
@@ -187,10 +197,10 @@ func (r *AgentConversationRepository) LoadChatQueuePosition(ctx context.Context,
 			SELECT run.id_run,
 			       row_number() OVER (ORDER BY run.queue_position ASC NULLS LAST, run.created_at ASC, run.id_run ASC) AS position
 			FROM agent.run run
-			WHERE run.id_user_agent = $1 AND run.kind = $2 AND run.phase = $3
+			WHERE run.id_user_agent = $1 AND run.kind = ANY($2::text[]) AND run.phase = $3
 		) queued
 		WHERE queued.id_run = $4`,
-		idUserAgent, constants.RunKindChat, constants.PhaseQueued, idRun,
+		idUserAgent, constants.PrivateRunKinds, constants.PhaseQueued, idRun,
 	).Scan(&position)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return 0, nil
@@ -240,17 +250,9 @@ func (r *AgentConversationRepository) RemoveContextProject(ctx context.Context, 
 	return nil
 }
 
-// DeleteConversation removes the conversation with its chat run. agent.task does not cascade
-// from agent.run, so the run's tasks go first; their thinking rows cascade.
+// DeleteConversation removes the conversation with its run and turns.
 func (r *AgentConversationRepository) DeleteConversation(ctx context.Context, idConversation int64) error {
 	db := extctx.GetDb(ctx, r.pool)
-	if _, err := db.Exec(ctx, `
-		DELETE FROM agent.task
-		WHERE id_run = (SELECT id_run FROM agent.conversation WHERE id_conversation = $1)`,
-		idConversation,
-	); err != nil {
-		return fmt.Errorf("deleting conversation turns: %w", err)
-	}
 	if _, err := db.Exec(ctx, `
 		DELETE FROM agent.run
 		WHERE id_run = (SELECT id_run FROM agent.conversation WHERE id_conversation = $1)`,
@@ -267,15 +269,68 @@ func (r *AgentConversationRepository) DeleteConversation(ctx context.Context, id
 	return nil
 }
 
-// DeleteChatRunsOfOwner deletes the chat runs of every conversation the user owns, with their
-// turns and run events. Call it inside the transaction that deletes the user; returns the deleted
+// DeleteConversationsOfReport deletes the conversations of all users about the report, with their runs
+// and turns. Call it inside the transaction that deletes the report.
+func (r *AgentConversationRepository) DeleteConversationsOfReport(ctx context.Context, idReport int64) ([]*model.DeletedAgentConversation, error) {
+	db := extctx.GetDb(ctx, r.pool)
+	// The lock on the report keeps a new conversation about it out.
+	if _, err := db.Exec(ctx, `SELECT 1 FROM issues.report WHERE id_report = $1 FOR UPDATE`, idReport); err != nil {
+		return nil, fmt.Errorf("locking report %d: %w", idReport, err)
+	}
+	rows, err := db.Query(ctx, `
+		SELECT id_conversation, id_user, id_run FROM agent.conversation
+		WHERE id_report = $1
+		ORDER BY id_conversation
+		FOR UPDATE`,
+		idReport,
+	)
+	if err != nil {
+		return nil, fmt.Errorf("locking conversations of report %d: %w", idReport, err)
+	}
+	var idsRun []int64
+	byRun := map[int64]*model.DeletedAgentConversation{}
+	deleted, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (*model.DeletedAgentConversation, error) {
+		conversation := &model.DeletedAgentConversation{}
+		var idRun *int64
+		if err := row.Scan(&conversation.IdConversation, &conversation.IdUser, &idRun); err != nil {
+			return nil, err
+		}
+		if idRun != nil {
+			idsRun = append(idsRun, *idRun)
+			byRun[*idRun] = conversation
+		}
+		return conversation, nil
+	})
+	if err != nil {
+		return nil, fmt.Errorf("collecting conversations of report %d: %w", idReport, err)
+	}
+	runs, err := r.deleteRuns(ctx, idsRun)
+	if err != nil {
+		return nil, fmt.Errorf("deleting runs of report %d: %w", idReport, err)
+	}
+	for _, run := range runs {
+		byRun[run.IdRun].Run = run
+	}
+	if _, err := db.Exec(ctx, `DELETE FROM agent.conversation WHERE id_report = $1`, idReport); err != nil {
+		return nil, fmt.Errorf("deleting conversations of report %d: %w", idReport, err)
+	}
+	return deleted, nil
+}
+
+// DeleteChatRunsOfOwner deletes the runs of every conversation the user owns and of every
+// conversation about a report the user wrote, as the report goes with its author, with their turns
+// and run events. Call it inside the transaction that deletes the user; returns the deleted
 // runs that ran a turn, whose worktrees the gateway should drop.
 func (r *AgentConversationRepository) DeleteChatRunsOfOwner(ctx context.Context, idUser int64) ([]*model.AgentRun, error) {
 	db := extctx.GetDb(ctx, r.pool)
+	if _, err := db.Exec(ctx, `SELECT 1 FROM issues.report WHERE create_by = $1 ORDER BY id_report FOR UPDATE`, idUser); err != nil {
+		return nil, fmt.Errorf("locking reports of user %d: %w", idUser, err)
+	}
 	// Conversation rows first, then their runs: the order every turn transaction locks in.
 	rows, err := db.Query(ctx, `
 		SELECT id_run FROM agent.conversation
-		WHERE id_user = $1 AND id_run IS NOT NULL
+		WHERE (id_user = $1 OR id_report IN (SELECT id_report FROM issues.report WHERE create_by = $1))
+		  AND id_run IS NOT NULL
 		ORDER BY id_conversation
 		FOR UPDATE`,
 		idUser,
@@ -287,30 +342,41 @@ func (r *AgentConversationRepository) DeleteChatRunsOfOwner(ctx context.Context,
 	if err != nil {
 		return nil, fmt.Errorf("collecting chat runs of user %d: %w", idUser, err)
 	}
+	runs, err := r.deleteRuns(ctx, idsRun)
+	if err != nil {
+		return nil, fmt.Errorf("deleting chat runs of user %d: %w", idUser, err)
+	}
+	return runs, nil
+}
+
+// deleteRuns deletes the runs with their turns and returns those that had a turn, whose worktrees
+// the gateway should drop. Call it with the conversations of the runs locked.
+func (r *AgentConversationRepository) deleteRuns(ctx context.Context, idsRun []int64) ([]*model.AgentRun, error) {
 	if len(idsRun) == 0 {
 		return nil, nil
 	}
+	db := extctx.GetDb(ctx, r.pool)
 	if _, err := db.Exec(ctx, `SELECT 1 FROM agent.run WHERE id_run = ANY($1) ORDER BY id_run FOR UPDATE`, idsRun); err != nil {
-		return nil, fmt.Errorf("locking chat runs of user %d: %w", idUser, err)
+		return nil, fmt.Errorf("locking runs: %w", err)
 	}
 	taskRows, err := db.Query(ctx, `DELETE FROM agent.task WHERE id_run = ANY($1) RETURNING id_run`, idsRun)
 	if err != nil {
-		return nil, fmt.Errorf("deleting chat turns of user %d: %w", idUser, err)
+		return nil, fmt.Errorf("deleting turns: %w", err)
 	}
 	idsRunWithTurn, err := pgx.CollectRows(taskRows, pgx.RowTo[int64])
 	if err != nil {
-		return nil, fmt.Errorf("collecting deleted chat turns of user %d: %w", idUser, err)
+		return nil, fmt.Errorf("collecting deleted turns: %w", err)
 	}
 	runRows, err := db.Query(ctx, fmt.Sprintf(`DELETE FROM agent.run WHERE id_run = ANY($1) RETURNING %s`, agentRunColumns), idsRun)
 	if err != nil {
-		return nil, fmt.Errorf("deleting chat runs of user %d: %w", idUser, err)
+		return nil, fmt.Errorf("deleting runs: %w", err)
 	}
 	defer runRows.Close()
 	var deleted []*model.AgentRun
 	for runRows.Next() {
 		run, err := scanAgentRun(runRows)
 		if err != nil {
-			return nil, fmt.Errorf("scanning deleted chat run: %w", err)
+			return nil, fmt.Errorf("scanning deleted run: %w", err)
 		}
 		if slices.Contains(idsRunWithTurn, run.IdRun) {
 			deleted = append(deleted, run)
@@ -397,28 +463,36 @@ func (r *AgentConversationRepository) loadMessages(ctx context.Context, idConver
 	return messages, nil
 }
 
-// InsertMessage stores a message and bumps the conversation's activity; an agent message also
-// stamps last_agent_message_at, which drives the unread state. created_at is the insert time, so
-// a message inserted after a turn started sorts after that turn's started_at.
+// InsertMessage stores a message without report content.
 func (r *AgentConversationRepository) InsertMessage(
 	ctx context.Context,
 	idConversation int64,
 	author, kind, body string,
 	idUser, idTask *int64,
 ) (*model.AgentConversationMessage, error) {
+	return r.InsertReportMessage(ctx, &model.AgentConversationMessage{
+		IdConversation: idConversation, Author: author, Kind: kind, Body: body, IdUser: idUser, IdTask: idTask,
+	})
+}
+
+// InsertReportMessage stores a message and bumps the conversation's activity; an agent message also
+// stamps last_agent_message_at, which drives the unread state. created_at is the insert time, so
+// a message inserted after a turn started sorts after that turn's started_at.
+func (r *AgentConversationRepository) InsertReportMessage(ctx context.Context, message *model.AgentConversationMessage) (*model.AgentConversationMessage, error) {
 	db := extctx.GetDb(ctx, r.pool)
 	rows, err := db.Query(ctx, `
 		WITH msg AS (
-			INSERT INTO agent.conversation_message(id_conversation, author, kind, body, id_user, id_task, created_at)
-			VALUES ($1, $2, $3, $4, $5, $6, clock_timestamp())
+			INSERT INTO agent.conversation_message(id_conversation, author, kind, body, id_user, id_task, definition, report_update_at, created_at)
+			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, clock_timestamp())
 			RETURNING *
 		)`+conversationMessageQuery,
-		idConversation, author, kind, body, idUser, idTask,
+		message.IdConversation, message.Author, message.Kind, message.Body, message.IdUser, message.IdTask,
+		message.Definition, message.ReportUpdateAt,
 	)
 	if err != nil {
 		return nil, fmt.Errorf("inserting conversation message: %w", err)
 	}
-	message, err := pgx.CollectOneRow(rows, pgx.RowToAddrOfStructByName[model.AgentConversationMessage])
+	inserted, err := pgx.CollectOneRow(rows, pgx.RowToAddrOfStructByName[model.AgentConversationMessage])
 	if err != nil {
 		return nil, fmt.Errorf("reading inserted conversation message: %w", err)
 	}
@@ -427,11 +501,55 @@ func (r *AgentConversationRepository) InsertMessage(
 		SET updated_at = now(),
 		    last_agent_message_at = CASE WHEN $2 THEN now() ELSE last_agent_message_at END
 		WHERE id_conversation = $1`,
-		idConversation, author == constants.ConversationAuthorAgent,
+		message.IdConversation, message.Author == constants.ConversationAuthorAgent,
 	); err != nil {
-		return nil, fmt.Errorf("touching conversation %d: %w", idConversation, err)
+		return nil, fmt.Errorf("touching conversation %d: %w", message.IdConversation, err)
 	}
-	return message, nil
+	return inserted, nil
+}
+
+// ClearDefinitions drops the report content of every message of the conversation.
+func (r *AgentConversationRepository) ClearDefinitions(ctx context.Context, idConversation int64) error {
+	if _, err := extctx.GetDb(ctx, r.pool).Exec(ctx, `
+		UPDATE agent.conversation_message SET definition = NULL, report_update_at = NULL
+		WHERE id_conversation = $1 AND definition IS NOT NULL`,
+		idConversation,
+	); err != nil {
+		return fmt.Errorf("clearing report content of conversation %d: %w", idConversation, err)
+	}
+	return nil
+}
+
+// UpdateLastUserContent replaces the report content of the owner's newest message and returns the
+// message, or nil when the owner wrote none.
+func (r *AgentConversationRepository) UpdateLastUserContent(ctx context.Context, idConversation int64, content *model.AgentConversationReportContent) (*model.AgentConversationMessage, error) {
+	var idMessage int64
+	err := extctx.GetDb(ctx, r.pool).QueryRow(ctx, `
+		UPDATE agent.conversation_message SET definition = $3, report_update_at = $4
+		WHERE id_message = (
+			SELECT max(id_message) FROM agent.conversation_message WHERE id_conversation = $1 AND author = $2
+		)
+		RETURNING id_message`,
+		idConversation, constants.ConversationAuthorUser, content.Definition, content.ReportUpdateAt,
+	).Scan(&idMessage)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, fmt.Errorf("replacing report content of conversation %d: %w", idConversation, err)
+	}
+	return r.LoadMessage(ctx, idConversation, idMessage)
+}
+
+// SetDraftSettled tells whether the owner still has to decide about the report content.
+func (r *AgentConversationRepository) SetDraftSettled(ctx context.Context, idConversation int64, isSettled bool) error {
+	if _, err := extctx.GetDb(ctx, r.pool).Exec(ctx, `
+		UPDATE agent.conversation SET is_draft_settled = $2 WHERE id_conversation = $1`,
+		idConversation, isSettled,
+	); err != nil {
+		return fmt.Errorf("settling report content of conversation %d: %w", idConversation, err)
+	}
+	return nil
 }
 
 // HasUserMessageSince reports whether the owner wrote after the given moment, i.e.
@@ -497,5 +615,5 @@ func (r *AgentConversationRepository) SetHeadCommit(ctx context.Context, idConve
 
 // LoadConversationByRunForUpdate is LoadByRun with the row locked; call it inside a transaction.
 func (r *AgentConversationRepository) LoadConversationByRunForUpdate(ctx context.Context, idRun int64) (*model.AgentConversation, error) {
-	return r.loadWhere(ctx, "cnv.id_run = $1", idRun, "FOR UPDATE OF cnv")
+	return r.loadWhere(ctx, "cnv.id_run = $1", "FOR UPDATE OF cnv", idRun)
 }

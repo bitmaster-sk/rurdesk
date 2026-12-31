@@ -321,6 +321,24 @@ func (s *AgentFleetSuite) TestOnlyTheOwnerSeesWhichChatTheAgentAnswers() {
 	s.Equal(owned, s.item(s.TokenA, idAgent))
 }
 
+func (s *AgentFleetSuite) TestOnlyTheOwnerSeesWhichReportTheAgentBuilds() {
+	idAgent := s.newAgent("fleet report", s.IdProjectA)
+	idRun := s.newChat(idAgent, ptr(s.IdProjectA), "in_progress")
+	var idReport int64
+	s.Require().NoError(s.App.Pool.QueryRow(context.Background(), `
+		INSERT INTO issues.report (id_project, name, definition, create_by, is_shared) VALUES ($1, 'fleet private report', '{}', $2, true)
+		RETURNING id_report`, s.IdProjectA, s.MemberA.IdUser).Scan(&idReport))
+	s.exec("UPDATE agent.run SET kind = 'report' WHERE id_run = $1", idRun)
+	s.exec("UPDATE agent.conversation SET id_report = $2 WHERE id_run = $1", idRun, idReport)
+	s.newTask(idRun, idAgent, "report", "active")
+	owned := hiddenWorkItem(idAgent)
+	owned.Working = s.chatWork(idRun, ptr(s.IdProjectA), "make it wider")
+	owned.Working.IdReport, owned.Working.ReportName, owned.Working.Stage = &idReport, ptr("fleet private report"), "report"
+
+	s.Equal(hiddenWorkItem(idAgent), s.item(s.AdminToken, idAgent))
+	s.Equal(owned, s.item(s.TokenA, idAgent))
+}
+
 func (s *AgentFleetSuite) TestChatWithoutAProjectMakesTheAgentBusy() {
 	idAgent := s.newAgent("fleet global chat", s.IdProjectA, s.IdProjectB)
 	idRun := s.newChat(idAgent, nil, "in_progress")
@@ -617,7 +635,7 @@ func (s *AgentFleetSuite) TestJsonContract() {
 		"idUserAgent": %d, "state": "waiting", "offlineSince": null, "isBusy": false, "queueCount": 0,
 		"waiting": [{
 			"idProject": %d, "idIssuePublic": %d, "issueTitle": "fleet contract", "idRelease": null, "releaseName": null,
-			"idConversation": null, "conversationTitle": null,
+			"idConversation": null, "conversationTitle": null, "idReport": null, "reportName": null,
 			"stage": "design", "elapsedMs": 0, "runningSince": null, "isStale": false, "waitReason": "approval"
 		}],
 		"failed": [], "working": null, "isHiddenWaiting": false, "isHiddenFailed": false

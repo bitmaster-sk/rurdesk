@@ -64,6 +64,7 @@ export class MessageEditorStub {
     public readonly cancelled = output<void>();
     public readonly isUploading = signal(false);
     public readonly isEmpty = signal(false);
+    public readonly currentText = signal('');
     /** Text the host put back into the editor through `writeValue`. */
     public written: string | null = null;
     /** What a test has typed; `onSend` hands it over like the editor does. */
@@ -75,6 +76,7 @@ export class MessageEditorStub {
 
     public writeValue(value: string): void {
         this.written = value;
+        this.currentText.set(value);
     }
 }
 

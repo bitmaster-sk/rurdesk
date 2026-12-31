@@ -1,7 +1,8 @@
 import { APIRequestContext, Locator, Page, expect, test } from '@playwright/test';
+import { createStubGatewayAgent } from './support/agent';
 import { authHeaders } from './support/auth';
 import { Interaction } from './support/interaction';
-import { stateIdOf } from './support/sprint';
+import { stateIdOf, tokenOf } from './support/sprint';
 import { TestUser, createUser } from './support/user';
 
 // The server computes the periods in the time zone of the browser from data built into it.
@@ -456,4 +457,103 @@ test('an edited report keeps the look of the application', async ({ page, reques
         .evaluateAll(nodes => nodes.map(node => node.getBoundingClientRect().height));
     expect(fields.length).toBeGreaterThan(6);
     expect(new Set(fields.map(Math.round)).size).toBe(1);
+});
+
+// Scenario:
+// - start a new report with AI, pick the agent and ask something it answers with a question
+// - instruct it, assert the report is locked during the turn and the draft shows its data unsaved
+// - change the draft by hand, instruct again, take the second draft back and save
+// - send another instruction, leave the page during the turn and use the draft after the return
+test('a report is built in a dialogue with an agent', async ({ page, request, baseURL }) => {
+    test.slow();
+    const user = await createUser(request, baseURL!, 'report-ai');
+    await Interaction.login(page, user);
+    const idProject = await Interaction.createBlankProject(page, 'AI Report Project');
+    await Interaction.createIssue(page, idProject, {
+        title: 'Counted task',
+        description: 'Created by the report e2e test.',
+        state: 'New',
+        severity: 'Medium'
+    });
+    const adminToken = await tokenOf(request, baseURL!, {
+        name: 'E2E Admin',
+        email: 'e2e-admin@example.com',
+        password: 'Passw0rd!23'
+    });
+    const agent = await createStubGatewayAgent(request, baseURL!, adminToken, idProject, 'report');
+    const TURN = { timeout: 60_000 };
+    const panel = page.getByTestId('report-agent-panel');
+    const locked = page.getByTestId('report-locked');
+    const send = async (text: string): Promise<void> => {
+        await panel.locator('[contenteditable="true"]').fill(text);
+        await panel.getByTestId('message-editor-send').click();
+        await expect(locked).toBeVisible();
+    };
+
+    await page.getByTestId('sidebar-link-report').click();
+    await page.getByTestId('report-new').click();
+    await page.getByRole('menuitem', { name: 'New report with AI' }).click();
+    await page.waitForURL(/\/report\/\d+\?.*ai=true/);
+    await expect(page.locator('#report-agent')).toContainText(agent.name);
+    await page.getByTestId('report-agent-start').click();
+
+    await send('Can you count tasks?');
+    await expect(page.getByTestId('report-add-block').locator('button')).toBeDisabled();
+    await expect(panel).toContainText('Stub question: which tasks should the report count?', TURN);
+    await expect(locked).toHaveCount(0);
+    await expect(page.getByTestId('report-unsaved')).toHaveCount(0);
+
+    await send('Open tasks and tasks by status');
+    await expect(number(page, 'open')).toHaveText('1', TURN);
+    await expect(block(page, 'by-status')).toContainText('New');
+    await expect(page.getByTestId('report-unsaved')).toBeVisible();
+    await expect(page.getByTestId('report-agent-undo')).toBeVisible();
+
+    // The panel takes its place beside the report.
+    const report = (await page.getByTestId('report-grid').boundingBox())!;
+    const beside = (await panel.boundingBox())!;
+    expect(report.x + report.width).toBeLessThanOrEqual(beside.x);
+
+    await block(page, 'open').getByTestId('report-block-menu').click();
+    await page.getByRole('menuitemradio', { name: 'Full width' }).click();
+    await expect(page.getByTestId('report-agent-undo')).toHaveCount(0);
+    await send('Once more');
+    await expect(block(page, 'open')).toHaveCSS('grid-column-start', 'span 4', TURN);
+    await page.getByTestId('report-agent-undo').locator('button').click();
+    await expect(block(page, 'open')).toHaveCSS('grid-column-start', 'span 12');
+    await page.getByTestId('report-save').click();
+    await expect(page.getByTestId('report-edit')).toBeVisible();
+    await page.reload();
+    await expect(block(page, 'open')).toHaveCSS('grid-column-start', 'span 12');
+    await expect(page.getByTestId('report-draft-offer')).toHaveCount(0);
+
+    await send('And again');
+    const address = page.url().replace(/\?.*/, '');
+    await page.goto(`/project/${idProject}/issue/view/table`);
+    const token = await tokenOf(request, baseURL!, user);
+    const idReport = Number(address.match(/\/report\/(\d+)$/)![1]);
+    const drafts = async (): Promise<number> => {
+        const headers = authHeaders(token);
+        const found = await request.get(`${baseURL}/api/private/report/${idReport}/conversation`, {
+            headers
+        });
+        const { idConversation } = (await found.json()) as { idConversation: number };
+        const messages = await request.get(
+            `${baseURL}/api/private/agent/conversation/${idConversation}/message`,
+            { headers }
+        );
+        const list = (await messages.json()) as { kind: string }[];
+        return list.filter(({ kind }) => kind === 'report_draft').length;
+    };
+    await expect.poll(drafts, TURN).toBe(3);
+
+    await page.goto(address);
+    await expect(block(page, 'open')).toHaveCSS('grid-column-start', 'span 12');
+    await page.getByTestId('report-draft-use').click();
+    await expect(block(page, 'open')).toHaveCSS('grid-column-start', 'span 4');
+    await page.getByTestId('report-save').click();
+    await expect(page.getByTestId('report-edit')).toBeVisible();
+    await page.reload();
+    await expect(block(page, 'open')).toHaveCSS('grid-column-start', 'span 4');
+    await expect(page.getByTestId('report-draft-offer')).toHaveCount(0);
 });

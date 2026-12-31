@@ -27,20 +27,23 @@ const (
 	StageImplementation     = "implementation"
 	StageReleaseNotes       = "release_notes"
 	StageChat               = "chat"
+	StageReport             = "report"
 )
 
 const (
 	RunKindIssue        = "issue"
 	RunKindReleaseNotes = "release_notes"
 	RunKindChat         = "chat"
+	RunKindReport       = "report"
 )
 
-// privateRunKinds are the kinds of run only their owner sees: nobody else gets their run
-// notices, overview entry, thinking or wiki reads.
-var privateRunKinds = map[string]bool{RunKindChat: true}
+// PrivateRunKinds are the kinds of run only their owner sees: nobody else gets their run
+// notices, overview entry, thinking or wiki reads. A person waits for their answer, so their queued
+// runs go before the others.
+var PrivateRunKinds = []string{RunKindChat, RunKindReport}
 
 func IsPrivateRunKind(kind string) bool {
-	return privateRunKinds[kind]
+	return slices.Contains(PrivateRunKinds, kind)
 }
 
 const (

@@ -52,7 +52,7 @@ RUN case "$(dpkg --print-architecture)" in \
  && mise --version
 COPY common/profile.d/rurdesk-tools.sh /etc/profile.d/rurdesk-tools.sh
 
-COPY goose/plugins/rurdesk-guard /root/.agents/plugins/rurdesk-guard
+COPY common/plugins/rurdesk-guard /root/.agents/plugins/rurdesk-guard
 
 COPY --from=gateway-builder /gateway /usr/local/bin/gateway
 COPY common/git-hooks/pre-push /etc/git-hooks/pre-push

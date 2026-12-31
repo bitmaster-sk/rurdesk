@@ -35,11 +35,16 @@ func (v *definitionValidator) fail(path, format string, args ...any) {
 }
 
 func (v *definitionValidator) err() error {
+	return v.errShowing(maxMessageDetails)
+}
+
+// errShowing names up to maxShown mistakes in the error text; the details hold them all.
+func (v *definitionValidator) errShowing(maxShown int) error {
 	if len(v.details) == 0 {
 		return nil
 	}
-	shown := make([]string, 0, maxMessageDetails)
-	for _, detail := range v.details[:min(len(v.details), maxMessageDetails)] {
+	shown := make([]string, 0, min(len(v.details), maxShown))
+	for _, detail := range v.details[:min(len(v.details), maxShown)] {
 		shown = append(shown, detail.Path+": "+detail.Message)
 	}
 	message := errs.ErrReportDefinitionInvalid.Message + ": " + strings.Join(shown, "; ")

@@ -8,12 +8,15 @@ import (
 )
 
 // MCPURLForStage picks the right MCP endpoint for the stage: a chat turn gets
-// the read-only /mcp/chat/sse, other non-implementation stages the restricted
+// the read-only /mcp/chat/sse, a report turn /mcp/report/sse, other non-implementation stages the restricted
 // /mcp/plan/sse subset, implementation the full /mcp/sse. The base URL is
 // expected to end in /mcp/sse.
 func MCPURLForStage(baseURL, stage string) string {
 	if stage == StageChat {
 		return strings.Replace(baseURL, "/mcp/sse", "/mcp/chat/sse", 1)
+	}
+	if stage == StageReport {
+		return strings.Replace(baseURL, "/mcp/sse", "/mcp/report/sse", 1)
 	}
 	if stage != StageImplementation {
 		return strings.Replace(baseURL, "/mcp/sse", "/mcp/plan/sse", 1)
@@ -51,10 +54,10 @@ func SessionUUID(idRun int64, stage string, attemptNo int) string {
 		stageCode, attemptNo, idRun)
 }
 
-// TaskSessionUUID is the --session-id of the task's CLI process. A chat turn derives it from
+// TaskSessionUUID is the --session-id of the task's CLI process. A conversation turn derives it from
 // idTask rather than the attempt, which is capped at 9.
 func TaskSessionUUID(task Task) string {
-	if task.Stage == StageChat {
+	if task.IsConversation() {
 		return fmt.Sprintf("00000000-0000-4000-8600-%012d", task.IdTask)
 	}
 	return SessionUUID(task.IdRun, task.Stage, task.AttemptNo)

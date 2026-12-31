@@ -408,6 +408,130 @@ async function mockFleet(page) {
     };
 }
 
+// Answers the requests of the dialogue about a report with a demo one that ends with a draft.
+async function mockReportDialogue(page) {
+    const idConversation = 9001;
+    const agent = {
+        idUser: 9001,
+        name: "Backend agent",
+        email: "agent-1@example.com",
+        colorAvatarBg: "#d74c42",
+        isAgent: true,
+        isActive: true,
+    };
+    const minutesAgo = (minutes) =>
+        new Date(Date.now() - minutes * 60_000).toISOString();
+    const openTasks = {
+        entity: "issue",
+        measure: { op: "count" },
+        where: { isOpen: true },
+    };
+    const definition = {
+        v: 1,
+        filters: [
+            {
+                id: "period",
+                control: "dateRange",
+                targets: { issue: "createdAt", track: "startAt" },
+                default: { within: "30d" },
+            },
+        ],
+        blocks: [
+            { id: "open", type: "number", title: "Open tasks", w: 6, filters: { period: null }, query: openTasks },
+            { id: "new", type: "number", title: "New tasks", w: 6, query: { entity: "issue", measure: { op: "count" } } },
+            {
+                id: "by-severity",
+                type: "pie",
+                title: "Open tasks by severity",
+                w: 12,
+                filters: { period: null },
+                query: { ...openTasks, groupBy: [{ field: "severity" }] },
+            },
+            {
+                id: "by-person",
+                type: "bar",
+                title: "Open tasks by person",
+                w: 12,
+                filters: { period: null },
+                query: { ...openTasks, groupBy: [{ field: "assignee" }] },
+            },
+        ],
+    };
+    const message = (idMessage, minutes, author, kind, body, more) => ({
+        idMessage,
+        idConversation,
+        author,
+        kind,
+        body,
+        idUser: author === "user" ? null : agent.idUser,
+        idTask: author === "user" ? null : idMessage,
+        hasThinking: false,
+        createdAt: minutesAgo(minutes),
+        ...more,
+    });
+    const conversation = (idReport) => ({
+        idConversation,
+        idUserAgent: agent.idUser,
+        idProject: Number(PROJECT),
+        idReport,
+        idsProjectContext: [],
+        idRun: 9001,
+        title: null,
+        headCommit: null,
+        isLocked: true,
+        taskDraftRequest: null,
+        isDraftSettled: false,
+        readAt: minutesAgo(1),
+        pinnedAt: null,
+        model: null,
+        effort: null,
+        lastAgentMessageAt: minutesAgo(1),
+        createdAt: minutesAgo(9),
+        updatedAt: minutesAgo(1),
+    });
+    let idReport = 0;
+    await page.route(/\/api\/private\/report\/\d+\/conversation$/, (route) => {
+        idReport = Number(route.request().url().match(/report\/(\d+)/)[1]);
+        return route.fulfill({ json: conversation(idReport) });
+    });
+    await page.route(`**/api/private/agent/conversation/${idConversation}`, (route) =>
+        route.fulfill({
+            json: {
+                conversation: conversation(idReport),
+                projects: [],
+                agent,
+                agentStatus: {
+                    state: "idle",
+                    idIssuePublic: null,
+                    idProject: null,
+                    stage: null,
+                    queuePosition: null,
+                    idTask: null,
+                },
+                agentModels: { models: [], modelDefault: null, effortsByModel: {}, effortDefault: { effort: null, source: "model" } },
+                stats: null,
+            },
+        }),
+    );
+    await page.route(`**/api/private/agent/conversation/${idConversation}/message`, (route) =>
+        route.fulfill({
+            json: [
+                message(1, 9, "user", "text", "I need an overview of open tasks for our Monday meeting."),
+                message(2, 8, "agent", "text", "Should the charts split the tasks by person, by severity, or both?"),
+                message(3, 4, "user", "text", "Both. And put the number of new tasks on top.", { definition }),
+                message(
+                    4,
+                    1,
+                    "agent",
+                    "report_draft",
+                    "I put the open and new tasks on top and added open tasks by severity and by person. The period filter applies to new tasks only.",
+                    { definition },
+                ),
+            ],
+        }),
+    );
+}
+
 // ── injected, movable cursor (Playwright video omits the OS pointer) ──
 const CURSOR_JS = `(() => {
   if (window.__cur) return;
@@ -1715,6 +1839,22 @@ const SHOTS = [
                 .waitFor({ timeout: 15000 });
             await settle(page);
             await shoot(page, "report-block-dialog.png");
+        },
+    },
+
+    {
+        id: "report-agent",
+        file: "report-agent.png",
+        kind: "png",
+        desc: "Dialogue with an agent beside its draft of a report (needs a report of the user, demo dialogue, nothing saved)",
+        run: async (page) => {
+            await mockReportDialogue(page);
+            await openReportEditor(page);
+            await page.getByTestId("report-ai").click();
+            await page.getByTestId("report-draft-use").click();
+            await page.getByTestId("report-agent-undo").waitFor({ timeout: 15000 });
+            await settle(page);
+            await shoot(page, "report-agent.png");
         },
     },
 

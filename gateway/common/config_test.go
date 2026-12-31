@@ -240,6 +240,21 @@ func TestLoadConfigGooseRunLimits(t *testing.T) {
 	})
 }
 
+func TestLoadConfigClaudeStopHookBlockCap(t *testing.T) {
+	for value, want := range map[string]int{"": 3, "5": 5} {
+		setBaseEnv(t)
+		t.Setenv("CLAUDE_CODE_STOP_HOOK_BLOCK_CAP", value)
+
+		cfg, err := LoadConfig("claude-code")
+		if err != nil {
+			t.Fatalf("LoadConfig(claude-code) returned error: %v", err)
+		}
+		if cfg.ClaudeCode.StopHookBlockCap != want {
+			t.Errorf("StopHookBlockCap for %q = %d, want %d", value, cfg.ClaudeCode.StopHookBlockCap, want)
+		}
+	}
+}
+
 func TestIgnoredRepoEnv_ListsTheRepoVarsStillSet(t *testing.T) {
 	t.Setenv("REPO_URL", "https://github.com/org/repo.git")
 	t.Setenv("GIT_ACCESS_TOKEN", "")

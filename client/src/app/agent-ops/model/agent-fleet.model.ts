@@ -5,9 +5,12 @@ export interface AgentFleetWork {
     issueTitle: string | null;
     idRelease: number | null;
     releaseName: string | null;
-    /** Set only for a chat of the user. */
+    /** Set only for a conversation of the user. */
     idConversation: number | null;
     conversationTitle: string | null;
+    /** Set only when the conversation of the user is about a report. */
+    idReport: number | null;
+    reportName: string | null;
     stage: string;
     /** Finished stretches of work, without the wait for a person. */
     elapsedMs: number;

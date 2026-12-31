@@ -1,0 +1,189 @@
+@if (store.detail(); as current) {
+    <ng-template #thinkingLead let-entry let-isContinued="isContinued">
+        @if (isContinued) {
+            <app-chat-thinking-pill
+                [isOpen]="store.isThinkingOpen(entry)"
+                (toggled)="store.toggleThinking(entry)"
+            />
+        }
+        @if (store.isThinkingOpen(entry)) {
+            <app-chat-thinking
+                [events]="store.thinkingOf(entry)"
+                [status]="store.thinkingStatusOf(entry)"
+            />
+        }
+    </ng-template>
+    <div class="agent-chat-messages" #msgList>
+        @for (entry of store.entries(); track entry.idMessage; let i = $index) {
+            @if (entry.message; as message) {
+                <div
+                    class="agent-chat-entry"
+                    [class.is-continuation]="isContinuation(i)"
+                    [class.is-pending]="entry.isPending"
+                    [attr.data-testid]="entry.isPending ? 'chat-message-pending' : null"
+                >
+                    @if (entry.kind === AgentConversationMessageKind.TaskDraft) {
+                        <app-chat-row
+                            [author]="message.creator"
+                            [createdAt]="message.createdAt"
+                            [isContinuation]="isContinuation(i)"
+                        >
+                            @if (store.hasThinking(entry) && !isContinuation(i)) {
+                                <app-chat-thinking-pill
+                                    messageMeta
+                                    [isOpen]="store.isThinkingOpen(entry)"
+                                    (toggled)="store.toggleThinking(entry)"
+                                />
+                            }
+                            @if (
+                                store.hasThinking(entry) &&
+                                (isContinuation(i) || store.isThinkingOpen(entry))
+                            ) {
+                                <div messageLead class="agent-chat-thinking-lead">
+                                    <ng-container
+                                        *ngTemplateOutlet="
+                                            thinkingLead;
+                                            context: {
+                                                $implicit: entry,
+                                                isContinued: isContinuation(i)
+                                            }
+                                        "
+                                    />
+                                </div>
+                            }
+                            <ng-container
+                                [ngTemplateOutlet]="taskDraft()"
+                                [ngTemplateOutletContext]="{ $implicit: message.message }"
+                            />
+                        </app-chat-row>
+                    } @else {
+                        <app-message-view [message]="message" [isContinuation]="isContinuation(i)">
+                            @if (store.hasThinking(entry) && !isContinuation(i)) {
+                                <app-chat-thinking-pill
+                                    messageMeta
+                                    [isOpen]="store.isThinkingOpen(entry)"
+                                    (toggled)="store.toggleThinking(entry)"
+                                />
+                            }
+                            @if (
+                                store.hasThinking(entry) &&
+                                (isContinuation(i) || store.isThinkingOpen(entry))
+                            ) {
+                                <div messageLead class="agent-chat-thinking-lead">
+                                    <ng-container
+                                        *ngTemplateOutlet="
+                                            thinkingLead;
+                                            context: {
+                                                $implicit: entry,
+                                                isContinued: isContinuation(i)
+                                            }
+                                        "
+                                    />
+                                </div>
+                            }
+                            @if (answerActionOf(entry); as template) {
+                                <ng-container
+                                    ngProjectAs="[messageAction]"
+                                    [ngTemplateOutlet]="template"
+                                    [ngTemplateOutletContext]="{ $implicit: entry }"
+                                />
+                            }
+                        </app-message-view>
+                    }
+                    @if (entry.isPending) {
+                        <div class="agent-chat-pending">{{ 'AGENT_CHAT.PENDING' | translate }}</div>
+                    }
+                </div>
+            } @else {
+                <div class="agent-chat-system" data-testid="chat-system-line">
+                    <span>{{ entry.systemKey ?? '' | translate: entry.systemParams }}</span>
+                    @if (store.hasSystemThinking(entry)) {
+                        <app-chat-thinking-pill
+                            [isOpen]="store.isThinkingOpen(entry)"
+                            (toggled)="store.toggleThinking(entry)"
+                        />
+                    }
+                    @if (entry.idMessage === store.idMessageRetryable()) {
+                        <ui-button
+                            size="small"
+                            variant="text"
+                            data-testid="chat-retry"
+                            [disabled]="isRetryDisabled()"
+                            (click)="retry.emit()"
+                        >
+                            {{ 'AGENT_CHAT.RETRY' | translate }}
+                        </ui-button>
+                    }
+                </div>
+                @if (store.hasSystemThinking(entry) && store.isThinkingOpen(entry)) {
+                    <div class="flex flex-col px-[var(--ui-space-l)] pb-[var(--ui-space-s)]">
+                        <ng-container
+                            *ngTemplateOutlet="
+                                thinkingLead;
+                                context: { $implicit: entry, isContinued: false }
+                            "
+                        />
+                    </div>
+                }
+            }
+        } @empty {
+            <div class="agent-chat-empty">{{ emptyKey() | translate }}</div>
+        }
+        @if (store.isAnswering()) {
+            <app-chat-row [author]="current.agent">
+                <app-chat-thinking
+                    [idConversation]="current.conversation.idConversation"
+                    [idRun]="current.conversation.idRun"
+                    [idTask]="store.idTaskLive()"
+                    [isLive]="true"
+                    (thinkingChange)="store.keepThinking($event)"
+                />
+            </app-chat-row>
+        } @else if (store.isQueued()) {
+            <div class="agent-chat-system" data-testid="chat-queued">
+                {{
+                    'AGENT_CHAT.QUEUED'
+                        | translate: { position: current.agentStatus.queuePosition ?? 1 }
+                }}
+            </div>
+        }
+        @if (store.isTurnUnderway()) {
+            <div class="flex justify-center py-[var(--ui-space-s)]">
+                <ui-button
+                    variant="outlined"
+                    severity="secondary"
+                    size="small"
+                    data-testid="chat-stop"
+                    [label]="'AGENT_CHAT.STOP' | translate"
+                    [disabled]="
+                        store.isStopping() || (!store.isQueued() && store.idTaskLive() === null)
+                    "
+                    (click)="store.stop()"
+                >
+                    <tabler-icon icon="player-stop" [size]="14" />
+                </ui-button>
+            </div>
+        }
+    </div>
+    @if (store.sendError(); as key) {
+        <div class="agent-chat-error" role="alert" data-testid="agent-chat-send-error">
+            {{ key | translate }}
+        </div>
+    }
+    <ng-content select="[threadNotice]" />
+    @if (isComposerShown()) {
+        <div
+            class="agent-chat-composer"
+            [class.is-disabled]="isComposerDisabled()"
+            [inert]="isComposerDisabled()"
+        >
+            <app-message-editor
+                #composer
+                mode="create"
+                change="onaction"
+                [attachmentScope]="null"
+                (messageChange)="send.emit($event)"
+            />
+        </div>
+    }
+}

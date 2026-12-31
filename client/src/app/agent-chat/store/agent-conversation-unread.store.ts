@@ -2,8 +2,8 @@ import { Injectable, inject, signal } from '@angular/core';
 import { EMPTY, Subject, catchError, debounceTime, filter, merge, switchMap } from 'rxjs';
 import { NoticeAction } from 'src/app/shared/notice/constant/notice-action.enum';
 import { NoticeService } from 'src/app/shared/notice/notice.service';
-import { AgentConversationApi } from '../api/agent-conversation.api.service';
-import { AgentConversationAuthor } from '../constants/agent-conversation-author.enum';
+import { AgentConversationApi } from 'src/app/agent-dialogue/api/agent-conversation.api.service';
+import { AgentConversationAuthor } from 'src/app/agent-dialogue/constants/agent-conversation-author.enum';
 
 /** Wait for a burst of agent replies to settle before asking the server again. */
 const REPLY_REFRESH_DEBOUNCE_MS = 300;
@@ -31,7 +31,8 @@ export class AgentConversationUnreadStore {
             filter(
                 notice =>
                     notice.action === NoticeAction.Create &&
-                    notice.payload.author === AgentConversationAuthor.Agent
+                    notice.payload.author === AgentConversationAuthor.Agent &&
+                    !notice.payload.idReport
             ),
             debounceTime(REPLY_REFRESH_DEBOUNCE_MS)
         );

@@ -14,16 +14,25 @@ import {
     IconPlus,
     IconReportAnalytics,
     IconReportOff,
+    IconSparkles,
     IconX,
     TablerIconComponent,
     provideTablerIcons
 } from '@tabler/icons-angular';
 import { BehaviorSubject, Subject, of, throwError } from 'rxjs';
+import { AgentConversationApi } from 'src/app/agent-dialogue/api/agent-conversation.api.service';
+import { AgentConversationAuthor } from 'src/app/agent-dialogue/constants/agent-conversation-author.enum';
+import { AgentConversationMessageKind } from 'src/app/agent-dialogue/constants/agent-conversation-message-kind.enum';
+import { AuthStore } from 'src/app/auth/store/auth.store';
 import { ToastNotificationService } from 'src/app/core/toast-notification.service';
 import { SprintApi } from 'src/app/issue/api/sprint.api.service';
 import { AclStore } from 'src/app/project/store/acl.store';
+import { NoticeAction } from 'src/app/shared/notice/constant/notice-action.enum';
+import { NoticeService } from 'src/app/shared/notice/notice.service';
 import { UiModule } from 'src/app/ui/ui.module';
 import en from 'src/assets/i18n/en.json';
+import { DialogueFixture } from 'src/testing/dialogue.fixture';
+import { Fixtures } from 'src/testing/fixtures';
 import { applyPrintStyles } from 'src/testing/media';
 import { ReportFixture } from 'src/testing/report.fixture';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -39,6 +48,8 @@ import {
     ReportOptions
 } from '../../model/report.model';
 import { ReportAccessService } from '../../service/report-access.service';
+import { ReportAgentStore } from '../../store/report-agent.store';
+import { ReportDraftOfferComponent } from '../../components/report-draft-offer/report-draft-offer.component';
 import { ReportPage } from './report.page';
 import 'src/styles.scss';
 
@@ -74,6 +85,7 @@ class ActionsStub {
     public readonly isStartingEdit = input<boolean>(false);
     public readonly editRequested = output<void>();
     public readonly copyRequested = output<void>();
+    public readonly aiRequested = output<void>();
     public readonly changed = output<Report>();
     public readonly left = output<void>();
     public readonly filtersSaved = output<void>();
@@ -137,6 +149,11 @@ class CopyDialogStub {
     public readonly closed = output<void>();
 }
 
+@Component({ selector: 'app-report-agent-panel', template: '', standalone: false })
+class AgentPanelStub {
+    public readonly idProject = input.required<number>();
+}
+
 const failure = (status: number, code = '', translateKey?: string) =>
     throwError(() => new HttpErrorResponse({ status, error: { code, message: '', translateKey } }));
 
@@ -148,6 +165,14 @@ describe('ReportPage', () => {
         updateDefinition$: vi.fn(),
         loadCatalog$: vi.fn()
     };
+    const dialogueApi = {
+        loadByReport$: vi.fn(),
+        loadOne$: vi.fn(),
+        loadMessages$: vi.fn(),
+        insertMessage$: vi.fn(),
+        settleDraft$: vi.fn()
+    };
+    let notices: ReturnType<typeof DialogueFixture.notices>;
     const canManage = vi.fn();
     const toast = { showSuccess: vi.fn(), showError: vi.fn() };
     let params: BehaviorSubject<ReturnType<typeof convertToParamMap>>;
@@ -160,12 +185,17 @@ describe('ReportPage', () => {
         api.loadOptions$.mockReturnValue(of(ReportFixture.options));
         api.loadCatalog$.mockReturnValue(of(ReportFixture.catalog));
         canManage.mockReturnValue(true);
+        notices = DialogueFixture.notices();
+        dialogueApi.loadByReport$.mockReturnValue(of(null));
+        dialogueApi.loadOne$.mockReturnValue(of(DialogueFixture.detail({ idReport: 5 })));
+        dialogueApi.loadMessages$.mockReturnValue(of([]));
+        dialogueApi.settleDraft$.mockReturnValue(of(undefined));
     });
 
     afterEach(() => page.viewport(1280, 800));
 
-    async function render(filters?: string, edit?: string) {
-        const query = { ...(filters && { filters }), ...(edit && { edit }) };
+    async function render(filters?: string, edit?: string, ai?: string) {
+        const query = { ...(filters && { filters }), ...(edit && { edit }), ...(ai && { ai }) };
         await TestBed.configureTestingModule({
             imports: [
                 TranslateModule.forRoot(),
@@ -183,7 +213,9 @@ describe('ReportPage', () => {
                 BlockDialogStub,
                 FiltersDialogStub,
                 ConflictDialogStub,
-                CopyDialogStub
+                CopyDialogStub,
+                AgentPanelStub,
+                ReportDraftOfferComponent
             ],
             providers: [
                 provideTablerIcons({
@@ -194,12 +226,19 @@ describe('ReportPage', () => {
                     IconPlus,
                     IconReportAnalytics,
                     IconReportOff,
+                    IconSparkles,
                     IconX
                 }),
                 { provide: ReportApi, useValue: api },
                 { provide: SprintApi, useValue: { loadByProject$: () => of([]) } },
                 { provide: ReportAccessService, useValue: { canManage } },
                 { provide: AclStore, useValue: { canCreateReport: () => true } },
+                { provide: AgentConversationApi, useValue: dialogueApi },
+                { provide: NoticeService, useValue: notices },
+                {
+                    provide: AuthStore,
+                    useValue: { getUser: () => Fixtures.user({ idUser: 1 }) }
+                },
                 { provide: ToastNotificationService, useValue: toast },
                 {
                     provide: ActivatedRoute,
@@ -828,6 +867,210 @@ describe('ReportPage', () => {
                 expect(dialog.isGone()).toBe(true);
                 expect(find('report-unsaved')).not.toBeNull();
             });
+        });
+    });
+
+    describe('with an agent', () => {
+        const draft = () => {
+            const { definition } = ReportFixture.report();
+            return {
+                ...definition,
+                blocks: [{ ...definition.blocks[0], title: 'From the agent' }]
+            };
+        };
+        const drafted = (idMessage = 11) =>
+            DialogueFixture.message({
+                idMessage,
+                author: AgentConversationAuthor.Agent,
+                kind: AgentConversationMessageKind.ReportDraft,
+                idTask: 9,
+                definition: draft()
+            });
+        const withDialogue = async (edit?: string, ai?: string) => {
+            dialogueApi.loadByReport$.mockReturnValue(
+                of(DialogueFixture.conversation({ idReport: 5 }))
+            );
+            const shown = await render(undefined, edit, ai);
+            const agent = shown.fixture.debugElement.injector.get(ReportAgentStore);
+            const refresh = () => shown.fixture.detectChanges();
+            const send = () => {
+                dialogueApi.insertMessage$.mockReturnValue(
+                    of(DialogueFixture.message({ idMessage: 20, definition: draft() }))
+                );
+                dialogueApi.loadOne$.mockReturnValue(
+                    of(DialogueFixture.detail({ idReport: 5 }, DialogueFixture.QUEUED))
+                );
+                agent.send('Add a chart');
+                refresh();
+            };
+            const answer = () => {
+                notices.agentConversation$.next({
+                    action: NoticeAction.Create,
+                    payload: { ...drafted(21), ...DialogueFixture.state() }
+                });
+                refresh();
+            };
+            const isDisabled = (id: string) => shown.find(id)!.querySelector('button')!.disabled;
+            return { ...shown, agent, refresh, send, answer, isDisabled };
+        };
+
+        it('opens the panel from the address', async () => {
+            const { agent, find } = await withDialogue('true', 'true');
+            expect(agent.isOpen()).toBe(true);
+            expect(find('report-edit-bar')).not.toBeNull();
+        });
+
+        it('stays readable beside the panel in a narrow window', async () => {
+            await page.viewport(820, 1100);
+            const { element, agent, refresh } = await withDialogue('true', 'true');
+            // The width of the unfolded side menu.
+            element.style.display = 'block';
+            element.style.marginLeft = '12rem';
+            const boxes = () => blocks(element).map(block => block.getBoundingClientRect());
+
+            const [upper, lower] = boxes();
+            expect(lower.top).toBeGreaterThanOrEqual(upper.bottom);
+            expect(upper.width).toBeGreaterThan(250);
+
+            agent.isOpen.set(false);
+            refresh();
+            expect(boxes()[0].top).toBe(boxes()[1].top);
+        });
+
+        it('keeps the columns beside the panel in a wide window', async () => {
+            await page.viewport(1440, 900);
+            const { element } = await withDialogue('true', 'true');
+            const [first, second] = blocks(element).map(block => block.getBoundingClientRect());
+
+            expect(first.top).toBe(second.top);
+        });
+
+        it('has no panel for who may not change the report', async () => {
+            canManage.mockReturnValue(false);
+            const { agent, element } = await withDialogue('true', 'true');
+            expect(agent.isOpen()).toBe(false);
+            expect(element.querySelector('app-report-agent-panel')).toBeNull();
+        });
+
+        it('opens and closes the panel in the edit and keeps it in the address', async () => {
+            const { agent, click, navigate, refresh } = await withDialogue('true');
+            click('report-ai');
+            expect(agent.isOpen()).toBe(true);
+            expect(navigate.mock.lastCall![1]).toMatchObject({
+                queryParams: { edit: true, ai: true },
+                replaceUrl: true
+            });
+
+            agent.isOpen.set(false);
+            refresh();
+            click('report-ai');
+            click('report-ai');
+            expect(agent.isOpen()).toBe(false);
+        });
+
+        it('starts the edit with the panel from the actions of the report', async () => {
+            const { agent, child, refresh, find } = await withDialogue();
+            child<ActionsStub>('app-report-actions').aiRequested.emit();
+            refresh();
+            expect(agent.isOpen()).toBe(true);
+            expect(find('report-edit-bar')).not.toBeNull();
+        });
+
+        it('turns the changes off during a turn, but not the filters', async () => {
+            const { send, answer, isDisabled, element, child, refresh, find } =
+                await withDialogue('true');
+            send();
+            const controls = ['report-add-block', 'report-edit-filters', 'report-cancel'];
+            for (const id of [...controls, 'report-save']) {
+                expect(isDisabled(id)).toBe(true);
+            }
+            expect(child<ToolbarStub>('app-report-block-toolbar').isDisabled()).toBe(true);
+            expect(find('report-locked')!.textContent).toContain(en.REPORT.AI.LOCKED);
+            child<FilterBarStub>('app-report-filter-bar').changed.emit({
+                id: 'people',
+                value: [2]
+            });
+            refresh();
+            expect(child<FilterBarStub>('app-report-filter-bar').values()).toMatchObject({
+                people: [2]
+            });
+
+            answer();
+            for (const id of [...controls, 'report-save']) {
+                expect(isDisabled(id)).toBe(false);
+            }
+            expect(find('report-locked')).toBeNull();
+            expect(find('report-unsaved')).not.toBeNull();
+            expect(blocks(element).map(block => block.textContent.split(':')[0])).toEqual([
+                'From the agent'
+            ]);
+        });
+
+        it('sends nothing while a dialog is open or the report is being changed', async () => {
+            const { agent, click, child, refresh } = await withDialogue('true');
+            expect(agent.canSend()).toBe(true);
+            click('report-add-block');
+            expect(agent.canSend()).toBe(false);
+            child<BlockDialogStub>('app-report-block-dialog').closed.emit();
+            refresh();
+            expect(agent.canSend()).toBe(true);
+        });
+
+        it('settles the draft with a save', async () => {
+            api.updateDefinition$.mockImplementation((_: Report, definition: ReportDefinition) =>
+                of(ReportFixture.report({ definition }))
+            );
+            const { send, answer, click } = await withDialogue('true');
+            send();
+            answer();
+            expect(dialogueApi.settleDraft$).not.toHaveBeenCalled();
+            click('report-save');
+            expect(dialogueApi.settleDraft$).toHaveBeenCalledTimes(1);
+        });
+
+        it('settles the draft when the edit is cancelled', async () => {
+            const { send, answer, click, refresh } = await withDialogue('true');
+            send();
+            answer();
+            click('report-cancel');
+            document
+                .querySelector<HTMLElement>('[data-testid="report-leave-discard"] button')!
+                .click();
+            refresh();
+            expect(dialogueApi.settleDraft$).toHaveBeenCalledTimes(1);
+        });
+
+        it('offers an unfinished draft above the report, or in the open panel', async () => {
+            dialogueApi.loadMessages$.mockReturnValue(
+                of([DialogueFixture.message({ definition: draft() }), drafted()])
+            );
+            const { agent, find, click, refresh } = await withDialogue();
+            expect(find('report-draft-offer')).not.toBeNull();
+            agent.isOpen.set(true);
+            refresh();
+            expect(find('report-draft-offer')).toBeNull();
+            agent.isOpen.set(false);
+            refresh();
+
+            click('report-draft-use');
+            expect(find('report-draft-offer')).toBeNull();
+            expect(find('report-unsaved')).not.toBeNull();
+        });
+
+        it('makes room for the panel on a wide screen only', async () => {
+            const { find } = await withDialogue('true', 'true');
+            const room = () => parseFloat(getComputedStyle(find('report-page')!).paddingRight);
+            const rem = parseFloat(getComputedStyle(document.documentElement).fontSize);
+            expect(room()).toBe(34 * rem);
+
+            const restore = applyPrintStyles();
+            try {
+                expect(room()).toBe(0);
+            } finally {
+                restore();
+            }
+            await page.viewport(390, 800);
+            expect(room()).toBe(0);
         });
     });
 

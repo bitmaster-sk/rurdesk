@@ -12,7 +12,10 @@ import {
     provideTablerIcons
 } from '@tabler/icons-angular';
 import { page } from '@vitest/browser/context';
-import { AgentStatus, AgentConversationDetail } from '../../model/agent-conversation.model';
+import {
+    AgentStatus,
+    AgentConversationDetail
+} from 'src/app/agent-dialogue/model/agent-conversation.model';
 import {
     AvatarStub,
     TablerIconStub,
@@ -29,8 +32,8 @@ import { AgentEffortLabelComponent } from 'src/app/agent/components/agent-effort
 import { AgentEffortMeterComponent } from 'src/app/agent/components/agent-effort-meter/agent-effort-meter.component';
 import { AgentEffortPickerComponent } from 'src/app/agent/components/agent-effort-picker/agent-effort-picker.component';
 import { Fixtures } from 'src/testing/fixtures';
-import { AgentConversationSettings } from '../../model/agent-conversation.model';
-import { ChatModelSettingsComponent } from '../chat-model-settings/chat-model-settings.component';
+import { AgentConversationSettings } from 'src/app/agent-dialogue/model/agent-conversation.model';
+import { ChatModelSettingsComponent } from 'src/app/agent-dialogue/components/chat-model-settings/chat-model-settings.component';
 import { UiModule } from '../../../ui/ui.module';
 import { ConversationHeaderComponent } from './conversation-header.component';
 import { AgentState } from 'src/app/agent/constants/agent-state.enum';
@@ -52,12 +55,14 @@ function detail(overrides: {
             idUser: 1,
             idUserAgent: 9,
             idProject: overrides.hasMain === false ? null : 7,
+            idReport: null,
             idsProjectContext: [8],
             idRun: 30,
             title: 'Why is the worktree kept?',
             headCommit: null,
             isLocked: overrides.isLocked ?? true,
             taskDraftRequest: null,
+            isDraftSettled: false,
             readAt: null,
             pinnedAt: overrides.pinnedAt ?? null,
             model: overrides.model ?? null,

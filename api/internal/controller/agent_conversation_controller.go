@@ -2,6 +2,8 @@ package controller
 
 import (
 	"context"
+	"errors"
+	"io"
 	"net/http"
 	"strconv"
 
@@ -128,7 +130,13 @@ func (ctrl *AgentConversationController) CreateMessage(c *gin.Context) {
 	}
 	ctx := c.Request.Context()
 	owner, _ := extctx.GetUser(ctx)
-	message, err := ctrl.conversations.CreateMessage(ctx, &owner, idConversation, req.Message)
+	var message *model.AgentConversationMessage
+	var err error
+	if hasReportContent(&req.AgentConversationReportContent) {
+		message, err = ctrl.conversations.CreateReportMessage(ctx, &owner, idConversation, req.Message, &req.AgentConversationReportContent)
+	} else {
+		message, err = ctrl.conversations.CreateMessage(ctx, &owner, idConversation, req.Message)
+	}
 	if err != nil {
 		ResponseErr(c, err)
 		return
@@ -248,23 +256,71 @@ func (ctrl *AgentConversationController) CreateTaskDraft(c *gin.Context) {
 	c.Status(http.StatusNoContent)
 }
 
-// Retry re-queues the turn that ended in error; 409 when there is none to retry.
+// Retry re-queues the turn that ended in error; 409 when there is none to retry. The body is empty in a
+// chat and holds the content of the report editor in a conversation about a report.
 func (ctrl *AgentConversationController) Retry(c *gin.Context) {
 	idConversation, ok := conversationId(c)
 	if !ok {
 		return
 	}
+	var content model.AgentConversationReportContent
+	if err := c.ShouldBindJSON(&content); err != nil && !errors.Is(err, io.EOF) {
+		ResponseErr(c, errs.ErrValidation.WithMessage(err.Error()))
+		return
+	}
 	ctx := c.Request.Context()
 	owner, _ := extctx.GetUser(ctx)
-	if err := ctrl.conversations.Retry(ctx, &owner, idConversation); err != nil {
+	var err error
+	if hasReportContent(&content) {
+		err = ctrl.conversations.RetryReport(ctx, &owner, idConversation, &content)
+	} else {
+		err = ctrl.conversations.Retry(ctx, &owner, idConversation)
+	}
+	if err != nil {
 		ResponseErr(c, err)
 		return
 	}
 	c.Status(http.StatusNoContent)
 }
 
-// Stop ends the turn the agent is answering, then tells the gateway to stop that task; a failed
-// delivery does not undo the stop. 409 AGENT_CONVERSATION_NOT_ANSWERING when idTask is not the active turn.
+func hasReportContent(content *model.AgentConversationReportContent) bool {
+	return content.Definition != nil || content.ReportUpdateAt != nil
+}
+
+// SettleDraft records that the owner saved, dropped or replaced the report content of the conversation.
+func (ctrl *AgentConversationController) SettleDraft(c *gin.Context) {
+	idConversation, ok := conversationId(c)
+	if !ok {
+		return
+	}
+	ctx := c.Request.Context()
+	owner, _ := extctx.GetUser(ctx)
+	if err := ctrl.conversations.SettleDraft(ctx, &owner, idConversation); err != nil {
+		ResponseErr(c, err)
+		return
+	}
+	c.Status(http.StatusNoContent)
+}
+
+// GetReportConversation returns the user's conversation about the report, or null.
+func (ctrl *AgentConversationController) GetReportConversation(c *gin.Context) {
+	idReport, isId := reportId(c)
+	if !isId {
+		return
+	}
+	ctx := c.Request.Context()
+	owner, _ := extctx.GetUser(ctx)
+	conversation, err := ctrl.conversations.LoadReportConversation(ctx, &owner, idReport)
+	if err != nil {
+		ResponseErr(c, err)
+		return
+	}
+	ResponseOk(c, conversation)
+}
+
+// Stop ends the turn that waits in the queue, or the one the agent is answering, and then tells the
+// gateway to stop that task; a failed delivery does not undo the stop. 409
+// AGENT_CONVERSATION_NOT_ANSWERING when no turn waits or idTask is not the active turn.
 func (ctrl *AgentConversationController) Stop(c *gin.Context) {
 	idConversation, ok := conversationId(c)
 	if !ok {
@@ -282,12 +338,20 @@ func (ctrl *AgentConversationController) Stop(c *gin.Context) {
 		ResponseErr(c, err)
 		return
 	}
-	chat, isChat := ctrl.kinds.For(run).(*agent.ChatRun)
-	if !isChat {
+	conversation, isConversation := ctrl.kinds.ForConversation(run)
+	if !isConversation {
 		ResponseErr(c, errs.ErrAgentConversationNotAnswering)
 		return
 	}
-	if err := chat.Stop(ctx, run, req.IdTask); err != nil {
+	if req.IsQueued {
+		if err := conversation.StopQueued(ctx, run); err != nil {
+			ResponseErr(c, err)
+			return
+		}
+		c.Status(http.StatusNoContent)
+		return
+	}
+	if err := conversation.Stop(ctx, run, req.IdTask); err != nil {
 		ResponseErr(c, err)
 		return
 	}

@@ -1,9 +1,11 @@
 package main
 
 import (
+	"encoding/json"
 	"strings"
 	"testing"
 
+	"github.com/bitmaster-sk/rurdesk/api/internal/report"
 	"github.com/stretchr/testify/assert"
 )
 
@@ -117,4 +119,23 @@ func TestCompletionTarget_ChatTurnCompletesWithItsRunToken(t *testing.T) {
 	assert.Equal(t, "rdr_turn", chat.apiKey)
 	assert.Equal(t, "agent-key", agentTarget.apiKey, "the registered agent keeps its own key")
 	assert.Equal(t, "agent-key", workflow.apiKey)
+}
+
+func TestCannedBody_ReportAsksOrDrafts(t *testing.T) {
+	answer := func(asked string) map[string]any {
+		return stagedCannedBody(&configuredAgent{}, "report",
+			chatPayload("", map[string]any{"author": "user", "kind": "text", "body": asked}))
+	}
+
+	question := answer("What do you suggest?")
+	assert.Equal(t, "report_reply", question["messageKind"])
+	assert.NotContains(t, question, "definition")
+
+	draft := answer("Open tasks by status")
+	assert.Equal(t, "report_draft", draft["messageKind"])
+	assert.NotEmpty(t, draft["message"])
+	definition, err := json.Marshal(draft["definition"])
+	assert.NoError(t, err)
+	_, err = report.CheckDraft(definition)
+	assert.NoError(t, err)
 }

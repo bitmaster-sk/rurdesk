@@ -10,26 +10,16 @@ import {
     untracked
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { FormControl, FormGroup, Validators } from '@angular/forms';
-import {
-    catchError,
-    concatMap,
-    distinctUntilChanged,
-    from,
-    map,
-    of,
-    switchMap,
-    toArray
-} from 'rxjs';
+import { FormControl, FormGroup } from '@angular/forms';
+import { catchError, concatMap, from, map, of, switchMap, toArray } from 'rxjs';
 import { ApiError } from 'src/app/shared/model/api-error.model';
 import { Project } from 'src/app/project/model/project.model';
-import { AgentConversationApi } from '../../api/agent-conversation.api.service';
+import { AgentConversationApi } from 'src/app/agent-dialogue/api/agent-conversation.api.service';
 import { ProjectAttachOutcome } from '../../constants/project-attach-outcome.enum';
 import {
     AgentConversation,
-    AgentConversationAgent,
-    AgentConversationSettings
-} from '../../model/agent-conversation.model';
+    AgentDialogueChoice
+} from 'src/app/agent-dialogue/model/agent-conversation.model';
 
 const NOT_IN_PROJECT_KEY = 'error.agent_not_in_project';
 
@@ -63,17 +53,12 @@ export class NewConversationComponent {
     private readonly api = inject(AgentConversationApi);
 
     protected readonly form = new FormGroup({
-        idProjects: new FormControl<number[]>([], { nonNullable: true }),
-        idUserAgent: new FormControl<number | null>(null, Validators.required)
+        idProjects: new FormControl<number[]>([], { nonNullable: true })
     });
-    protected readonly agents = signal<AgentConversationAgent[]>([]);
     protected readonly isCreating = signal(false);
-    protected readonly settings = signal<AgentConversationSettings>({ model: null, effort: null });
-    private readonly idUserAgent = signal<number | null>(null);
-    protected readonly agentModels = computed(
-        () => this.agents().find(agent => agent.idUser === this.idUserAgent()) ?? null
-    );
+    protected readonly choice = signal<AgentDialogueChoice | null>(null);
     private readonly idProjects = signal<number[]>([]);
+    protected readonly idMain = computed(() => this.idProjects()[0] ?? null);
     protected readonly chosen = computed(() => {
         const projects = this.projects();
         return this.idProjects()
@@ -91,28 +76,6 @@ export class NewConversationComponent {
         this.form.controls.idProjects.valueChanges
             .pipe(takeUntilDestroyed())
             .subscribe(ids => this.idProjects.set(ids));
-        this.form.controls.idUserAgent.valueChanges
-            .pipe(distinctUntilChanged(), takeUntilDestroyed())
-            .subscribe(idUserAgent => {
-                this.idUserAgent.set(idUserAgent);
-                this.settings.set({ model: null, effort: null });
-            });
-        // The agents offered depend on the main project: its members, or without
-        // one every agent sharing a project with the owner.
-        this.form.controls.idProjects.valueChanges
-            .pipe(
-                map(ids => ids[0] ?? null),
-                distinctUntilChanged(),
-                switchMap(idProject => this.api.loadAgents$(idProject)),
-                takeUntilDestroyed()
-            )
-            .subscribe(agents => {
-                this.agents.set(agents);
-                const idUserAgent = this.form.controls.idUserAgent.value;
-                if (!agents.some(agent => agent.idUser === idUserAgent)) {
-                    this.form.controls.idUserAgent.setValue(agents[0]?.idUser ?? null);
-                }
-            });
     }
 
     protected onMakeMain(idProject: number): void {
@@ -121,14 +84,15 @@ export class NewConversationComponent {
     }
 
     protected onStart(): void {
-        const { idProjects, idUserAgent } = this.form.getRawValue();
-        if (idUserAgent === null || this.isCreating()) {
+        const { idProjects } = this.form.getRawValue();
+        const choice = this.choice();
+        if (choice === null || this.isCreating()) {
             return;
         }
         const [idMain = null, ...idOthers] = idProjects;
         this.isCreating.set(true);
         this.api
-            .insert$({ idUserAgent, idProject: idMain, ...this.settings() })
+            .insert$({ ...choice, idProject: idMain })
             .pipe(
                 // One failed project does not stop the rest or undo the conversation.
                 switchMap(conversation =>

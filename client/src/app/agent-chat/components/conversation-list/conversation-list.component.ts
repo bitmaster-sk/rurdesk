@@ -12,7 +12,7 @@ import { UiMenuItem } from 'src/app/ui/components/menu/menu-item.model';
 import { UiMenuComponent } from 'src/app/ui/components/menu/menu.component';
 import { UiConfirmDirective } from 'src/app/ui/directives/confirm.directive';
 import { ConversationGrouper, ConversationSection } from '../../entity/conversation-grouper';
-import { AgentConversationListItem } from '../../model/agent-conversation.model';
+import { AgentConversationListItem } from 'src/app/agent-dialogue/model/agent-conversation.model';
 
 @Component({
     selector: 'app-conversation-list',

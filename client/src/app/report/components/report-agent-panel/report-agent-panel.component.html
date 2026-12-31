@@ -1,0 +1,133 @@
+<ui-drawer
+    flush
+    width="var(--report-panel-width)"
+    [header]="'REPORT.AI.TITLE' | translate"
+    [(visible)]="agent.isOpen"
+>
+    <ng-template #headerExtra>
+        @if (dialogue.detail()) {
+            <ui-button
+                class="flex flex-1 justify-end"
+                data-testid="report-agent-restart"
+                size="small"
+                severity="secondary"
+                variant="text"
+                uiConfirm
+                [label]="'REPORT.AI.START_OVER' | translate"
+                [loading]="agent.isStarting()"
+                [confirmText]="'REPORT.AI.START_OVER_CONFIRM' | translate"
+                [acceptLabel]="'REPORT.AI.START_OVER' | translate"
+                (confirmed)="agent.startOver()"
+            />
+        }
+    </ng-template>
+    <ng-template #content>
+        <div class="flex h-full flex-col" data-testid="report-agent-panel">
+            @if (agent.hasLoadFailed()) {
+                <div class="flex flex-col items-start gap-3 p-4">
+                    <ui-message severity="danger">
+                        {{ 'REPORT.AI.LOAD_FAILED' | translate }}
+                    </ui-message>
+                    <ui-button
+                        data-testid="report-agent-reload"
+                        size="small"
+                        severity="secondary"
+                        [label]="'REPORT.TRY_AGAIN' | translate"
+                        (click)="agent.load()"
+                    />
+                </div>
+            } @else if (agent.isWithoutDialogue()) {
+                <form class="flex flex-col gap-4 p-4" (submit)="$event.preventDefault(); onStart()">
+                    <p class="m-0 ui-color-text-muted">{{ 'REPORT.AI.INTRO' | translate }}</p>
+                    <app-agent-picker
+                        inputId="report-agent"
+                        emptyKey="REPORT.AI.NO_AGENT"
+                        [idProject]="idProject()"
+                        (choiceChange)="choice.set($event)"
+                    />
+                    <ui-button
+                        type="submit"
+                        class="self-end"
+                        data-testid="report-agent-start"
+                        [label]="'REPORT.AI.START' | translate"
+                        [loading]="agent.isStarting()"
+                        [disabled]="choice() === null"
+                    />
+                </form>
+            } @else if (dialogue.detail(); as detail) {
+                <div
+                    class="flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-2 border-bottom text-sm"
+                >
+                    <span class="font-semibold" data-testid="report-agent-name">
+                        {{ detail.agent.name }}
+                    </span>
+                    @if (status(); as status) {
+                        <span
+                            class="ui-color-text-muted"
+                            role="status"
+                            data-testid="report-agent-status"
+                        >
+                            {{ status.key | translate: status.params }}
+                            @if (status.issueLink; as link) {
+                                <a [routerLink]="link">#{{ status.idIssuePublic }}</a>
+                            }
+                        </span>
+                    }
+                    <app-chat-model-settings
+                        [choices]="detail.agentModels"
+                        [agentName]="detail.agent.name"
+                        [settings]="settings()"
+                        [isDisabled]="dialogue.isBusy()"
+                        disabledHint="AGENT_CHAT.SETTINGS_LOCKED"
+                        [isCompact]="true"
+                        (settingsChange)="dialogue.updateSettings($event)"
+                    />
+                </div>
+                <app-dialogue-thread
+                    emptyKey="REPORT.AI.EMPTY"
+                    [isComposerDisabled]="!agent.canSend()"
+                    [isRetryDisabled]="!agent.canSend()"
+                    (send)="agent.send($event)"
+                    (retry)="agent.retry()"
+                >
+                    @if (agent.offer()) {
+                        <div threadNotice class="flex flex-col gap-2 px-4 pb-2">
+                            <app-report-draft-offer />
+                            <span class="text-sm ui-color-text-muted">
+                                {{ 'REPORT.AI.OFFER_FIRST' | translate }}
+                            </span>
+                        </div>
+                    }
+                    @if (report.canUndo()) {
+                        <div
+                            threadNotice
+                            class="flex flex-wrap items-center gap-2 px-4 pb-2 text-sm"
+                            data-testid="report-agent-draft"
+                        >
+                            <span class="flex-1">{{ 'REPORT.AI.DRAFT_READY' | translate }}</span>
+                            <ui-button
+                                data-testid="report-agent-undo"
+                                size="small"
+                                severity="secondary"
+                                variant="outlined"
+                                [label]="'REPORT.AI.UNDO' | translate"
+                                [disabled]="report.isSaving()"
+                                (click)="agent.undo()"
+                            />
+                            @if (isPhone()) {
+                                <ui-button
+                                    data-testid="report-agent-show"
+                                    size="small"
+                                    [label]="'REPORT.AI.SHOW_REPORT' | translate"
+                                    (click)="agent.isOpen.set(false)"
+                                />
+                            }
+                        </div>
+                    }
+                </app-dialogue-thread>
+            } @else {
+                <ui-loader class="p-4" [size]="32" [ariaLabel]="'UI.LOADING' | translate" />
+            }
+        </div>
+    </ng-template>
+</ui-drawer>

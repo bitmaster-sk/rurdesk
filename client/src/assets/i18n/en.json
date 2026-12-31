@@ -164,6 +164,7 @@
             "IMPLEMENTATION": "Implementation",
             "RELEASE_NOTES": "Release notes",
             "CHAT": "Chat",
+            "REPORT": "Report",
             "DEFAULT": "Default"
         },
         "STATE": {
@@ -202,7 +203,8 @@
         "RUN_KIND": {
             "ISSUE": "Development",
             "RELEASE_NOTES": "Release notes",
-            "CHAT": "Agent chat"
+            "CHAT": "Agent chat",
+            "REPORT": "Report draft"
         },
         "SIDEBAR": {
             "TITLE": "Agent Run",
@@ -1594,7 +1596,8 @@
         "agent_model_not_offered": "The agent's gateway does not offer this model.",
         "agent_effort_unknown": "This thinking effort does not exist.",
         "agent_conversation_draft_pending": "A task draft is already being prepared.",
-        "agent_conversation_busy": "The agent is answering. Change the model or the effort once it is done.",
+        "agent_conversation_busy": "The agent is still answering. Try again once it is done.",
+        "agent_conversation_report_exists": "You already have a dialogue about this report.",
         "registration_closed": "Registration is closed. Ask an admin to create your account.",
         "conflict": "Conflict",
         "state_in_use": "This state is still in use — choose where to move its references",
@@ -2145,6 +2148,7 @@
         "DELETE_CONFIRM": "Delete this conversation permanently? Messages and the agent's thinking will be removed.",
         "RETRY": "Retry",
         "STOP": "Stop",
+        "QUEUED": "Waiting for the agent, position {{position}} in the queue",
         "CREATE_TASK": "Create task",
         "UNTITLED_TASK": "Untitled task",
         "TOKENS": "{{tokens}} tokens",
@@ -2592,7 +2596,8 @@
             "GROUP": "Reports",
             "OPEN": "Open reports",
             "NEW": "New report with common numbers and charts",
-            "NEW_EMPTY": "New empty report"
+            "NEW_EMPTY": "New empty report",
+            "NEW_AI": "New report with AI"
         },
         "STARTER": {
             "OPEN": "Open tasks",
@@ -2662,6 +2667,28 @@
                 "INTERNAL": "The block could not be computed."
             },
             "NO_RESULT": "No data yet"
+        },
+        "NEW_AI": "New report with AI",
+        "AI": {
+            "BUTTON": "AI",
+            "EDIT": "Edit with AI",
+            "TITLE": "Build the report with AI",
+            "INTRO": "Tell the agent what the report should show. It asks when something is not clear and puts a draft into the editor. Only you see the dialogue, and nothing is saved until you save the report.",
+            "START": "Start",
+            "NO_AGENT": "This project has no agent. An owner of the project can add one in its settings.",
+            "EMPTY": "What should the report show? For example: open tasks by person and the time tracked last month.",
+            "LOAD_FAILED": "The dialogue could not be loaded.",
+            "START_OVER": "Start over",
+            "START_OVER_CONFIRM": "Delete this dialogue and its draft and start a new one? What is in the editor stays there.",
+            "DRAFT_READY": "The draft is in the report. It is not saved yet.",
+            "UNDO": "Undo",
+            "SHOW_REPORT": "Show report",
+            "LOCKED": "The agent is working on this report. You can edit it again once the agent finishes or you stop it.",
+            "OFFER": "Your dialogue with the agent has an unfinished draft of this report.",
+            "OFFER_CHANGED": "Your dialogue with the agent has an unfinished draft, but the report has changed since then.",
+            "OFFER_FIRST": "Use or discard the draft before you go on.",
+            "USE_DRAFT": "Use draft",
+            "DISCARD": "Discard"
         },
         "NEW_EMPTY": "Empty report",
         "NEW_STARTER": "Common numbers and charts",

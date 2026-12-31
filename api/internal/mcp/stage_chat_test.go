@@ -13,14 +13,14 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-// listChatTools talks JSON-RPC to /mcp/chat/http (initialize, then tools/list)
-// and returns the advertised tool names.
-func listChatTools(t *testing.T) map[string]bool {
+// listTools talks JSON-RPC to the path (initialize, then tools/list) and returns the
+// advertised tool names.
+func listTools(t *testing.T, path string) map[string]bool {
 	t.Helper()
 	handler := NewMCPServer(&Config{}, gin.New()).Handler()
 
 	post := func(body, session string) (*httptest.ResponseRecorder, string) {
-		req := httptest.NewRequest(http.MethodPost, "/mcp/chat/http", strings.NewReader(body))
+		req := httptest.NewRequest(http.MethodPost, path, strings.NewReader(body))
 		req.Header.Set("Content-Type", "application/json")
 		req.Header.Set("Accept", "application/json, text/event-stream")
 		if session != "" {
@@ -63,7 +63,7 @@ func listChatTools(t *testing.T) map[string]bool {
 }
 
 func TestChatToolSet_ReadOnly(t *testing.T) {
-	names := listChatTools(t)
+	names := listTools(t, "/mcp/chat/http")
 
 	for _, want := range []string{"complete_stage", "get_issue", "search_wiki", "list_issue_messages", "get_attachment", "list_attachments"} {
 		require.True(t, names[want], "chat must expose %s", want)

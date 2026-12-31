@@ -8,7 +8,7 @@ import { userEvent } from 'vitest/browser';
 import { UiModule } from 'src/app/ui/ui.module';
 import { applyMediaStyles } from 'src/testing/media';
 import { TablerIconStub } from 'src/testing/stubs';
-import { AgentConversationListItem } from '../../model/agent-conversation.model';
+import { AgentConversationListItem } from 'src/app/agent-dialogue/model/agent-conversation.model';
 import { ConversationListComponent } from './conversation-list.component';
 import 'src/styles.scss';
 

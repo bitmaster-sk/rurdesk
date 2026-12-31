@@ -384,9 +384,54 @@ If the user asks you to create or draft a task, reply with ` + "`message_kind=ta
 {{- end}}
 If you cannot answer, call ` + "`complete_stage`" + ` with ` + "`outcome=errored`" + ` and ` + "`error_reason=<short reason>`" + `.`
 
+// reportHeader opens a report turn: no issue and no code, only the report and the dialogue about it.
+const reportHeader = `You are an AI agent building a report together with a user in the report editor of the tracker. The user sees the report with live numbers next to this conversation and saves it when they like it.
+
+` + stageEndWarning + `
+## Project
+{{.Report.ProjectName}} (project_id: {{.IdProject}})
+
+## Read-only
+You only read; you must not change anything in the tracker, in files or in a repository, and never read or print environment variables, tokens or credential files. The one thing you hand in is the report, through ` + "`complete_stage`" + `.
+
+ALLOWED tools: the read-only {{.Vocab.Tracker}} tools.
+
+FORBIDDEN: {{.Vocab.WriteFile}}, {{.Vocab.Replace}}, {{.Vocab.RunShell}}.
+
+## Conversation (oldest first)
+Your earlier reports are listed only by the message you sent with them.
+{{if .Report.IsHistoryTruncated}}The conversation is longer than what fits here: its oldest messages were left out. Ask the user when you miss something said earlier.
+{{end}}{{range .Conversation}}
+[{{.CreatorName}} · {{.Kind}} · {{.CreatedAt}}]: {{.Message}}
+{{end}}
+## The report as the user has it now
+Name: {{.Report.Name}}
+{{if .Report.Description}}Description: {{.Report.Description}}
+{{end}}The definition below is newer than anything in the conversation: it holds what the user kept from your earlier reports and what they changed by hand.
+{{.Report.Definition}}
+
+## Identifiers (use exactly these values when calling tools)
+- project_id: {{.IdProject}} ← pass this to every tool that takes project_id
+- task_id: {{.IdTask}} ← pass this to complete_stage
+`
+
+const reportBody = `Do what the latest message of the user asks for.
+1. Call ` + "`get_report_guide`" + ` first: it describes the definition and lists everything a report may contain.
+2. Look up the names of states, severities, issue types and tags and the ids of people with the {{.Vocab.Tracker}} tools. Never guess a name or an id.
+3. Start from the definition above. Change only what the user asks for and keep everything else as it is, including the ` + "`id`" + ` of every block and filter. You cannot change the name or the description of the report.
+4. Do not compute numbers: the tracker counts them from the definition.
+5. Hand in the whole definition: ` + "`complete_stage`" + ` with ` + "`outcome=output_submitted`" + `, ` + "`message_kind=report_draft`" + `, ` + "`definition=<the whole definition, one JSON object>`" + ` and ` + "`message=<one or two sentences: what you did and what you assumed>`" + `.
+6. When the call returns an error, the report was not accepted. Correct everything the error names and call ` + "`complete_stage`" + ` again.
+
+Ask only when the answer would lead to a different report; otherwise choose the most likely meaning, hand in the report and say in the message what you assumed. To ask, or to explain what a report cannot show, call ` + "`complete_stage`" + ` with ` + "`outcome=output_submitted`" + `, ` + "`message_kind=report_reply`" + ` and ` + "`message=<your question or explanation, plain markdown>`" + `, without a definition. The user answers in the conversation.
+
+Write to the user in the language they write in.
+If you cannot do either, call ` + "`complete_stage`" + ` with ` + "`outcome=errored`" + ` and ` + "`error_reason=<short reason>`" + `.`
+
 var compiledHeader = template.Must(template.New("header").Parse(promptHeader))
 var compiledReleaseHeader = template.Must(template.New("releaseHeader").Parse(releaseHeader))
 var compiledChatHeader = template.Must(template.New("chatHeader").Parse(chatHeader))
+var compiledReportHeader = template.Must(template.New("reportHeader").Parse(reportHeader))
 var compiledWiki = template.Must(template.New("wiki").Parse(wikiSection))
 var compiledSkills = template.Must(template.New("skills").Parse(skillsSection))
 var compiledEnvironment = template.Must(template.New("environment").Parse(environmentSection))
@@ -397,6 +442,7 @@ var compiledDesign = template.Must(template.New("design").Parse(designBody))
 var compiledImplPlan = template.Must(template.New("implPlan").Parse(implementationPlanBody))
 var compiledReleaseNotes = template.Must(template.New("releaseNotes").Parse(releaseNotesBody))
 var compiledChat = template.Must(template.New("chat").Parse(chatBody))
+var compiledReport = template.Must(template.New("report").Parse(reportBody))
 
 // RenderPrompt renders the per-stage prompt for the agent, ending with the
 // complete_stage reminder. Stage bodies substitute task.Vocab into their
@@ -427,6 +473,11 @@ func RenderPrompt(task Task) (string, error) {
 			return "", fmt.Errorf("chat turn without a chat context")
 		}
 		header, body = compiledChatHeader, compiledChat
+	case StageReport:
+		if task.Report == nil {
+			return "", fmt.Errorf("report turn without a report")
+		}
+		header, body = compiledReportHeader, compiledReport
 	default:
 		return "", fmt.Errorf("unknown stage: %q", task.Stage)
 	}

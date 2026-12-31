@@ -72,6 +72,9 @@ export class ReportStore {
     private readonly _isStartingEdit = signal(false);
     private readonly _hasEditFailed = signal(false);
     private readonly _isSaving = signal(false);
+    private readonly _isLocked = signal(false);
+    /** The content the last draft replaced. */
+    private readonly undoable = signal<ReportDefinition | null>(null);
 
     /** The report as it is saved. */
     public readonly report = this._report.asReadonly();
@@ -84,6 +87,9 @@ export class ReportStore {
     public readonly isStartingEdit = this._isStartingEdit.asReadonly();
     public readonly hasEditFailed = this._hasEditFailed.asReadonly();
     public readonly isSaving = this._isSaving.asReadonly();
+    /** An agent works on the content: it cannot be changed, saved nor cancelled; filters can. */
+    public readonly isLocked = this._isLocked.asReadonly();
+    public readonly canUndo = computed(() => this.undoable() !== null);
     /** The edited content differs from the saved one. */
     public readonly isChanged = computed(() => {
         const draft = this._draft();
@@ -114,6 +120,8 @@ export class ReportStore {
     private latest: Report | null = null;
     /** The last save found no report. */
     private isGone = false;
+    /** The content the edit opens with instead of the saved one, kept until the catalog loads. */
+    private wanted: { definition: ReportDefinition; isUndoable: boolean } | null = null;
 
     public constructor() {
         this.query$
@@ -150,6 +158,9 @@ export class ReportStore {
         this.isQueryPending = false;
         this.latest = null;
         this.isGone = false;
+        this.wanted = null;
+        this._isLocked.set(false);
+        this.undoable.set(null);
         this._draft.set(null);
         this._isStartingEdit.set(false);
         this._hasEditFailed.set(false);
@@ -200,19 +211,50 @@ export class ReportStore {
     public edit(definition: ReportDefinition): void {
         const previous = this._draft();
         const catalog = this.catalog();
-        if (!previous || !catalog || this._isSaving()) {
+        if (!previous || !catalog || this._isSaving() || this._isLocked()) {
+            return;
+        }
+        this.undoable.set(null);
+        this._draft.set(ReportDefinitionConverter.toValid(definition, catalog));
+        this.onReplaced(previous);
+    }
+
+    /** Replaces the edited content, also while it is locked; opens the edit when it is closed. */
+    public takeContent(definition: ReportDefinition, isUndoable: boolean): void {
+        const previous = this._draft();
+        const catalog = this.catalog();
+        if (!previous || !catalog) {
+            this.wanted = { definition, isUndoable };
+            this.startEdit();
             return;
         }
         this._draft.set(ReportDefinitionConverter.toValid(definition, catalog));
+        this.undoable.set(isUndoable ? previous : null);
         this.onReplaced(previous);
+    }
+
+    /** Returns to the content before the last draft. */
+    public undoDraft(): void {
+        const content = this.undoable();
+        if (content) {
+            this.edit(content);
+        }
+    }
+
+    public setLocked(isLocked: boolean): void {
+        this._isLocked.set(isLocked);
+        if (isLocked) {
+            this.undoable.set(null);
+        }
     }
 
     /** Returns to the saved content, the newer one when a save ran into it. */
     public cancelEdit(): void {
         const previous = this._draft();
-        if (!previous || this._isSaving()) {
+        if (!previous || this._isSaving() || this._isLocked()) {
             return;
         }
+        this.undoable.set(null);
         this._draft.set(null);
         if (this.isGone) {
             this.query$.next(false);
@@ -280,7 +322,7 @@ export class ReportStore {
 
     private runSave$(target: Report | null): Observable<ReportSaveOutcome> {
         const draft = this._draft();
-        if (!target || !draft || this._isSaving()) {
+        if (!target || !draft || this._isSaving() || this._isLocked()) {
             return EMPTY;
         }
         return defer(() => {
@@ -301,6 +343,7 @@ export class ReportStore {
         return this.api.updateDefinition$(target, draft).pipe(
             map((saved): ReportSaveOutcome => {
                 this._report.set(saved);
+                this.undoable.set(null);
                 this._draft.set(null);
                 this.latest = null;
                 this.isGone = false;
@@ -379,6 +422,11 @@ export class ReportStore {
                 this._isStartingEdit.set(false);
                 this._draft.set(this._report()?.definition ?? null);
                 this.options$.next(true);
+                if (this.wanted) {
+                    const { definition, isUndoable } = this.wanted;
+                    this.wanted = null;
+                    this.takeContent(definition, isUndoable);
+                }
             }),
             catchError(() => {
                 this._isStartingEdit.set(false);

@@ -24,6 +24,10 @@ type IssueRun struct {
 	*runCommon
 }
 
+func newIssueRun(common *runCommon) *IssueRun {
+	return &IssueRun{runCommon: common}
+}
+
 func (r *IssueRun) NextTask(ctx context.Context, run *model.AgentRun, tasks []*model.AgentTask) (*model.AgentTask, error) {
 	return r.nextPlannedTask(ctx, run, tasks)
 }

@@ -172,6 +172,7 @@ var (
 	// ── Agent conversations ────────────────────────────────────────────────
 
 	ErrAgentConversationLocked       = newErr("AGENT_CONVERSATION_LOCKED", "the main project cannot change after the first message", "error.agent_conversation_locked", http.StatusConflict)
+	ErrAgentConversationReportExists = newErr("AGENT_CONVERSATION_REPORT_EXISTS", "you already have a conversation about this report", "error.agent_conversation_report_exists", http.StatusConflict)
 	ErrAgentConversationNoAccess     = newErr("AGENT_CONVERSATION_NO_ACCESS", "you no longer have access to this project", "error.agent_conversation_no_access", http.StatusForbidden)
 	ErrAgentNotInProject             = newErr("AGENT_NOT_IN_PROJECT", "both you and the agent must be members of the project", "error.agent_not_in_project", http.StatusUnprocessableEntity)
 	ErrAgentConversationMainRequired = newErr("AGENT_CONVERSATION_MAIN_REQUIRED", "choose a main project before continuing the conversation", "error.agent_conversation_main_required", http.StatusUnprocessableEntity)

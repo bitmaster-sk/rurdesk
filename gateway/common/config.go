@@ -63,6 +63,8 @@ type ClaudeCodeConfig struct {
 	// ThinkingDisplay is passed as --thinking-display (summarized | omitted);
 	// empty omits the flag. Without summarized the CLI streams no thinking text.
 	ThinkingDisplay string
+	// StopHookBlockCap limits how often the Stop hook sends the agent back.
+	StopHookBlockCap int
 }
 
 const DefaultClaudeThinkingDisplay = "summarized"
@@ -189,8 +191,9 @@ func LoadConfig(adapterType string) (*Config, error) {
 			return nil, err
 		}
 		cfg.ClaudeCode = &ClaudeCodeConfig{
-			OAuthToken:      os.Getenv("CLAUDE_CODE_OAUTH_TOKEN"),
-			ThinkingDisplay: thinkingDisplay,
+			OAuthToken:       os.Getenv("CLAUDE_CODE_OAUTH_TOKEN"),
+			ThinkingDisplay:  thinkingDisplay,
+			StopHookBlockCap: envInt("CLAUDE_CODE_STOP_HOOK_BLOCK_CAP", 3),
 		}
 	case "goose":
 		// BYOK: the API key (or OLLAMA_HOST) is passed through to the goose

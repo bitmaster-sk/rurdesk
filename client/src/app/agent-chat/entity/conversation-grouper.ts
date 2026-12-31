@@ -1,4 +1,4 @@
-import { AgentConversationListItem } from '../model/agent-conversation.model';
+import { AgentConversationListItem } from 'src/app/agent-dialogue/model/agent-conversation.model';
 
 /** A labelled group of the conversation list: a translation key or a project name. */
 export interface ConversationSection {

@@ -27,6 +27,7 @@ import { NoticeSubject } from 'src/app/shared/notice/constant/notice-subject.enu
 import { Notice } from 'src/app/shared/notice/model/notice.model';
 import { NoticeService } from 'src/app/shared/notice/notice.service';
 import { AgentEffort } from 'src/app/agent/model/agent-effort.enum';
+import { DialogueFixture } from 'src/testing/dialogue.fixture';
 import { Fixtures } from 'src/testing/fixtures';
 import {
     AvatarStub,
@@ -51,12 +52,14 @@ import 'src/app/ui/components/side-panel/side-panel.styles.scss';
 // The app loads Tailwind's preflight too, whose `[hidden]` rule is `display: none !important`;
 // one test applies it, as the other geometry tests here were written without it.
 import tailwind from 'src/tailwind.css?inline';
-import { AgentConversationApi } from '../../api/agent-conversation.api.service';
+import { AgentConversationApi } from 'src/app/agent-dialogue/api/agent-conversation.api.service';
 import { MessageViewComponent } from 'src/app/message/components/message-view/message-view.component';
-import { ChatRowComponent } from '../../components/chat-row/chat-row.component';
-import { ChatThinkingComponent } from '../../components/chat-thinking/chat-thinking.component';
-import { ChatThinkingPillComponent } from '../../components/chat-thinking-pill/chat-thinking-pill.component';
-import { LiveThinking } from '../../entity/live-thinking.entity';
+import { AvatarModule } from 'src/app/shared/avatar/avatar.module';
+import { ChatRowComponent } from 'src/app/agent-dialogue/components/chat-row/chat-row.component';
+import { ChatThinkingComponent } from 'src/app/agent-dialogue/components/chat-thinking/chat-thinking.component';
+import { ChatThinkingPillComponent } from 'src/app/agent-dialogue/components/chat-thinking-pill/chat-thinking-pill.component';
+import { DialogueThreadComponent } from 'src/app/agent-dialogue/components/dialogue-thread/dialogue-thread.component';
+import { LiveThinking } from 'src/app/agent-dialogue/entity/live-thinking.entity';
 import { AgentThinkingLinesComponent } from 'src/app/shared/components/agent-thinking-lines/agent-thinking-lines.component';
 import { ConversationListComponent } from '../../components/conversation-list/conversation-list.component';
 import {
@@ -64,15 +67,17 @@ import {
     AgentConversationDetail,
     AgentConversationListItem,
     AgentConversationMessage,
+    AgentConversationMessageNotice,
     AgentConversationSettings,
+    AgentConversationState,
     AgentConversationTurnNotice,
     AgentStatus
-} from '../../model/agent-conversation.model';
+} from 'src/app/agent-dialogue/model/agent-conversation.model';
 import { AgentConversationUnreadStore } from '../../store/agent-conversation-unread.store';
 import { AgentChatPage } from './agent-chat.page';
 import { UiButtonComponent } from 'src/app/ui/components/button/button.component';
-import { AgentConversationAuthor } from '../../constants/agent-conversation-author.enum';
-import { AgentConversationMessageKind } from '../../constants/agent-conversation-message-kind.enum';
+import { AgentConversationAuthor } from 'src/app/agent-dialogue/constants/agent-conversation-author.enum';
+import { AgentConversationMessageKind } from 'src/app/agent-dialogue/constants/agent-conversation-message-kind.enum';
 import { AgentState } from 'src/app/agent/constants/agent-state.enum';
 
 @Component({ selector: 'app-message-view', template: '<ng-content />', standalone: true })
@@ -147,12 +152,14 @@ function conversation(overrides: Partial<AgentConversation> = {}): AgentConversa
         idUser: 1,
         idUserAgent: 9,
         idProject: 7,
+        idReport: null,
         idsProjectContext: [],
         idRun: 30,
         title: 'Why is the worktree kept?',
         headCommit: null,
         isLocked: true,
         taskDraftRequest: null,
+        isDraftSettled: false,
         readAt: '2026-11-16T10:00:00Z',
         pinnedAt: null,
         model: null,
@@ -241,8 +248,39 @@ function detail(
     };
 }
 
-function conversationNotice(payload: AgentConversationMessage): Notice<AgentConversationMessage> {
-    return { subject: NoticeSubject.AgentConversation, action: NoticeAction.Create, payload };
+function state(status: Partial<AgentStatus> = {}): AgentConversationState {
+    return {
+        idReport: null,
+        idRun: 30,
+        agentStatus: detail({}, status).agentStatus,
+        stats: null,
+        taskDraftRequest: null,
+        isDraftSettled: false
+    };
+}
+
+/** The notice of a message, by default the one that ended the turn. */
+function conversationNotice(
+    payload: AgentConversationMessage,
+    status: Partial<AgentStatus> = {}
+): Notice<AgentConversationMessageNotice> {
+    return {
+        subject: NoticeSubject.AgentConversation,
+        action: NoticeAction.Create,
+        payload: { ...payload, ...state(status) }
+    };
+}
+
+function turnNotice(idConversation: number, idTask: number): Notice<AgentConversationTurnNotice> {
+    return {
+        subject: NoticeSubject.AgentConversationTurn,
+        action: NoticeAction.Update,
+        payload: {
+            idConversation,
+            idTask,
+            ...state({ state: AgentState.Working, stage: 'chat', idTask })
+        }
+    };
 }
 
 // The component specs load no global stylesheet: give the spacing tokens the list uses.
@@ -258,7 +296,7 @@ describe('AgentChatPage (browser)', () => {
     let fixture: ComponentFixture<AgentChatPage>;
     let paramMap: BehaviorSubject<ParamMap>;
     let queryParamMap: BehaviorSubject<ParamMap>;
-    let conversationNotices: Subject<Notice<AgentConversationMessage>>;
+    let conversationNotices: Subject<Notice<AgentConversationMessageNotice>>;
     let turnNotices: Subject<Notice<AgentConversationTurnNotice>>;
     let thinkingNotices: Subject<{ payload: AgentThinkingNotice }>;
     let api: Record<string, ReturnType<typeof vi.fn>>;
@@ -294,6 +332,7 @@ describe('AgentChatPage (browser)', () => {
             deleteProject$: vi.fn(() => of(undefined)),
             retry$: vi.fn(() => of(undefined)),
             stop$: vi.fn(() => of(undefined)),
+            stopQueued$: vi.fn(() => of(undefined)),
             setPinned$: vi.fn(() => of(undefined)),
             updateSettings$: vi.fn(() => of(undefined)),
             insertTaskDraft$: vi.fn(() => of(undefined)),
@@ -303,6 +342,7 @@ describe('AgentChatPage (browser)', () => {
         await TestBed.configureTestingModule({
             declarations: [
                 AgentChatPage,
+                DialogueThreadComponent,
                 ConversationListComponent,
                 ...LIST_DECLARATIONS,
                 ChatRowComponent,
@@ -336,7 +376,10 @@ describe('AgentChatPage (browser)', () => {
                     useValue: {
                         agentConversation$: conversationNotices,
                         agentConversationTurn$: turnNotices,
-                        agentThinking$: thinkingNotices
+                        agentThinking$: thinkingNotices,
+                        agentStats$: new Subject(),
+                        agentConversationState$: new Subject(),
+                        opened$: new Subject()
                     }
                 }
             ]
@@ -361,6 +404,18 @@ describe('AgentChatPage (browser)', () => {
         fixture.detectChanges();
         return fixture.nativeElement as HTMLElement;
     }
+
+    it('sends a dialogue about a report to its report', () => {
+        api['loadOne$'].mockReturnValue(of(detail({ idReport: 5 })));
+        const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+        render({ idConversation: '4' });
+
+        expect(navigate).toHaveBeenLastCalledWith(['/project', 7, 'report', 5], {
+            queryParams: { ai: true },
+            replaceUrl: true
+        });
+        expect(api['markRead$']).not.toHaveBeenCalled();
+    });
 
     function titles(host: HTMLElement): string[] {
         return Array.from(host.querySelectorAll<HTMLElement>('[data-testid="chat-list-item"]')).map(
@@ -629,16 +684,11 @@ describe('AgentChatPage (browser)', () => {
         render({ idConversation: '4' });
         expect(liveBlock()).toBeNull();
 
-        api['loadOne$'].mockReturnValue(
-            of(detail({}, { state: AgentState.Working, stage: 'chat' }))
-        );
-        turnNotices.next({
-            subject: NoticeSubject.AgentConversationTurn,
-            action: NoticeAction.Update,
-            payload: { idConversation: 4, idTask: 3 }
-        });
+        api['loadOne$'].mockClear();
+        turnNotices.next(turnNotice(4, 3));
         fixture.detectChanges();
 
+        expect(api['loadOne$']).not.toHaveBeenCalled();
         expect(liveBlock()!.isLive()).toBe(true);
         expect(liveBlock()!.idTask()).toBe(3);
     });
@@ -650,11 +700,7 @@ describe('AgentChatPage (browser)', () => {
         render({ idConversation: '4' });
         api['loadOne$'].mockClear();
 
-        turnNotices.next({
-            subject: NoticeSubject.AgentConversationTurn,
-            action: NoticeAction.Update,
-            payload: { idConversation: 5, idTask: 3 }
-        });
+        turnNotices.next(turnNotice(5, 3));
         fixture.detectChanges();
 
         expect(api['loadOne$']).not.toHaveBeenCalled();
@@ -662,21 +708,20 @@ describe('AgentChatPage (browser)', () => {
     });
 
     // The first thinking of a turn names its task too, in case it arrives before the turn notice.
-    it('starts live thinking from the notice that shows the queued turn began', () => {
+    it('loads nothing for thinking that arrives before the turn notice', () => {
         api['loadOne$'].mockReturnValue(
             of(detail({}, { state: AgentState.Queued, queuePosition: 1 }))
         );
         render({ idConversation: '4' });
-        expect(liveBlock()).toBeNull();
+        api['loadOne$'].mockClear();
 
-        api['loadOne$'].mockReturnValue(
-            of(detail({}, { state: AgentState.Working, stage: 'chat' }))
-        );
         thinkingNotices.next({
             payload: { idRun: 30, idTask: 3, stage: 'chat', seq: 1, events: [], idConversation: 4 }
         });
+        turnNotices.next(turnNotice(4, 3));
         fixture.detectChanges();
 
+        expect(api['loadOne$']).not.toHaveBeenCalled();
         expect(liveBlock()!.isLive()).toBe(true);
         expect(liveBlock()!.idRun()).toBe(30);
         expect(liveBlock()!.idTask()).toBe(3);
@@ -824,10 +869,7 @@ describe('AgentChatPage (browser)', () => {
             return render({ idConversation: '4' });
         }
 
-        it('offers Stop only while the agent answers', () => {
-            api['loadOne$'].mockReturnValue(
-                of(detail({}, { state: AgentState.Queued, queuePosition: 1 }))
-            );
+        it('offers Stop while the agent answers but not when no turn is under way', () => {
             render({ idConversation: '4' });
             expect(stopButton()).toBeNull();
 
@@ -835,6 +877,19 @@ describe('AgentChatPage (browser)', () => {
             renderAnswering();
 
             expect(stopButton()).not.toBeNull();
+        });
+
+        it('stops a turn that still waits in the queue', () => {
+            api['loadOne$'].mockReturnValue(
+                of(detail({}, { state: AgentState.Queued, queuePosition: 1 }))
+            );
+            const host = render({ idConversation: '4' });
+            expect(host.querySelector('[data-testid="chat-queued"]')).not.toBeNull();
+
+            stopButton()!.host.click();
+
+            expect(api['stopQueued$']).toHaveBeenCalledWith(4);
+            expect(api['stop$']).not.toHaveBeenCalled();
         });
 
         it('puts Stop below the live thinking of the agent', () => {
@@ -1081,6 +1136,35 @@ describe('AgentChatPage (browser)', () => {
 
         expect(api['insertTaskDraft$']).toHaveBeenCalledWith(4, 11);
         expect(createTaskButtons()[0].stub.disabled()).toBe(true);
+    });
+
+    it('offers Create task again once the draft has arrived', () => {
+        api['loadOne$'].mockReturnValue(
+            of(
+                detail(
+                    { taskDraftRequest: 'in_turn' },
+                    { state: AgentState.Working, stage: 'chat' }
+                )
+            )
+        );
+        renderAnswered();
+        expect(createTaskButtons()[0].stub.disabled()).toBe(true);
+        api['loadOne$'].mockClear();
+
+        conversationNotices.next(
+            conversationNotice(
+                message({
+                    idMessage: 14,
+                    author: AgentConversationAuthor.Agent,
+                    kind: AgentConversationMessageKind.TaskDraft,
+                    body: '# Keep the worktree'
+                })
+            )
+        );
+        fixture.detectChanges();
+
+        expect(createTaskButtons()[0].stub.disabled()).toBe(false);
+        expect(api['loadOne$']).not.toHaveBeenCalled();
     });
 
     it('asks for one draft however often Create task is pressed before it is accepted', () => {
@@ -1383,6 +1467,21 @@ describe('AgentChatPage (browser)', () => {
 
         expect(navigate).not.toHaveBeenCalled();
         expect(unreadStore.notifyChanged).not.toHaveBeenCalled();
+    });
+
+    it('refreshes the list for messages of chats, not of dialogues about a report', () => {
+        render();
+        const callsBefore = api['load$'].mock.calls.length;
+        const created = (idReport: number | null) => ({
+            action: NoticeAction.Create,
+            payload: { ...DialogueFixture.message(), ...DialogueFixture.state({ idReport }) }
+        });
+
+        conversationNotices.next(created(5) as never);
+        expect(api['load$'].mock.calls.length).toBe(callsBefore);
+
+        conversationNotices.next(created(null) as never);
+        expect(api['load$'].mock.calls.length).toBe(callsBefore + 1);
     });
 
     it('ignores late notices of a conversation it just deleted', () => {
@@ -1888,6 +1987,14 @@ describe('AgentChatPage message rows (browser, real rows)', () => {
                         idUser: 9,
                         kind: AgentConversationMessageKind.TaskDraft,
                         body: '# Keep the worktree'
+                    }),
+                    message({ idMessage: 13 }),
+                    message({
+                        idMessage: 14,
+                        author: AgentConversationAuthor.Agent,
+                        idUser: 9,
+                        kind: AgentConversationMessageKind.TaskDraft,
+                        body: '# Remove the worktree'
                     })
                 ])
             ),
@@ -1897,6 +2004,7 @@ describe('AgentChatPage message rows (browser, real rows)', () => {
         await TestBed.configureTestingModule({
             declarations: [
                 AgentChatPage,
+                DialogueThreadComponent,
                 ConversationListComponent,
                 ...LIST_DECLARATIONS,
                 ChatRowComponent,
@@ -1912,7 +2020,7 @@ describe('AgentChatPage message rows (browser, real rows)', () => {
                 ChatThinkingStub,
                 TaskDraftCardStub,
                 TaskDraftDialogStub,
-                AvatarStub,
+                AvatarModule,
                 TablerIconStub,
                 UiTooltipStub
             ],
@@ -1939,7 +2047,10 @@ describe('AgentChatPage message rows (browser, real rows)', () => {
                     useValue: {
                         agentConversation$: new Subject(),
                         agentConversationTurn$: new Subject(),
-                        agentThinking$: new Subject()
+                        agentThinking$: new Subject(),
+                        agentStats$: new Subject(),
+                        agentConversationState$: new Subject(),
+                        opened$: new Subject()
                     }
                 }
             ]
@@ -1999,6 +2110,26 @@ describe('AgentChatPage message rows (browser, real rows)', () => {
 
         expect(betweenAuthors).toBeGreaterThanOrEqual(16);
         expect(betweenAuthors).toBeGreaterThan(withinAuthor + 8);
+    });
+
+    it('shows avatars of the size used in the task table, in line with each other, on a desktop', async () => {
+        await page.viewport(1280, 800);
+        fixture.detectChanges();
+        const rem = parseFloat(getComputedStyle(document.documentElement).fontSize);
+        const avatarsOf = (row: string) =>
+            Array.from(host().querySelectorAll<HTMLElement>(`${row} .initials-avatar`), avatar =>
+                avatar.getBoundingClientRect()
+            );
+        const messages = avatarsOf('app-message-view');
+        const rows = avatarsOf('app-chat-row');
+
+        expect(messages.length).toBeGreaterThan(0);
+        expect(rows.length).toBeGreaterThan(0);
+        for (const avatar of [...messages, ...rows]) {
+            expect(avatar.width).toBeCloseTo(1.75 * rem, 1);
+            expect(avatar.height).toBeCloseTo(1.75 * rem, 1);
+            expect(avatar.left).toBeCloseTo(messages[0].left, 1);
+        }
     });
 
     it('gives the text of an answer the whole width but the gutters', () => {
@@ -2082,7 +2213,7 @@ describe('AgentChatPage message rows (browser, real rows)', () => {
 describe('AgentChatPage thinking of answers (browser, real rows)', () => {
     let fixture: ComponentFixture<AgentChatPage>;
     let api: Record<string, ReturnType<typeof vi.fn>>;
-    let conversationNotices: Subject<Notice<AgentConversationMessage>>;
+    let conversationNotices: Subject<Notice<AgentConversationMessageNotice>>;
     let turnNotices: Subject<Notice<AgentConversationTurnNotice>>;
     let thinkingNotices: Subject<{ payload: AgentThinkingNotice }>;
 
@@ -2114,6 +2245,7 @@ describe('AgentChatPage thinking of answers (browser, real rows)', () => {
         await TestBed.configureTestingModule({
             declarations: [
                 AgentChatPage,
+                DialogueThreadComponent,
                 ConversationListComponent,
                 ...LIST_DECLARATIONS,
                 ChatRowComponent,
@@ -2158,7 +2290,10 @@ describe('AgentChatPage thinking of answers (browser, real rows)', () => {
                     useValue: {
                         agentConversation$: conversationNotices,
                         agentConversationTurn$: turnNotices,
-                        agentThinking$: thinkingNotices
+                        agentThinking$: thinkingNotices,
+                        agentStats$: new Subject(),
+                        agentConversationState$: new Subject(),
+                        opened$: new Subject()
                     }
                 }
             ]
@@ -2354,7 +2489,9 @@ describe('AgentChatPage thinking of answers (browser, real rows)', () => {
         });
         fixture.detectChanges();
 
-        conversationNotices.next(conversationNotice(reply()));
+        conversationNotices.next(
+            conversationNotice(reply(), { state: AgentState.Working, stage: 'chat', idTask: 4 })
+        );
         fixture.detectChanges();
         click(pill(answerView(host))!);
 

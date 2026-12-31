@@ -79,6 +79,24 @@
     opacity: 0.6;
 }
 
+@media (min-width: 769px) {
+    .report-page--with-panel {
+        padding-right: var(--report-panel-width);
+    }
+}
+
+@media screen {
+    .report-page--with-panel .report-page__content {
+        container: report-content / inline-size;
+    }
+}
+
+@container report-content (max-width: 560px) {
+    .report-page__grid > app-report-block {
+        grid-column: 1 / -1;
+    }
+}
+
 @media screen and (max-width: 768px) {
     .report-page__bar {
         position: static;
@@ -93,6 +111,10 @@
     :host {
         height: auto !important;
         overflow: visible !important;
+    }
+
+    .report-page--with-panel {
+        padding-right: 0;
     }
 
     .report-screen {

@@ -815,6 +815,8 @@ tabler-icon {
     --ui-drawer-fg: var(--ui-color-text);
     --ui-drawer-header-fg: var(--ui-color-text);
     --ui-drawer-width: 34rem;
+    // Leaves room for the report beside its agent panel in a narrow window.
+    --report-panel-width: min(34rem, 38vw);
     --ui-drawer-header-padding: 0.75rem 1.25rem;
     --ui-drawer-content-padding: 1.25rem;
     --ui-drawer-footer-padding: 0.75rem 1.25rem;

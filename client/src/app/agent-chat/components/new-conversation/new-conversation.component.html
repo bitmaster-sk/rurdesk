@@ -49,34 +49,18 @@
             </div>
         }
     </div>
-    <div class="ui-field m-0">
-        <label class="required" for="new-conversation-agent">
-            {{ 'AGENT_CHAT.NEW_FORM.AGENT' | translate }}
-        </label>
-        <app-user-dropdown
-            class="w-full"
-            inputId="new-conversation-agent"
-            formControlName="idUserAgent"
-            [users]="agents()"
-            [showClear]="false"
-            [emptyMessage]="'AGENT_CHAT.NEW_FORM.NO_AGENTS' | translate"
-        />
-    </div>
-    @if (agentModels(); as choices) {
-        <app-chat-model-settings
-            [choices]="choices"
-            [agentName]="choices.name"
-            [settings]="settings()"
-            (settingsChange)="settings.set($event)"
-        />
-    }
+    <app-agent-picker
+        inputId="new-conversation-agent"
+        [idProject]="idMain()"
+        (choiceChange)="choice.set($event)"
+    />
     <div class="flex justify-end">
         <ui-button
             type="submit"
             data-testid="new-conversation-start"
             [label]="'AGENT_CHAT.NEW_FORM.START' | translate"
             [loading]="isCreating()"
-            [disabled]="form.invalid"
+            [disabled]="choice() === null"
         />
     </div>
 </form>

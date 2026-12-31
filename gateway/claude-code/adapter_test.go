@@ -93,7 +93,7 @@ func TestDrainEventsPassesTheResultErrorText(t *testing.T) {
 	line := `{"type":"result","subtype":"success","is_error":true,"api_error_status":400,"result":"API Error: 400 bad request"}`
 	var final finalResult
 	drainEvents(strings.NewReader(line+"\n"), common.DefaultMaxOutputLineBytes, 7,
-		func(result finalResult) { final = result }, nil, nil, nil, nil)
+		func(result finalResult) { final = result }, nil, nil, nil, nil, nil)
 
 	want := finalResult{Subtype: "success", IsError: true, Text: "API Error: 400 bad request", ApiErrorStatus: 400}
 	if final != want {
@@ -155,6 +155,7 @@ func TestDrainEventsExtractsStatsFromStreamJSON(t *testing.T) {
 		},
 		nil,
 		nil,
+		nil,
 	)
 
 	if toolCalls != 2 {
@@ -205,6 +206,7 @@ func TestDrainEventsDetectsCompleteStage(t *testing.T) {
 						saw = true
 					}
 				},
+				nil,
 				nil,
 				nil,
 				nil,
@@ -457,6 +459,7 @@ func writeStubClaude(t *testing.T, resultLine string, exitCode int, submitsStage
 		`echo '{"type":"assistant","message":{"content":[{"type":"tool_use","id":"t1","name":"Bash"}],"usage":{"input_tokens":8,"output_tokens":4}}}'` + "\n"
 	if submitsStage {
 		script += `echo '{"type":"assistant","message":{"content":[{"type":"tool_use","id":"t2","name":"mcp__tracker__complete_stage"}]}}'` + "\n"
+		script += `echo '{"type":"user","message":{"content":[{"type":"tool_result","tool_use_id":"t2","content":"ok"}]}}'` + "\n"
 	}
 	script += "echo '" + resultLine + "'\n" +
 		"exit " + strconv.Itoa(exitCode) + "\n"
@@ -536,6 +539,7 @@ func TestDrainEventsKeepsReadingAfterALineOverTheLimit(t *testing.T) {
 		nil,
 		nil,
 		nil,
+		nil,
 	)
 	if subtype != "success" {
 		t.Errorf("subtype = %q, want the result event after the long line to be read", subtype)
@@ -554,6 +558,7 @@ func TestRunPassesTheEffortOnlyWhenSet(t *testing.T) {
 			`printf '%s\n' "$@" > ` + argsFile + "\n" +
 			"cat > /dev/null\n" +
 			`echo '{"type":"assistant","message":{"content":[{"type":"tool_use","id":"t1","name":"mcp__tracker__complete_stage"}]}}'` + "\n" +
+			`echo '{"type":"user","message":{"content":[{"type":"tool_result","tool_use_id":"t1","content":"ok"}]}}'` + "\n" +
 			`echo '{"type":"result","subtype":"success","is_error":false}'` + "\n"
 		if err := os.WriteFile(stub, []byte(script), 0o755); err != nil {
 			t.Fatalf("writing stub: %v", err)
@@ -589,6 +594,7 @@ func TestRunPassesPromptOnStdinNotInArgs(t *testing.T) {
 		`printf '%s\n' "$@" > ` + argsFile + "\n" +
 		"cat > " + stdinFile + "\n" +
 		`echo '{"type":"assistant","message":{"content":[{"type":"tool_use","id":"t1","name":"mcp__tracker__complete_stage"}]}}'` + "\n" +
+		`echo '{"type":"user","message":{"content":[{"type":"tool_result","tool_use_id":"t1","content":"ok"}]}}'` + "\n" +
 		`echo '{"type":"result","subtype":"success","is_error":false}'` + "\n"
 	if err := os.WriteFile(stub, []byte(script), 0o755); err != nil {
 		t.Fatalf("writing stub: %v", err)
@@ -663,6 +669,7 @@ func writeRecordingStub(t *testing.T, dir string) (stub, mcpCopy, envFile, argsF
 		`while [ $# -gt 0 ]; do if [ "$1" = "--mcp-config" ]; then cp "$2" ` + mcpCopy + `; fi; shift; done` + "\n" +
 		"cat > " + filepath.Join(dir, promptFileName) + "\n" +
 		`echo '{"type":"assistant","message":{"content":[{"type":"tool_use","id":"t1","name":"mcp__tracker__complete_stage"}]}}'` + "\n" +
+		`echo '{"type":"user","message":{"content":[{"type":"tool_result","tool_use_id":"t1","content":"ok"}]}}'` + "\n" +
 		`echo '{"type":"result","subtype":"success","is_error":false}'` + "\n"
 	if err := os.WriteFile(stub, []byte(script), 0o755); err != nil {
 		t.Fatalf("writing stub: %v", err)
@@ -822,7 +829,7 @@ func assertAgentEnvHasNoSecrets(t *testing.T, envFile string, secrets ...string)
 	}
 }
 
-// A chat turn has no file edits or subagents: its built-in tools are an allow-list (Read, Bash, web)
+// A conversation turn has no file edits or subagents: its built-in tools are an allow-list (Read, Bash, web)
 // backed by a deny list, and it leaves no session transcript on the gateway host. Bash stays, as in the
 // Goose chat, so it can download attachments with curl; it is read-only by instruction. Issue stages
 // keep every tool and session.
@@ -839,6 +846,7 @@ func TestClaudeAdapter_ChatRestrictsToolsAndSkipsSessionPersistence(t *testing.T
 		isRestricted bool
 	}{
 		{"chat", common.Task{Stage: common.StageChat, RunToken: testRunToken, Chat: &common.ChatContext{Mode: common.ChatModeReply}}, true},
+		{"report", common.Task{Stage: common.StageReport, RunToken: testRunToken, Report: &common.ReportContext{}}, true},
 		{"design", common.Task{Stage: common.StageDesign}, false},
 		{"implementation", common.Task{Stage: common.StageImplementation}, false},
 	} {
@@ -938,7 +946,7 @@ func TestDrainEvents_ForwardsThinkingDeltasAndToolUse(t *testing.T) {
 	batcher.Start(context.Background())
 
 	drainEvents(strings.NewReader(readStreamFixture(t, "Glob")), common.DefaultMaxOutputLineBytes, 7,
-		nil, nil, nil, nil, batcher.Add)
+		nil, nil, nil, nil, nil, batcher.Add)
 	batcher.Stop()
 
 	// The 13 recorded fragments arrive merged into one thought, before the tool.
@@ -1018,7 +1026,7 @@ func TestDrainEvents_ForwardsAMultiLineBashCommandWhole(t *testing.T) {
 	var events []common.ThinkingEvent
 
 	drainEvents(strings.NewReader(line+"\n"), common.DefaultMaxOutputLineBytes, 7,
-		nil, nil, nil, nil, func(event common.ThinkingEvent) { events = append(events, event) })
+		nil, nil, nil, nil, nil, func(event common.ThinkingEvent) { events = append(events, event) })
 
 	want := common.ThinkingEvent{Kind: common.ThinkingKindTool, Tool: "Bash", Text: command, DetailKind: common.DetailCommand}
 	if len(events) != 1 || events[0] != want {
@@ -1071,7 +1079,7 @@ func TestDrainEvents_CoalescesThinkingFragments(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			var got []common.ThinkingEvent
 			drainEvents(strings.NewReader(strings.Join(tt.lines, "\n")+"\n"), common.DefaultMaxOutputLineBytes, 7,
-				nil, nil, nil, nil, func(event common.ThinkingEvent) { got = append(got, event) })
+				nil, nil, nil, nil, nil, func(event common.ThinkingEvent) { got = append(got, event) })
 			if len(got) != len(tt.want) {
 				t.Fatalf("got %d events, want %d\n%+v", len(got), len(tt.want), got)
 			}
@@ -1091,7 +1099,7 @@ func TestDrainEvents_LogsNoThinkingAtInfo(t *testing.T) {
 	t.Cleanup(func() { log.Logger = previous })
 
 	drainEvents(strings.NewReader(readStreamFixture(t, "Glob")), common.DefaultMaxOutputLineBytes, 7,
-		nil, nil, nil, nil, nil)
+		nil, nil, nil, nil, nil, nil)
 
 	logged := buffer.String()
 	for _, thought := range []string{"keep my reasoning short", "going to call", "reasoning"} {
@@ -1115,7 +1123,7 @@ func TestDrainEvents_SkipsEmptyThinkingDeltas(t *testing.T) {
 	line := `{"type":"stream_event","event":{"type":"content_block_delta","index":0,"delta":{"type":"thinking_delta","thinking":""}}}`
 	var events []common.ThinkingEvent
 	drainEvents(strings.NewReader(line+"\n"), common.DefaultMaxOutputLineBytes, 7,
-		nil, nil, nil, nil, func(event common.ThinkingEvent) { events = append(events, event) })
+		nil, nil, nil, nil, nil, func(event common.ThinkingEvent) { events = append(events, event) })
 	if len(events) != 0 {
 		t.Errorf("events = %+v, want none", events)
 	}
@@ -1146,7 +1154,7 @@ func TestDrainEvents_PartialMessagesDoNotDoubleCountTools(t *testing.T) {
 						toolCalls += count
 						sawCompleteStage = sawCompleteStage || isCompleteStage
 					},
-					nil, nil, nil)
+					nil, nil, nil, nil)
 				if toolCalls != 1 {
 					t.Errorf("%s: toolCalls = %d, want 1", name, toolCalls)
 				}
@@ -1249,6 +1257,7 @@ func TestClaudeAdapter_ThinkingMasksSecrets(t *testing.T) {
 
 	stream := `{"type":"stream_event","event":{"type":"content_block_delta","index":0,"delta":{"type":"thinking_delta","thinking":"the MCP token is ` + testRunToken + `"}}}` + "\n" +
 		`{"type":"assistant","message":{"content":[{"type":"tool_use","id":"t1","name":"mcp__tracker__complete_stage"}]}}` + "\n" +
+		`{"type":"user","message":{"content":[{"type":"tool_result","tool_use_id":"t1","content":"ok"}]}}` + "\n" +
 		`{"type":"result","subtype":"success","is_error":false}` + "\n"
 	stub, _ := writeStreamStub(t, stream)
 	t.Setenv("CLAUDE_CODE_BINARY", stub)
@@ -1368,6 +1377,7 @@ func TestClaudeAdapter_StageGetsPrivateTempDir(t *testing.T) {
 				`printf '%s\n%s\n' "$TMPDIR" "$status" > ` + reportFile + "\n" +
 				"cat > /dev/null\n" +
 				`echo '{"type":"assistant","message":{"content":[{"type":"tool_use","id":"t1","name":"mcp__tracker__complete_stage"}]}}'` + "\n" +
+				`echo '{"type":"user","message":{"content":[{"type":"tool_result","tool_use_id":"t1","content":"ok"}]}}'` + "\n" +
 				`echo '{"type":"result","subtype":"success","is_error":false}'` + "\n"
 			if err := os.WriteFile(stub, []byte(script), 0o755); err != nil {
 				t.Fatalf("writing stub: %v", err)
@@ -1430,5 +1440,108 @@ func TestRunHandsThePreparedEnvironmentToTheAgent(t *testing.T) {
 		if !hasEnv(env, want) {
 			t.Errorf("the agent env has no %q", want)
 		}
+	}
+}
+
+// The streams are real output of the pinned CLI, recorded against a fake model and a fake tracker.
+func TestRunCountsOnlyAnAcceptedSubmission(t *testing.T) {
+	recorded := func(name string) string {
+		data, err := os.ReadFile(filepath.Join("testdata", name))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return string(data)
+	}
+	const call = `{"type":"assistant","message":{"content":[{"type":"tool_use","id":"t1","name":"mcp__tracker__complete_stage"},{"type":"tool_use","id":"t2","name":"Bash"}]}}` + "\n"
+	const end = `{"type":"result","subtype":"success","is_error":false}` + "\n"
+	for _, tt := range []struct {
+		name        string
+		stream      string
+		isSubmitted bool
+		isRejected  bool
+	}{
+		{"rejected, then accepted", recorded("complete_stage_rejected_then_accepted.jsonl"), true, true},
+		{"rejected and never corrected", recorded("complete_stage_rejected.jsonl"), false, true},
+		{"a call without a result", call + end, false, false},
+		{"only another tool succeeded", call + `{"type":"user","message":{"content":[{"type":"tool_result","tool_use_id":"t2","content":"ok"}]}}` + "\n" + end, false, false},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			stub, _ := writeStreamStub(t, tt.stream)
+			t.Setenv("CLAUDE_CODE_BINARY", stub)
+			cfg := &common.Config{TrackerMCPUrl: "http://issue.proxy/mcp/sse", AgentApiKey: "deadbeef", ClaudeCode: &common.ClaudeCodeConfig{}}
+			isSignalled, isRejected := false, false
+			task := common.Task{
+				IdRun: 7, IdTask: 31, Stage: common.StageDesign, WorktreePath: t.TempDir(), Model: common.Model{Name: "opus"}, MaxTurns: 60,
+				OnStageSubmitted: func() { isSignalled = true },
+				OnStageRejected:  func() { isRejected = true },
+			}
+
+			_, err := NewClaudeCodeAdapter(cfg, nil).Run(context.Background(), task)
+
+			if !isSignalled {
+				t.Error("the call itself must signal that the stage is being submitted")
+			}
+			if isRejected != tt.isRejected {
+				t.Errorf("rejection reported = %v, want %v", isRejected, tt.isRejected)
+			}
+			if tt.isSubmitted {
+				if err != nil {
+					t.Errorf("Run: %v, want success", err)
+				}
+				return
+			}
+			var agentErr *common.AgentError
+			if !errors.As(err, &agentErr) || agentErr.Code != common.ErrCodeStageNotSubmitted {
+				t.Errorf("error = %v, want %s", err, common.ErrCodeStageNotSubmitted)
+			}
+		})
+	}
+}
+
+// The stub plays an accepted complete_stage: it creates the marker the way the PostToolUse hook does.
+func TestRunGuardsTheSubmission(t *testing.T) {
+	dir := t.TempDir()
+	argsFile, reportFile := filepath.Join(dir, "args.txt"), filepath.Join(dir, "report.txt")
+	stub := filepath.Join(dir, "claude-stub.sh")
+	script := "#!/bin/sh\n" +
+		`printf '%s\n' "$@" > ` + argsFile + "\n" +
+		`if [ -e "$RURDESK_STAGE_MARKER" ]; then state=present; else state=absent; fi` + "\n" +
+		`printf '%s\n' "$RURDESK_STAGE_MARKER" "$state" "$CLAUDE_CODE_STOP_HOOK_BLOCK_CAP" > ` + reportFile + "\n" +
+		`touch "$RURDESK_STAGE_MARKER"` + "\n"
+	if err := os.WriteFile(stub, []byte(script), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("CLAUDE_CODE_BINARY", stub)
+	t.Setenv("CLAUDE_CODE_STOP_HOOK_BLOCK_CAP", "9")
+	cfg := &common.Config{TrackerMCPUrl: "http://issue.proxy/mcp/sse", AgentApiKey: "deadbeef", ClaudeCode: &common.ClaudeCodeConfig{StopHookBlockCap: 3}}
+	worktree := t.TempDir()
+	task := common.Task{IdRun: 7, IdTask: 31, Stage: common.StageDesign, WorktreePath: worktree, Model: common.Model{Name: "opus"}, MaxTurns: 60}
+
+	// The second run of the same task must not see the marker of the first one.
+	for range 2 {
+		_, _ = NewClaudeCodeAdapter(cfg, nil).Run(context.Background(), task)
+
+		report, err := os.ReadFile(reportFile)
+		if err != nil {
+			t.Fatal(err)
+		}
+		marker, rest, _ := strings.Cut(string(report), "\n")
+		if marker == "" || strings.HasPrefix(marker, worktree) {
+			t.Errorf("marker = %q, want a path outside the worktree", marker)
+		}
+		if rest != "absent\n3\n" {
+			t.Errorf("marker state and limit = %q, want absent and 3", rest)
+		}
+		if _, err := os.Stat(marker); !errors.Is(err, os.ErrNotExist) {
+			t.Errorf("marker %q outlived the run (%v)", marker, err)
+		}
+	}
+
+	args, err := os.ReadFile(argsFile)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := "--plugin-dir\n" + guardPluginDir + "\n"; !strings.Contains(string(args), want) {
+		t.Errorf("args lack %q:\n%s", want, args)
 	}
 }

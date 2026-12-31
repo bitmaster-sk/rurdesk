@@ -76,6 +76,82 @@ describe('ReportStore while the report is edited', () => {
         store = TestBed.inject(ReportStore);
     });
 
+    describe('with a draft of an agent', () => {
+        const draft: ReportDefinition = {
+            ...definition,
+            blocks: [{ ...definition.blocks[0], title: 'From the agent' }]
+        };
+        const titles = () => store.definition()!.blocks.map(({ title }) => title);
+
+        it('takes the draft over as an unsaved change and asks for its data', () => {
+            open();
+            api.query$.mockClear();
+
+            store.takeContent({ ...draft, filters: [] }, true);
+
+            expect(titles()).toEqual(['From the agent']);
+            expect(store.isChanged()).toBe(true);
+            expect(api.query$).toHaveBeenCalledTimes(1);
+            expect(store.canUndo()).toBe(true);
+        });
+
+        it('opens the report for changes first, also after the catalog did not load', () => {
+            api.loadCatalog$.mockReturnValueOnce(failure(500));
+            store.load(3, 5, null);
+
+            store.takeContent(draft, false);
+            expect(store.isEditing()).toBe(false);
+            store.startEdit();
+
+            expect(titles()).toEqual(['From the agent']);
+            expect(store.canUndo()).toBe(false);
+        });
+
+        it('returns to the content before the draft', () => {
+            open();
+            change('open', { title: 'By hand' });
+            store.takeContent(draft, true);
+
+            store.undoDraft();
+
+            expect(titles()).toEqual(['By hand', 'New tasks']);
+            expect(store.canUndo()).toBe(false);
+        });
+
+        it.each([
+            ['a change by hand', () => change('open', { title: 'Mine' })],
+            ['a save', () => save()],
+            ['a cancel', () => store.cancelEdit()],
+            ['another message', () => store.setLocked(true)]
+        ])('offers no undo after %s', (_, act) => {
+            open();
+            store.takeContent(draft, true);
+
+            act();
+
+            expect(store.canUndo()).toBe(false);
+        });
+
+        it('changes, saves and cancels nothing while it is locked, but filters', () => {
+            open();
+            change('open', { title: 'By hand' });
+            store.setLocked(true);
+
+            change('open', { title: 'Late' });
+            store.cancelEdit();
+            expect(save()).toEqual([]);
+            store.setFilter('people', [2]);
+
+            expect(titles()).toEqual(['By hand', 'New tasks']);
+            expect(api.updateDefinition$).not.toHaveBeenCalled();
+            expect(store.chosen()).toEqual({ people: [2] });
+
+            store.setLocked(false);
+            change('open', { title: 'Late' });
+            expect(titles()[0]).toBe('Late');
+        });
+    });
+
     describe('start', () => {
         it('needs the catalog and can be tried again', () => {
             api.loadCatalog$.mockReturnValueOnce(failure(500));

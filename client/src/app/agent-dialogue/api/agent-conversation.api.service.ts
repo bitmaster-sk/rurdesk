@@ -10,6 +10,7 @@ import {
     AgentConversationDetail,
     AgentConversationListItem,
     AgentConversationMessage,
+    AgentConversationReportContent,
     AgentConversationSettings,
     CreateAgentConversationReq
 } from '../model/agent-conversation.model';
@@ -27,6 +28,19 @@ export class AgentConversationApi {
             params = params.set('idProject', idProject);
         }
         return this.http.get<AgentConversationListItem[]>(BASE, { params });
+    }
+
+    /** The user's conversation about the report, null when there is none. */
+    public loadByReport$(idReport: number): Observable<AgentConversation | null> {
+        return this.http.get<AgentConversation | null>(
+            `/api/private/report/${idReport}/conversation`,
+            { context: RequestContext.disableErrorToast() }
+        );
+    }
+
+    /** The report content of the last turn was used or discarded. */
+    public settleDraft$(idConversation: number): Observable<void> {
+        return this.http.post<void>(`${BASE}/${idConversation}/draft/settle`, {});
     }
 
     public insert$(req: CreateAgentConversationReq): Observable<AgentConversation> {
@@ -60,12 +74,13 @@ export class AgentConversationApi {
 
     public insertMessage$(
         idConversation: number,
-        message: string
+        message: string,
+        content?: AgentConversationReportContent
     ): Observable<AgentConversationMessage> {
         // The page shows the refusal above the composer instead of a toast.
         return this.http.post<AgentConversationMessage>(
             `${BASE}/${idConversation}/message`,
-            { message },
+            { message, ...content },
             { context: RequestContext.disableErrorToast() }
         );
     }
@@ -101,10 +116,13 @@ export class AgentConversationApi {
     }
 
     /** Queues the failed turn again; the page shows a refusal itself. */
-    public retry$(idConversation: number): Observable<void> {
+    public retry$(
+        idConversation: number,
+        content?: AgentConversationReportContent
+    ): Observable<void> {
         return this.http.post<void>(
             `${BASE}/${idConversation}/retry`,
-            {},
+            { ...content },
             { context: RequestContext.disableErrorToast() }
         );
     }
@@ -114,6 +132,15 @@ export class AgentConversationApi {
         return this.http.post<void>(
             `${BASE}/${idConversation}/stop`,
             { idTask },
+            { context: RequestContext.disableErrorToast() }
+        );
+    }
+
+    /** Cancels the turn that waits in the queue; the page handles a refusal itself. */
+    public stopQueued$(idConversation: number): Observable<void> {
+        return this.http.post<void>(
+            `${BASE}/${idConversation}/stop`,
+            { isQueued: true },
             { context: RequestContext.disableErrorToast() }
         );
     }

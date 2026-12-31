@@ -227,6 +227,7 @@ func New(
 	pri.GET("/report/:idReport", reportCtrl.GetReport)
 	pri.PATCH("/report/:idReport", reportCtrl.EditReport)
 	pri.DELETE("/report/:idReport", reportCtrl.DeleteReport)
+	pri.GET("/report/:idReport/conversation", agentConversationCtrl.GetReportConversation)
 
 	// Project builder
 	pri.POST("/project/:idProject/project-builder/generate", pbCtrl.Generate)
@@ -403,6 +404,7 @@ func New(
 	pri.POST("/agent/conversation/:id/task-draft", agentConversationCtrl.CreateTaskDraft)
 	pri.POST("/agent/conversation/:id/retry", agentConversationCtrl.Retry)
 	pri.POST("/agent/conversation/:id/stop", agentConversationCtrl.Stop)
+	pri.POST("/agent/conversation/:id/draft/settle", agentConversationCtrl.SettleDraft)
 	pri.GET("/agent/run/:idRun/stage-plan", agentRunCtrl.GetStagePlan)
 	pri.GET("/agent/run/:idRun/wiki-read", wikiAgentCtrl.GetRunReads)
 	human.PATCH("/agent/run/:idRun/stage-plan", agentRunCtrl.PatchStagePlanEntry)

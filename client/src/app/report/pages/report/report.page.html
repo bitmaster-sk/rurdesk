@@ -1,4 +1,8 @@
-<div class="report-page" data-testid="report-page">
+<div
+    class="report-page"
+    data-testid="report-page"
+    [class.report-page--with-panel]="agent.isOpen() && canEdit()"
+>
     @if (store.isMissing()) {
     <ui-empty
         icon="report-off"
@@ -43,12 +47,23 @@
         @if (store.isEditing()) {
         <div class="report-screen flex flex-wrap items-center gap-2" data-testid="report-edit-bar">
             <ui-button
+                data-testid="report-ai"
+                size="small"
+                severity="secondary"
+                variant="outlined"
+                [label]="'REPORT.AI.BUTTON' | translate"
+                [uiTooltip]="'REPORT.AI.EDIT' | translate"
+                (click)="agent.isOpen.set(!agent.isOpen())"
+            >
+                <tabler-icon icon="sparkles" [size]="16" />
+            </ui-button>
+            <ui-button
                 data-testid="report-add-block"
                 size="small"
                 severity="secondary"
                 variant="outlined"
                 [label]="'REPORT.EDIT.ADD_BLOCK' | translate"
-                [disabled]="isFull() || store.isSaving()"
+                [disabled]="isFull() || isFrozen()"
                 (click)="onAddBlock()"
             >
                 <tabler-icon icon="plus" [size]="16" />
@@ -59,7 +74,7 @@
                 severity="secondary"
                 variant="outlined"
                 [label]="'REPORT.EDIT.FILTERS' | translate"
-                [disabled]="store.isSaving()"
+                [disabled]="isFrozen()"
                 (click)="dialog.set({ kind: 'filters' })"
             >
                 <tabler-icon icon="filter" [size]="16" />
@@ -70,7 +85,7 @@
                 severity="secondary"
                 variant="text"
                 [label]="'CANCEL' | translate"
-                [disabled]="store.isSaving()"
+                [disabled]="isFrozen()"
                 (click)="onCancelEdit()"
             />
             <ui-button
@@ -78,7 +93,7 @@
                 size="small"
                 [label]="'REPORT.EDIT.SAVE' | translate"
                 [loading]="store.isSaving()"
-                [disabled]="!store.isChanged()"
+                [disabled]="!store.isChanged() || store.isLocked()"
                 (click)="onSaveEdit()"
             />
         </div>
@@ -93,12 +108,23 @@
             (left)="onLeft()"
             (filtersSaved)="onSaveFilters()"
             (editRequested)="onEdit()"
+            (aiRequested)="onEditWithAgent()"
             (copyRequested)="dialog.set({ kind: 'copy' })"
         />
         }
     </header>
     <div class="report-page__content">
-        @if (report.description) {
+        @if (canEdit() && !agent.isOpen()) {
+        <app-report-draft-offer class="report-screen empty:hidden" />
+        } @if (store.isLocked()) {
+        <p
+            class="report-screen m-0 text-sm ui-color-text-muted"
+            role="status"
+            data-testid="report-locked"
+        >
+            {{ 'REPORT.AI.LOCKED' | translate }}
+        </p>
+        } @if (report.description) {
         <p class="m-0 whitespace-pre-line ui-color-text-muted">{{ report.description }}</p>
         } @if (store.hasEditFailed()) {
         <div class="report-screen flex flex-wrap items-center gap-3">
@@ -151,7 +177,7 @@
                 data-testid="report-empty-add"
                 size="small"
                 [label]="'REPORT.EDIT.ADD_BLOCK' | translate"
-                [disabled]="store.isSaving()"
+                [disabled]="isFrozen()"
                 (click)="onAddBlock()"
             />
             } @else if (canEdit()) {
@@ -195,7 +221,7 @@
                     [isFirst]="$first"
                     [isLast]="$last"
                     [canDrag]="canDrag()"
-                    [isDisabled]="store.isSaving()"
+                    [isDisabled]="isFrozen()"
                     (edited)="onEditBlock(block.id)"
                     (moved)="onMoveBlock($index, $index + $event)"
                     (resized)="onResizeBlock(block.id, $event)"
@@ -213,7 +239,9 @@
         </p>
         }
     </div>
-    @if (dialog(); as open) { @switch (open.kind) { @case ('block') { @if (store.catalog(); as
+    @if (canEdit()) {
+    <app-report-agent-panel [idProject]="idProject()" />
+    } @if (dialog(); as open) { @switch (open.kind) { @case ('block') { @if (store.catalog(); as
     catalog) {
     <app-report-block-dialog
         [block]="open.block"

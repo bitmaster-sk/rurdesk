@@ -85,7 +85,8 @@ type streamAggregator struct {
 	// completeSeen is set when the terminal "complete" event was read.
 	completeSeen bool
 
-	onCompleteStage func()
+	onCompleteStage         func()
+	onCompleteStageRejected func()
 }
 
 func newStreamAggregator(idRun int64, emit func(entity.StreamEvent)) *streamAggregator {
@@ -144,8 +145,13 @@ func (a *streamAggregator) handleMessage(sl model.StreamLine) {
 				a.providerError = &common.AgentError{Code: common.ErrCodeProviderCreditExhausted, Detail: firstLine(block.Msg)}
 			}
 		case block.Type == "toolResponse":
-			if a.completeStageRequestIds[block.Id] && isSuccessfulToolResult(block.ToolResult) {
+			if !a.completeStageRequestIds[block.Id] {
+				continue
+			}
+			if isSuccessfulToolResult(block.ToolResult) {
 				a.completeStageAccepted = true
+			} else if !a.completeStageAccepted && a.onCompleteStageRejected != nil {
+				a.onCompleteStageRejected()
 			}
 		case toolcall.IsToolCall(block.Type):
 			a.flush() // close the current text/thinking group first

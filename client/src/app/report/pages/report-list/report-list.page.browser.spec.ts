@@ -5,6 +5,7 @@ import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import {
     IconPlus,
     IconReportAnalytics,
+    IconSparkles,
     TablerIconComponent,
     provideTablerIcons
 } from '@tabler/icons-angular';
@@ -49,7 +50,7 @@ describe('ReportListPage', () => {
             declarations: [ReportListPage],
             providers: [
                 provideRouter([]),
-                provideTablerIcons({ IconPlus, IconReportAnalytics }),
+                provideTablerIcons({ IconPlus, IconReportAnalytics, IconSparkles }),
                 { provide: ReportApi, useValue: api },
                 { provide: ReportCreateService, useValue: creator },
                 { provide: AclStore, useValue: { canCreateReport } },
@@ -84,9 +85,9 @@ describe('ReportListPage', () => {
         expect(all('report-open')[1].getAttribute('href')).toBe('/project/3/report/2');
     });
 
-    it('creates an empty report or one with the common content', async () => {
+    it('creates an empty report, one with an agent or one with the common content', async () => {
         const { one } = await setup();
-        for (const label of ['Empty report', 'Common numbers and charts']) {
+        for (const label of ['Empty report', 'New report with AI', 'Common numbers and charts']) {
             one('report-new').querySelector('button')!.click();
             [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')]
                 .find(item => item.textContent.trim() === label)!
@@ -94,8 +95,16 @@ describe('ReportListPage', () => {
         }
         expect(creator.create.mock.calls).toEqual([
             [3, 'empty'],
+            [3, 'ai'],
             [3, 'starter']
         ]);
+    });
+
+    it('offers the agent in an empty list', async () => {
+        api.load$.mockReturnValue(of([]));
+        const { one } = await setup();
+        one('report-empty-ai').querySelector('button')!.click();
+        expect(creator.create).toHaveBeenCalledExactlyOnceWith(3, 'ai');
     });
 
     it('explains an empty list and lets only a member start a report', async () => {
@@ -106,6 +115,7 @@ describe('ReportListPage', () => {
         expect(one('report-empty')).toBeDefined();
         expect(all('report-row')).toEqual([]);
         expect(all('report-new')).toEqual([]);
+        expect(all('report-empty-ai')).toEqual([]);
     });
 
     it('stops loading after a failure', async () => {

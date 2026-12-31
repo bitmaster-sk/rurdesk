@@ -13,6 +13,7 @@ const (
 	StageImplementation     = "implementation"
 	StageReleaseNotes       = "release_notes"
 	StageChat               = "chat"
+	StageReport             = "report"
 )
 
 // Outcome enum, mirroring api/internal/constants/agent.go.
@@ -56,6 +57,7 @@ type Task struct {
 	TrackerURL string
 
 	OnStageSubmitted func()
+	OnStageRejected  func()
 
 	// Conversation is the whole issue thread oldest-first, the agent's own output
 	// included. Never trim it to the current review round.
@@ -103,6 +105,8 @@ type Task struct {
 
 	// Chat is set on a chat turn only.
 	Chat *ChatContext
+	// Report is set on a report turn only.
+	Report *ReportContext
 	// RunToken is the short-lived token the agent's MCP client authenticates with,
 	// made for this attempt. The agent key never reaches the agent.
 	RunToken string
@@ -241,10 +245,16 @@ type Agent interface {
 	Cancel(ctx context.Context, runID RunID) error
 }
 
-// AgentGitToken is the git token the agent process gets: none in a chat, which
+// IsConversation tells whether the task answers a user in a private conversation: it only reads and
+// leaves nothing on the gateway host.
+func (t Task) IsConversation() bool {
+	return t.Stage == StageChat || t.Stage == StageReport
+}
+
+// AgentGitToken is the git token the agent process gets: none in a conversation, which
 // must not push.
 func (t Task) AgentGitToken() string {
-	if t.Stage == StageChat {
+	if t.IsConversation() {
 		return ""
 	}
 	return t.Repo.Token
@@ -267,5 +277,12 @@ func (t Task) GitIdentityEnv() []string {
 func (t Task) ReportStageSubmitted() {
 	if t.OnStageSubmitted != nil {
 		t.OnStageSubmitted()
+	}
+}
+
+// ReportStageRejected takes ReportStageSubmitted back: the tracker refused the result.
+func (t Task) ReportStageRejected() {
+	if t.OnStageRejected != nil {
+		t.OnStageRejected()
 	}
 }

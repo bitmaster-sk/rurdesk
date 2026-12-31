@@ -125,11 +125,20 @@ func (r *AgentRunRepository) InsertForRelease(ctx context.Context, idRelease, id
 // InsertForConversation creates the chat run of a conversation, queued for its
 // first turn. A chat without a main project has no project (NULL).
 func (r *AgentRunRepository) InsertForConversation(ctx context.Context, idUserAgent int64, idProject *int64) (*model.AgentRun, error) {
+	return r.insertConversationRun(ctx, constants.RunKindChat, idUserAgent, idProject)
+}
+
+// InsertForReportConversation creates the run of a conversation about a report, queued for its first turn.
+func (r *AgentRunRepository) InsertForReportConversation(ctx context.Context, idUserAgent int64, idProject *int64) (*model.AgentRun, error) {
+	return r.insertConversationRun(ctx, constants.RunKindReport, idUserAgent, idProject)
+}
+
+func (r *AgentRunRepository) insertConversationRun(ctx context.Context, kind string, idUserAgent int64, idProject *int64) (*model.AgentRun, error) {
 	row := extctx.GetDb(ctx, r.pool).QueryRow(ctx, fmt.Sprintf(`
 		INSERT INTO agent.run (id_user_agent, id_project, kind, phase, stage_plan)
 		VALUES ($1, $2, $3, $4, '{"stages":[]}')
 		RETURNING %s`, agentRunColumns),
-		idUserAgent, idProject, constants.RunKindChat, constants.PhaseQueued,
+		idUserAgent, idProject, kind, constants.PhaseQueued,
 	)
 	return scanAgentRun(row)
 }
@@ -393,10 +402,10 @@ func (r *AgentRunRepository) LoadByProject(ctx context.Context, idProject int64,
 	db := extctx.GetDb(ctx, r.pool)
 	rows, err := db.Query(ctx, fmt.Sprintf(`
 		SELECT %s FROM agent.run
-		WHERE id_project = $1 AND kind <> $3
+		WHERE id_project = $1 AND kind <> ALL($3::text[])
 		ORDER BY created_at DESC
 		LIMIT $2`, agentRunColumns),
-		idProject, limit, constants.RunKindChat,
+		idProject, limit, constants.PrivateRunKinds,
 	)
 	if err != nil {
 		return nil, fmt.Errorf("querying runs by project: %w", err)
@@ -540,12 +549,12 @@ func (r *AgentRunRepository) LoadNextEligible(ctx context.Context, idUserAgent i
 		WHERE r.id_user_agent = $1
 		  AND r.phase IN ('queued', 'in_progress')
 		  AND (r.id_issue IS NULL OR i.assigned_to = r.id_user_agent)
-		ORDER BY (r.kind = $2) DESC,
+		ORDER BY (r.kind = ANY($2::text[])) DESC,
 		         r.queue_position ASC NULLS LAST,
 		         COALESCE(pis.order_rank, 1000000) ASC,
 		         r.created_at ASC
 		LIMIT 1`,
-		idUserAgent, constants.RunKindChat,
+		idUserAgent, constants.PrivateRunKinds,
 	)
 	run, err := scanAgentRun(row)
 	if errors.Is(err, pgx.ErrNoRows) {

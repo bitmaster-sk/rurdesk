@@ -1,0 +1,25 @@
+@if (agent.offer(); as offer) {
+    <div class="flex flex-wrap items-center gap-3" data-testid="report-draft-offer">
+        <ui-message [severity]="offer.isReportChanged ? 'warn' : 'info'">
+            {{
+                (offer.isReportChanged ? 'REPORT.AI.OFFER_CHANGED' : 'REPORT.AI.OFFER') | translate
+            }}
+        </ui-message>
+        <ui-button
+            data-testid="report-draft-use"
+            size="small"
+            [label]="'REPORT.AI.USE_DRAFT' | translate"
+            [disabled]="report.isSaving()"
+            (click)="agent.useOffer()"
+        />
+        <ui-button
+            data-testid="report-draft-discard"
+            size="small"
+            severity="secondary"
+            variant="text"
+            [label]="'REPORT.AI.DISCARD' | translate"
+            [disabled]="report.isSaving()"
+            (click)="agent.discardOffer()"
+        />
+    </div>
+}

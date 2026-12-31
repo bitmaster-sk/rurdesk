@@ -250,6 +250,32 @@ func TestStreamAggregator_ReportsCompleteStageOnRequest(t *testing.T) {
 	}
 }
 
+func TestStreamAggregator_ReportsARejectedSubmission(t *testing.T) {
+	call := toolLine("tracker__complete_stage")
+	for name, tt := range map[string]struct {
+		lines []string
+		want  bool
+	}{
+		"rejected":                       {[]string{call, toolResponseLine("c1", true)}, true},
+		"accepted":                       {[]string{call, toolResponseLine("c1", false)}, false},
+		"rejected after it was accepted": {[]string{call, toolResponseLine("c1", false), call, toolResponseLine("c1", true)}, false},
+		"another tool failed":            {[]string{call, toolResponseLine("other", true)}, false},
+	} {
+		t.Run(name, func(t *testing.T) {
+			emit, _ := collectEvents()
+			a := newStreamAggregator(1, emit)
+			isRejected := false
+			a.onCompleteStageRejected = func() { isRejected = true }
+
+			feed(a, tt.lines...)
+
+			if isRejected != tt.want {
+				t.Errorf("rejected = %v, want %v", isRejected, tt.want)
+			}
+		})
+	}
+}
+
 func feedFixture(t *testing.T, a *streamAggregator, name string) {
 	t.Helper()
 	data, err := os.ReadFile(filepath.Join("testdata", "stream-json", name))

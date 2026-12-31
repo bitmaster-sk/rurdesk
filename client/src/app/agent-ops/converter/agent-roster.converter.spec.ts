@@ -24,6 +24,8 @@ const ISSUE: AgentFleetWork = {
     releaseName: null,
     idConversation: null,
     conversationTitle: null,
+    idReport: null,
+    reportName: null,
     stage: 'design',
     elapsedMs: 60_000,
     runningSince: null,
@@ -349,6 +351,18 @@ describe('AgentRosterConverter', () => {
             link: '/agent-chat/12',
             project: 'RuRdesk',
             stage: 'chat'
+        });
+    });
+
+    it('names and links a report the agent builds for the user', () => {
+        const working = { ...CHAT, idReport: 5, reportName: 'Weekly', stage: 'report' };
+        const row = toRow({ state: 'working', isBusy: true, working });
+
+        expect(row.working).toMatchObject({
+            title: 'Weekly',
+            link: '/project/1/report/5',
+            project: 'RuRdesk',
+            stage: 'report'
         });
     });
 

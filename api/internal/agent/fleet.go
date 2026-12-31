@@ -135,7 +135,7 @@ func buildFleetItem(viewer model.RunViewer, idUserAgent int64, runs []*model.Age
 		isVisible := isVisibleWork(viewer, run)
 		if run.IsExecuting {
 			item.IsBusy = true
-			// Other visible work goes before a chat.
+			// Other visible work goes before a conversation.
 			if isVisible && (item.Working == nil || (item.Working.IdConversation != nil && !constants.IsPrivateRunKind(run.Kind))) {
 				item.Working = fleetWork(run)
 				item.Working.IsStale = run.IsStale
@@ -252,6 +252,8 @@ func fleetWork(run *model.AgentFleetRun) *model.AgentFleetWork {
 		ReleaseName:       run.ReleaseName,
 		IdConversation:    run.IdConversation,
 		ConversationTitle: run.ConversationTitle,
+		IdReport:          run.IdReport,
+		ReportName:        run.ReportName,
 		Stage:             run.Stage,
 		ElapsedMs:         elapsedMs,
 		RunningSince:      runningSince,

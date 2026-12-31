@@ -17,6 +17,10 @@ type ReleaseNotesRun struct {
 	*runCommon
 }
 
+func newReleaseNotesRun(common *runCommon) *ReleaseNotesRun {
+	return &ReleaseNotesRun{runCommon: common}
+}
+
 func (r *ReleaseNotesRun) NextTask(ctx context.Context, run *model.AgentRun, tasks []*model.AgentTask) (*model.AgentTask, error) {
 	return r.nextPlannedTask(ctx, run, tasks)
 }

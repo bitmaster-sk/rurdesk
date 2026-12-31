@@ -6,6 +6,7 @@ import (
 
 	"github.com/bitmaster-sk/rurdesk/api/internal/constants"
 	"github.com/bitmaster-sk/rurdesk/api/internal/errs"
+	"github.com/bitmaster-sk/rurdesk/api/internal/extctx"
 	"github.com/bitmaster-sk/rurdesk/api/internal/model"
 	"github.com/jackc/pgx/v5"
 )
@@ -62,7 +63,7 @@ func (s *Service) CreateReport(ctx context.Context, idUser int64, body []byte) (
 }
 
 func (s *Service) UpdateReport(ctx context.Context, idUser, idReport int64, body []byte) (*model.Report, error) {
-	if err := s.requireManageable(ctx, idUser, idReport); err != nil {
+	if _, err := s.LoadEditableReport(ctx, idUser, idReport); err != nil {
 		return nil, err
 	}
 	req, err := parseEditReport(body)
@@ -83,21 +84,33 @@ func (s *Service) UpdateReport(ctx context.Context, idUser, idReport int64, body
 	return updated, err
 }
 
-func (s *Service) DeleteReport(ctx context.Context, idUser, idReport int64) error {
-	if err := s.requireManageable(ctx, idUser, idReport); err != nil {
-		return err
+// DeleteReport deletes the report with the conversations of all users about it and returns those.
+func (s *Service) DeleteReport(ctx context.Context, idUser, idReport int64) ([]*model.DeletedAgentConversation, error) {
+	if _, err := s.LoadEditableReport(ctx, idUser, idReport); err != nil {
+		return nil, err
 	}
-	return s.reportRepo.DeleteReport(ctx, idReport)
+	var conversations []*model.DeletedAgentConversation
+	err := extctx.RunInTx(ctx, s.pool, func(ctx context.Context) error {
+		var err error
+		if conversations, err = s.conversationRepo.DeleteConversationsOfReport(ctx, idReport); err != nil {
+			return err
+		}
+		return s.reportRepo.DeleteReport(ctx, idReport)
+	})
+	if err != nil {
+		return nil, err
+	}
+	return conversations, nil
 }
 
-// requireManageable lets the author and, for a shared report, an owner of the project through.
-func (s *Service) requireManageable(ctx context.Context, idUser, idReport int64) error {
+// LoadEditableReport lets the author and, for a shared report, an owner of the project through.
+func (s *Service) LoadEditableReport(ctx context.Context, idUser, idReport int64) (*model.Report, error) {
 	report, err := s.LoadReport(ctx, idUser, idReport)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	if report.CreateBy != idUser && !s.acl.CanUpdateProject(ctx, idUser, report.IdProject) {
-		return errs.ErrForbidden
+		return nil, errs.ErrForbidden
 	}
-	return nil
+	return report, nil
 }

@@ -5,6 +5,14 @@ import { AgentStatus } from '../model/agent-conversation.model';
 import { AgentChatStatus } from './agent-chat-status.entity';
 
 export abstract class AgentChatStatusConverter {
+    /** The stage of a turn is named only to the owner of its conversation. */
+    public static isAnswering(status: AgentStatus): boolean {
+        return (
+            status.state === AgentState.Working &&
+            (status.stage === AgentStage.Chat || status.stage === AgentStage.Report)
+        );
+    }
+
     // The ids are set only when the owner can read the project the agent works
     // in; the owner's own turn is working too and only its stage tells it apart.
     public static toStatus(status: AgentStatus): AgentChatStatus {
@@ -18,7 +26,7 @@ export abstract class AgentChatStatusConverter {
         const none = { params: {}, idIssuePublic: null, issueLink: null };
         switch (status.state) {
             case AgentState.Working:
-                if (status.stage === AgentStage.Chat) {
+                if (this.isAnswering(status)) {
                     return {
                         state: AgentChatState.Answering,
                         key: 'AGENT_CHAT.STATUS.ANSWERING',

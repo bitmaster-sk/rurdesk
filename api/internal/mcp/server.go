@@ -28,6 +28,7 @@ func NewMCPServer(config *Config, engine *gin.Engine) *MCPServer {
 //   - /mcp/sse + /mcp/message → implement stage (default).
 //   - /mcp/plan/sse + /mcp/plan/message → plan stage.
 //   - /mcp/chat/sse + /mcp/chat/message → agent chat.
+//   - /mcp/report/sse + /mcp/report/message → conversation about a report.
 //
 // Must mount ahead of the global Logger/CORS middleware (see
 // router.registerMCPHandler).
@@ -35,6 +36,7 @@ func (s *MCPServer) Handler() http.Handler {
 	fullServer := buildMCPServer(s.dispatcher, StageAll)
 	planServer := buildMCPServer(s.dispatcher, StagePlan)
 	chatServer := buildMCPServer(s.dispatcher, StageChat)
+	reportServer := buildMCPServer(s.dispatcher, StageReport)
 
 	internalBase := s.config.internalBaseURL()
 	fullSSE := mcpsdk.NewSSEServer(fullServer,
@@ -49,6 +51,10 @@ func (s *MCPServer) Handler() http.Handler {
 	chatSSE := mcpsdk.NewSSEServer(chatServer,
 		mcpsdk.WithBaseURL(internalBase),
 		mcpsdk.WithStaticBasePath("/mcp/chat"),
+	)
+	reportSSE := mcpsdk.NewSSEServer(reportServer,
+		mcpsdk.WithBaseURL(internalBase),
+		mcpsdk.WithStaticBasePath("/mcp/report"),
 	)
 
 	// Streamable HTTP transport (one endpoint per server): Goose rejects SSE
@@ -65,21 +71,27 @@ func (s *MCPServer) Handler() http.Handler {
 	chatHTTP := mcpsdk.NewStreamableHTTPServer(chatServer,
 		mcpsdk.WithEndpointPath("/mcp/chat/http"),
 	)
+	reportHTTP := mcpsdk.NewStreamableHTTPServer(reportServer,
+		mcpsdk.WithEndpointPath("/mcp/report/http"),
+	)
 
 	// Exact patterns (the /http endpoints) win over the SSE subtree patterns
-	// (/mcp/plan/, /mcp/chat/, /mcp/), so streamable requests aren't swallowed by SSE.
+	// (/mcp/plan/, /mcp/chat/, /mcp/report/, /mcp/), so streamable requests aren't swallowed by SSE.
 	mux := http.NewServeMux()
 	mux.Handle("/mcp/plan/http", planHTTP)
 	mux.Handle("/mcp/chat/http", chatHTTP)
+	mux.Handle("/mcp/report/http", reportHTTP)
 	mux.Handle("/mcp/http", fullHTTP)
 	mux.Handle("/mcp/plan/", planSSE)
 	mux.Handle("/mcp/chat/", chatSSE)
+	mux.Handle("/mcp/report/", reportSSE)
 	mux.Handle("/mcp/", fullSSE)
 
 	log.Info().
 		Str("fullSsePath", fullSSE.CompleteSsePath()).
 		Str("planSsePath", planSSE.CompleteSsePath()).
 		Str("chatSsePath", chatSSE.CompleteSsePath()).
+		Str("reportSsePath", reportSSE.CompleteSsePath()).
 		Msg("MCP handler mounted")
 
 	return &originRewriteHandler{
@@ -96,6 +108,8 @@ func buildMCPServer(dispatcher *Dispatcher, stage string) *mcpsdk.MCPServer {
 		name = "Issue Tracker (Plan)"
 	case StageChat:
 		name = "Issue Tracker (Chat)"
+	case StageReport:
+		name = "Issue Tracker (Report)"
 	}
 	srv := mcpsdk.NewMCPServer(
 		name,
@@ -113,8 +127,9 @@ func buildMCPServer(dispatcher *Dispatcher, stage string) *mcpsdk.MCPServer {
 	registerTrackerTools(srv, dispatcher, stage)
 	registerWikiTools(srv, dispatcher, stage)
 	registerPlanTools(srv, dispatcher, stage)
-	if stage == StageChat {
-		srv.DeleteTools(chatExcludedReads...)
+	registerReportTools(srv, dispatcher, stage)
+	if isConversation(stage) {
+		srv.DeleteTools(conversationExcludedReads...)
 	}
 	return srv
 }
