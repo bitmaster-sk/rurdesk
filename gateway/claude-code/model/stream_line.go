@@ -33,6 +33,10 @@ type ContentBlock struct {
 	Thinking string          `json:"thinking,omitempty"`
 	Name     string          `json:"name,omitempty"`
 	Input    json.RawMessage `json:"input,omitempty"`
+	// Id is the id of a `tool_use`; the `tool_result` that answers it carries it as ToolUseId.
+	Id        string `json:"id,omitempty"`
+	ToolUseId string `json:"tool_use_id,omitempty"`
+	IsError   bool   `json:"is_error,omitempty"`
 }
 
 // ToolInput holds the input fields that identify a tool call.

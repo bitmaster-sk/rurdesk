@@ -8,7 +8,6 @@ import (
 	"slices"
 	"strings"
 	"sync"
-	"sync/atomic"
 	"time"
 
 	"github.com/rs/zerolog/log"
@@ -429,18 +428,23 @@ func (o *Orchestrator) unregisterActiveTask(idTask int64, cancel context.CancelC
 }
 
 // startHeartbeat reports the task alive until stop, and stops the agent once the tracker no longer
-// runs the task, unless the agent already submitted the stage.
+// runs the task, unless the agent submitted the stage and the tracker did not refuse it.
 func (o *Orchestrator) startHeartbeat(ctx context.Context, task *Task, cancel context.CancelCauseFunc) (stop func()) {
 	heartbeatCtx, cancelHeartbeat := context.WithCancel(ctx)
-	var isStageSubmitted atomic.Bool
-	task.OnStageSubmitted = func() { isStageSubmitted.Store(true) }
-	go o.heartbeatLoop.Start(heartbeatCtx, task.IdTask, func() {
-		if isStageSubmitted.Load() {
-			return
+	var mu sync.Mutex
+	isStageSubmitted, isTaskGone := false, false
+	update := func(change func()) {
+		mu.Lock()
+		defer mu.Unlock()
+		change()
+		if isTaskGone && !isStageSubmitted {
+			log.Warn().Int64("idTask", task.IdTask).Msg("tracker no longer runs this task — stopping the agent")
+			cancel(errTaskGone)
 		}
-		log.Warn().Int64("idTask", task.IdTask).Msg("tracker no longer runs this task — stopping the agent")
-		cancel(errTaskGone)
-	})
+	}
+	task.OnStageSubmitted = func() { update(func() { isStageSubmitted = true }) }
+	task.OnStageRejected = func() { update(func() { isStageSubmitted = false }) }
+	go o.heartbeatLoop.Start(heartbeatCtx, task.IdTask, func() { update(func() { isTaskGone = true }) })
 	return cancelHeartbeat
 }
 

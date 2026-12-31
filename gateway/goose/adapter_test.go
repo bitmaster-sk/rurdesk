@@ -522,7 +522,10 @@ func TestRunReportsGooseErrorText(t *testing.T) {
 // marker must not outlive the run.
 func TestRunStartsWithoutStageMarker(t *testing.T) {
 	const idTask = 987654
-	marker := stageMarkerPath(idTask)
+	marker, _, err := common.ResetStageMarker(idTask)
+	if err != nil {
+		t.Fatal(err)
+	}
 	if err := os.WriteFile(marker, nil, 0o644); err != nil {
 		t.Fatal(err)
 	}

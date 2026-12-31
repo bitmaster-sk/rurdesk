@@ -92,6 +92,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   MCP tools their arguments, in both agents. The gateway masks the values of its
   `*_TOKEN`, `*_KEY`, `*_SECRET` and `*_PASSWORD` variables before it cuts a long call,
   and sends thinking in batches of at most 256 KB (`THINKING_BATCH_MAX_KB`).
+- **Unsubmitted results in Claude Code** — when the tracker refuses the agent's result, or the
+  agent stops without submitting one, the Claude Code gateway sends it back up to three times
+  (`CLAUDE_CODE_STOP_HOOK_BLOCK_CAP`) and then fails the stage at once, as the Goose gateway
+  does. Until now such a stage could wait for the inactivity check.
 - **Icon of Agent chat** — it is now a chat bubble; the robot belongs to the new Agents page.
 
 ### Fixed

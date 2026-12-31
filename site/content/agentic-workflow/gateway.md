@@ -850,6 +850,7 @@ turns leave no transcript there, see [Claude Code in chat](#claude-code-in-chat)
 | ------------------------- | ------------ | ------------------------------------------------------------------------------------------------------- |
 | `BASH_DEFAULT_TIMEOUT_MS` | `1800000`    | Milliseconds one shell command of the agent may run when the agent sets no timeout of its own.          |
 | `BASH_MAX_TIMEOUT_MS`     | `1800000`    | Longest timeout, in milliseconds, the agent may set for one shell command.                              |
+| `CLAUDE_CODE_STOP_HOOK_BLOCK_CAP` | `3` | How many times an agent that tries to stop without submitting its result is sent back to submit it. Each reminder uses a turn. |
 | `CLAUDE_THINKING_DISPLAY` | `summarized` | How the agent's thinking is streamed to [Live thinking](#live-thinking), see below.                     |
 
 The agent runs with `--include-partial-messages` and

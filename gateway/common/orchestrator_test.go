@@ -408,6 +408,77 @@ func TestRunStage_KeepsAStageThatAlreadyCalledCompleteStage(t *testing.T) {
 	}
 }
 
+type rejectedAgent struct {
+	submitted chan struct{}
+	reject    chan struct{}
+	cancelled chan struct{}
+}
+
+func (a *rejectedAgent) Run(ctx context.Context, task Task) (RunStats, error) {
+	task.ReportStageSubmitted()
+	close(a.submitted)
+	<-a.reject
+	task.ReportStageRejected()
+	<-ctx.Done()
+	close(a.cancelled)
+	return RunStats{}, errors.New("agent cancelled")
+}
+
+func (a *rejectedAgent) Cancel(_ context.Context, _ RunID) error { return nil }
+
+func TestRunStage_StopsAGoneTaskWhoseSubmissionWasRejected(t *testing.T) {
+	for _, tt := range []struct {
+		name            string
+		isGoneFirst     bool
+		heartbeatsFirst int32
+	}{
+		{"the tracker drops the task while the submission is on its way", true, 1},
+		{"the tracker drops the task after the rejection", false, 0},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			agent := &rejectedAgent{submitted: make(chan struct{}), reject: make(chan struct{}), cancelled: make(chan struct{})}
+			var isGone atomic.Bool
+			var goneHeartbeats atomic.Int32
+			isGone.Store(tt.isGoneFirst)
+			server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
+				if request.URL.Path == "/agent/task/100/heartbeat" && isGone.Load() {
+					select {
+					case <-agent.submitted:
+						writer.WriteHeader(http.StatusConflict)
+						_, _ = writer.Write([]byte(`{"code":"TASK_NOT_RUNNING_BY_AGENT"}`))
+						goneHeartbeats.Add(1)
+						return
+					default:
+					}
+				}
+				writer.WriteHeader(http.StatusOK)
+			}))
+			t.Cleanup(server.Close)
+			workspaceBase, repo := stageTestWorkspace(t)
+			cfg := &Config{TrackerAPIUrl: server.URL, WebhookSecret: testWebhookSecret, WorkspaceBase: workspaceBase}
+			orchestrator := NewOrchestrator(cfg, agent, NewTrackerClient(cfg), NewState(""))
+			orchestrator.heartbeatLoop.interval = 20 * time.Millisecond
+			go orchestrator.runStage(Task{RunToken: testRunToken, Repo: repo, IdTask: 100, IdRun: 200, IdUserAgent: 1, IdIssue: 300, Stage: StageDesign, AttemptNo: 1})
+
+			<-agent.submitted
+			for deadline := time.Now().Add(2 * time.Second); goneHeartbeats.Load() < tt.heartbeatsFirst; time.Sleep(5 * time.Millisecond) {
+				if time.Now().After(deadline) {
+					t.Fatal("no heartbeat reached the tracker")
+				}
+			}
+			time.Sleep(50 * time.Millisecond)
+			close(agent.reject)
+			isGone.Store(true)
+
+			select {
+			case <-agent.cancelled:
+			case <-time.After(2 * time.Second):
+				t.Fatal("the agent keeps running although the tracker dropped its task")
+			}
+		})
+	}
+}
+
 func TestAgentErrorReason(t *testing.T) {
 	// A typed *AgentError forwards its stable code + detail verbatim so the API
 	// stores the code the frontend translates.

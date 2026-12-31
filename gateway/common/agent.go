@@ -56,6 +56,7 @@ type Task struct {
 	TrackerURL string
 
 	OnStageSubmitted func()
+	OnStageRejected  func()
 
 	// Conversation is the whole issue thread oldest-first, the agent's own output
 	// included. Never trim it to the current review round.
@@ -267,5 +268,12 @@ func (t Task) GitIdentityEnv() []string {
 func (t Task) ReportStageSubmitted() {
 	if t.OnStageSubmitted != nil {
 		t.OnStageSubmitted()
+	}
+}
+
+// ReportStageRejected takes ReportStageSubmitted back: the tracker refused the result.
+func (t Task) ReportStageRejected() {
+	if t.OnStageRejected != nil {
+		t.OnStageRejected()
 	}
 }

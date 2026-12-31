@@ -14,8 +14,9 @@ RUN apt-get update && apt-get install -y --no-install-recommends git curl ca-cer
 # under us. Bump deliberately after testing the new release locally, including the flags live
 # thinking depends on (--include-partial-messages, --thinking-display summarized) and the chat
 # restrictions (--tools Read,Bash,WebSearch,WebFetch, --no-session-persistence; the CLI offers no
-# Grep and Glob next to Bash), which built-in tools a stage gets (ToolVocabClaudeCode) and the
-# attribution setting.
+# Grep and Glob next to Bash), which built-in tools a stage gets (ToolVocabClaudeCode), the
+# attribution setting, and the submission guard: --plugin-dir, the Stop and PostToolUse hooks,
+# CLAUDE_CODE_STOP_HOOK_BLOCK_CAP, and is_error in the tool_result of a rejected MCP call.
 RUN npm install -g @anthropic-ai/claude-code@2.1.332
 
 # mise installs the tools and runs the databases an operator declares in agent-environment.toml.
@@ -37,6 +38,8 @@ RUN case "$(dpkg --print-architecture)" in \
  && rm /tmp/mise.tar.gz \
  && mise --version
 COPY common/profile.d/rurdesk-tools.sh /etc/profile.d/rurdesk-tools.sh
+
+COPY common/plugins/rurdesk-guard /usr/local/share/rurdesk/plugins/rurdesk-guard
 
 COPY --from=gateway-builder /gateway /usr/local/bin/gateway
 COPY common/git-hooks/pre-push /etc/git-hooks/pre-push

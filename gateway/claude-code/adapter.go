@@ -37,6 +37,9 @@ const chatDisallowedTools = "Write,Edit,NotebookEdit,Task"
 // flag outranks the settings files, so a repository cannot turn it back on.
 const noAttributionSettings = `{"attribution":{"commit":"","pr":""}}`
 
+// guardPluginDir is where the image keeps the rurdesk-guard plugin.
+const guardPluginDir = "/usr/local/share/rurdesk/plugins/rurdesk-guard"
+
 // ClaudeCodeAdapter implements common.Agent by driving the official Claude
 // Code CLI (`claude`, installed via npm) headlessly. It authenticates
 // with CLAUDE_CODE_OAUTH_TOKEN (a Console API key or a subscription token) or a
@@ -89,6 +92,12 @@ func (a *ClaudeCodeAdapter) Run(ctx context.Context, task common.Task) (common.R
 		return stats, fmt.Errorf("writing claude MCP settings: %w", err)
 	}
 
+	stageMarker, removeStageMarker, err := common.ResetStageMarker(task.IdTask)
+	if err != nil {
+		return stats, err
+	}
+	defer removeStageMarker()
+
 	runCtx, cancel := context.WithCancel(ctx)
 	session := &common.ProcessSession{Cancel: cancel}
 
@@ -114,6 +123,7 @@ func (a *ClaudeCodeAdapter) Run(ctx context.Context, task common.Task) (common.R
 		"--session-id", common.TaskSessionUUID(task),
 		"--mcp-config", mcpConfigPath,
 		"--settings", noAttributionSettings,
+		"--plugin-dir", guardPluginDir,
 		"--model", task.Model.Name,
 	}
 	if task.Effort != "" {
@@ -144,7 +154,9 @@ func (a *ClaudeCodeAdapter) Run(ctx context.Context, task common.Task) (common.R
 	cmd.Dir = task.WorktreePath
 	cmd.Env = childEnv(a.cfg.ClaudeCode.OAuthToken, task.AgentGitToken(), task.WorktreePath, task.Environment)
 	cmd.Env = append(cmd.Env, task.GitIdentityEnv()...)
-	cmd.Env = append(cmd.Env, "TMPDIR="+stageTempDir)
+	cmd.Env = append(cmd.Env, "TMPDIR="+stageTempDir,
+		common.StageMarkerEnv+"="+stageMarker,
+		fmt.Sprintf("CLAUDE_CODE_STOP_HOOK_BLOCK_CAP=%d", a.cfg.ClaudeCode.StopHookBlockCap))
 	// The prompt must never be an argument: the agent's own `pkill -f <word>` would match it and kill claude.
 	cmd.Stdin = strings.NewReader(prompt)
 
@@ -180,7 +192,7 @@ func (a *ClaudeCodeAdapter) Run(ctx context.Context, task common.Task) (common.R
 	var toolCalls int
 	var tokensUsed int
 	var usage resultUsage
-	completeStageCalled := false
+	completeStageAccepted := false
 
 	thinking := common.NewThinkingBatcher(a.thinkingSender, task.IdTask, a.cfg.ThinkingLimits)
 	thinking.Start(runCtx)
@@ -196,7 +208,6 @@ func (a *ClaudeCodeAdapter) Run(ctx context.Context, task common.Task) (common.R
 				statsMu.Lock()
 				toolCalls += n
 				if sawCompleteStage {
-					completeStageCalled = true
 					task.ReportStageSubmitted()
 				}
 				statsMu.Unlock()
@@ -212,6 +223,14 @@ func (a *ClaudeCodeAdapter) Run(ctx context.Context, task common.Task) (common.R
 				statsMu.Lock()
 				usage = u
 				statsMu.Unlock()
+			},
+			func(isAccepted bool) {
+				statsMu.Lock()
+				defer statsMu.Unlock()
+				completeStageAccepted = completeStageAccepted || isAccepted
+				if !completeStageAccepted {
+					task.ReportStageRejected()
+				}
 			},
 			thinking.Add,
 		)
@@ -245,7 +264,7 @@ func (a *ClaudeCodeAdapter) Run(ctx context.Context, task common.Task) (common.R
 	stats.CostUsd = usage.CostUsd
 	stats.CostEstimated = false
 	terminal := final
-	submitted := completeStageCalled
+	submitted := completeStageAccepted
 	statsMu.Unlock()
 
 	if runCtx.Err() != nil {
@@ -267,10 +286,10 @@ func (a *ClaudeCodeAdapter) Run(ctx context.Context, task common.Task) (common.R
 	}
 	if !submitted {
 		log.Warn().Int64("idRun", task.IdRun).Str("stage", task.Stage).
-			Msg("claude code exited 0 without calling complete_stage — failing stage")
+			Msg("claude code exited 0 without an accepted complete_stage — failing stage")
 		return stats, &common.AgentError{
 			Code:   common.ErrCodeStageNotSubmitted,
-			Detail: "agent ended without calling complete_stage",
+			Detail: "agent ended without a complete_stage call the tracker accepted",
 		}
 	}
 	return stats, nil
@@ -336,6 +355,7 @@ func firstLine(text string) string {
 // onTokens (caller keeps the max); the final `result` event fires onFinal
 // with its subtype, is_error, text and API status for error mapping. Thinking fragments (merged by thinkingCoalescer)
 // and tool calls fire onThinking; answer text is skipped. Thinking text is logged only at debug level.
+// onStageResult gets the answer of the tracker to each complete_stage call.
 func drainEvents(
 	r io.Reader,
 	maxLineBytes int,
@@ -344,8 +364,10 @@ func drainEvents(
 	onToolCalls func(count int, sawCompleteStage bool),
 	onTokens func(int),
 	onUsage func(resultUsage),
+	onStageResult func(isAccepted bool),
 	onThinking func(common.ThinkingEvent),
 ) {
+	completeStageIds := map[string]bool{}
 	thoughts := &thinkingCoalescer{onThinking: onThinking}
 	skipped, err := common.ReadLines(r, maxLineBytes, func(line []byte) {
 		if len(line) == 0 {
@@ -376,6 +398,9 @@ func drainEvents(
 		loggedEvent := json.RawMessage(line)
 		switch ev.Type {
 		case "assistant":
+			for _, id := range completeStageCalls(ev) {
+				completeStageIds[id] = true
+			}
 			for _, call := range toolUses(ev) {
 				thoughts.send(call)
 			}
@@ -391,6 +416,12 @@ func drainEvents(
 			}
 			if hasThinkingText(ev) {
 				loggedEvent = withoutThinkingText(ev)
+			}
+		case "user":
+			if onStageResult != nil {
+				for _, isAccepted := range stageResults(ev, completeStageIds) {
+					onStageResult(isAccepted)
+				}
 			}
 		case "result":
 			if onFinal != nil {
@@ -555,6 +586,32 @@ func countToolUses(ev model.StreamLine) (count int, sawCompleteStage bool) {
 		}
 	}
 	return count, sawCompleteStage
+}
+
+// completeStageCalls returns the ids of the complete_stage calls in an `assistant` event.
+func completeStageCalls(ev model.StreamLine) (ids []string) {
+	if ev.Message == nil {
+		return nil
+	}
+	for _, block := range ev.Message.Content {
+		if block.Type == "tool_use" && strings.Contains(block.Name, "complete_stage") {
+			ids = append(ids, block.Id)
+		}
+	}
+	return ids
+}
+
+// stageResults tells for each answer to one of the calls in a `user` event whether it came without an error.
+func stageResults(ev model.StreamLine, callIds map[string]bool) (results []bool) {
+	if ev.Message == nil {
+		return nil
+	}
+	for _, block := range ev.Message.Content {
+		if block.Type == "tool_result" && callIds[block.ToolUseId] {
+			results = append(results, !block.IsError)
+		}
+	}
+	return results
 }
 
 // totalTokens is the token total of a claude `result` event: its usage, or

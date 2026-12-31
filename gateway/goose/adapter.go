@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
-	"path/filepath"
 	"strings"
 	"time"
 
@@ -16,13 +15,6 @@ import (
 )
 
 const defaultGooseBinary = "goose"
-
-// stageMarkerEnv must match the variable the rurdesk-guard hooks read.
-const stageMarkerEnv = "RURDESK_STAGE_MARKER"
-
-func stageMarkerPath(idTask int64) string {
-	return filepath.Join(os.TempDir(), fmt.Sprintf("rurdesk-stage-%d.submitted", idTask))
-}
 
 // GooseAdapter implements common.Agent by driving Block's Goose agent
 // (`goose run`, a pinned Rust binary) headlessly. Unlike the claude adapter it
@@ -77,11 +69,11 @@ func (a *GooseAdapter) Run(ctx context.Context, task common.Task) (common.RunSta
 		return stats, err
 	}
 
-	stageMarker := stageMarkerPath(task.IdTask)
-	if err := os.Remove(stageMarker); err != nil && !errors.Is(err, os.ErrNotExist) {
-		return stats, fmt.Errorf("clearing stage marker: %w", err)
+	stageMarker, removeStageMarker, err := common.ResetStageMarker(task.IdTask)
+	if err != nil {
+		return stats, err
 	}
-	defer func() { _ = os.Remove(stageMarker) }()
+	defer removeStageMarker()
 
 	runCtx, cancel := context.WithCancel(ctx)
 	session := &common.ProcessSession{Cancel: cancel}
@@ -164,6 +156,7 @@ func (a *GooseAdapter) Run(ctx context.Context, task common.Task) (common.RunSta
 		queueThinkingEvent(ev, thinking)
 	})
 	agg.onCompleteStage = task.ReportStageSubmitted
+	agg.onCompleteStageRejected = task.ReportStageRejected
 	done := make(chan struct{})
 	go func() {
 		scanGooseStream(stdoutPipe, a.cfg.MaxOutputLineBytes, task.IdRun, agg)
@@ -382,7 +375,7 @@ func childEnv(cfg *common.GooseConfig, provider, effort, gitToken, worktreePath,
 		"GOOSE_DISABLE_SESSION_NAMING=true",
 		fmt.Sprintf("GOOSE_DEFAULT_EXTENSION_TIMEOUT=%d", cfg.DefaultExtensionTimeoutSeconds),
 		fmt.Sprintf("GOOSE_STOP_HOOK_BLOCK_CAP=%d", cfg.StopHookBlockCap),
-		stageMarkerEnv+"="+stageMarker,
+		common.StageMarkerEnv+"="+stageMarker,
 	)
 	if cfg.AnthropicAPIKey != "" {
 		out = append(out, "ANTHROPIC_API_KEY="+cfg.AnthropicAPIKey)

@@ -126,14 +126,16 @@ which the gateway may not reach.
 > sometimes writes its result as a plain final message and exits 0 without
 > submitting, which would hang the run in that stage forever. Two layers catch it:
 >
-> 1. The image ships a goose plugin, [`rurdesk-guard`](goose/plugins/rurdesk-guard)
->    in `/root/.agents/plugins`. Its `PostToolUse` hook creates
+> 1. Both images ship the plugin [`rurdesk-guard`](common/plugins/rurdesk-guard); its layout and
+>    hook format work in goose and in Claude Code. Goose finds it in `/root/.agents/plugins`, the
+>    claude-code adapter passes it with `--plugin-dir`. Its `PostToolUse` hook creates
 >    `RURDESK_STAGE_MARKER` once the tracker accepted `complete_stage`, and its
 >    `Stop` hook blocks the end of the turn while the marker is missing, telling
 >    the agent to call `complete_stage`. A call the tracker rejected (`isError`)
->    does not count. After `GOOSE_STOP_HOOK_BLOCK_CAP` blocks goose ends the run.
-> 2. The aggregator counts `complete_stage` only when its tool response came
->    back without an error; if goose exits 0 (no provider error) without one, the
+>    does not count. After `GOOSE_STOP_HOOK_BLOCK_CAP` or `CLAUDE_CODE_STOP_HOOK_BLOCK_CAP`
+>    blocks the CLI ends the run.
+> 2. Each adapter counts `complete_stage` only when its tool response came
+>    back without an error; if the CLI exits 0 (no provider error) without one, the
 >    adapter fails the stage with `error_reason=stage_not_submitted` so the
 >    tracker fails the run and the user gets Continue/Restart instead of a silent hang.
 >
@@ -213,6 +215,7 @@ contract.
 | `GOOSE_DEFAULT_EXTENSION_TIMEOUT`      | `1800`           | Seconds one goose `shell` command may run before goose kills it. |
 | `BASH_DEFAULT_TIMEOUT_MS` / `BASH_MAX_TIMEOUT_MS` | `1800000` | claude-code: set in the image (CLI defaults 2 / 10 min are too short for test suites); the default and the ceiling of one `Bash` command, in ms. |
 | `GOOSE_STOP_HOOK_BLOCK_CAP`            | `3`              | How many times the `rurdesk-guard` Stop hook may send the agent back to call `complete_stage`. |
+| `CLAUDE_CODE_STOP_HOOK_BLOCK_CAP`      | `3`              | claude-code: the same limit for the same hook (the CLI default is 8). |
 
 ### Agent tools and test databases
 
