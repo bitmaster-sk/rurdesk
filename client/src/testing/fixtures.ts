@@ -6,7 +6,7 @@ import { AgentStageDefault } from 'src/app/agent/model/agent-stage-options.model
 import { AppStageDefaults } from 'src/app/core/settings/model/app-settings.model';
 import { AgentStage } from 'src/app/agent/model/agent-stage.enum';
 import { AgentRun, AgentStageProgress } from 'src/app/agent/model/agent-run.model';
-import { AgentChatChoices } from 'src/app/agent-chat/model/agent-conversation.model';
+import { AgentChatChoices } from 'src/app/agent-dialogue/model/agent-conversation.model';
 import { User } from 'src/app/auth/model/user.model';
 import { SwimlaneCell } from 'src/app/issue/components/issue-kanban/entity/swimlane-cell.entity';
 import { ExtendedIssue } from 'src/app/issue/model/extended-issue.model';

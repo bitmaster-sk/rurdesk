@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { AgentConversationListItem } from '../model/agent-conversation.model';
+import { AgentConversationListItem } from 'src/app/agent-dialogue/model/agent-conversation.model';
 import { ConversationGrouper } from './conversation-grouper';
 
 function conversation(

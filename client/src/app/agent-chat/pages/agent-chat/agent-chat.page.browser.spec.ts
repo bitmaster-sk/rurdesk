@@ -51,12 +51,13 @@ import 'src/app/ui/components/side-panel/side-panel.styles.scss';
 // The app loads Tailwind's preflight too, whose `[hidden]` rule is `display: none !important`;
 // one test applies it, as the other geometry tests here were written without it.
 import tailwind from 'src/tailwind.css?inline';
-import { AgentConversationApi } from '../../api/agent-conversation.api.service';
+import { AgentConversationApi } from 'src/app/agent-dialogue/api/agent-conversation.api.service';
 import { MessageViewComponent } from 'src/app/message/components/message-view/message-view.component';
-import { ChatRowComponent } from '../../components/chat-row/chat-row.component';
-import { ChatThinkingComponent } from '../../components/chat-thinking/chat-thinking.component';
-import { ChatThinkingPillComponent } from '../../components/chat-thinking-pill/chat-thinking-pill.component';
-import { LiveThinking } from '../../entity/live-thinking.entity';
+import { ChatRowComponent } from 'src/app/agent-dialogue/components/chat-row/chat-row.component';
+import { ChatThinkingComponent } from 'src/app/agent-dialogue/components/chat-thinking/chat-thinking.component';
+import { ChatThinkingPillComponent } from 'src/app/agent-dialogue/components/chat-thinking-pill/chat-thinking-pill.component';
+import { DialogueThreadComponent } from 'src/app/agent-dialogue/components/dialogue-thread/dialogue-thread.component';
+import { LiveThinking } from 'src/app/agent-dialogue/entity/live-thinking.entity';
 import { AgentThinkingLinesComponent } from 'src/app/shared/components/agent-thinking-lines/agent-thinking-lines.component';
 import { ConversationListComponent } from '../../components/conversation-list/conversation-list.component';
 import {
@@ -67,12 +68,12 @@ import {
     AgentConversationSettings,
     AgentConversationTurnNotice,
     AgentStatus
-} from '../../model/agent-conversation.model';
+} from 'src/app/agent-dialogue/model/agent-conversation.model';
 import { AgentConversationUnreadStore } from '../../store/agent-conversation-unread.store';
 import { AgentChatPage } from './agent-chat.page';
 import { UiButtonComponent } from 'src/app/ui/components/button/button.component';
-import { AgentConversationAuthor } from '../../constants/agent-conversation-author.enum';
-import { AgentConversationMessageKind } from '../../constants/agent-conversation-message-kind.enum';
+import { AgentConversationAuthor } from 'src/app/agent-dialogue/constants/agent-conversation-author.enum';
+import { AgentConversationMessageKind } from 'src/app/agent-dialogue/constants/agent-conversation-message-kind.enum';
 import { AgentState } from 'src/app/agent/constants/agent-state.enum';
 
 @Component({ selector: 'app-message-view', template: '<ng-content />', standalone: true })
@@ -303,6 +304,7 @@ describe('AgentChatPage (browser)', () => {
         await TestBed.configureTestingModule({
             declarations: [
                 AgentChatPage,
+                DialogueThreadComponent,
                 ConversationListComponent,
                 ...LIST_DECLARATIONS,
                 ChatRowComponent,
@@ -1897,6 +1899,7 @@ describe('AgentChatPage message rows (browser, real rows)', () => {
         await TestBed.configureTestingModule({
             declarations: [
                 AgentChatPage,
+                DialogueThreadComponent,
                 ConversationListComponent,
                 ...LIST_DECLARATIONS,
                 ChatRowComponent,
@@ -2114,6 +2117,7 @@ describe('AgentChatPage thinking of answers (browser, real rows)', () => {
         await TestBed.configureTestingModule({
             declarations: [
                 AgentChatPage,
+                DialogueThreadComponent,
                 ConversationListComponent,
                 ...LIST_DECLARATIONS,
                 ChatRowComponent,

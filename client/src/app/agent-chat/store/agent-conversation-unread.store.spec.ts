@@ -4,10 +4,10 @@ import { NoticeAction } from 'src/app/shared/notice/constant/notice-action.enum'
 import { NoticeSubject } from 'src/app/shared/notice/constant/notice-subject.enum';
 import { Notice } from 'src/app/shared/notice/model/notice.model';
 import { NoticeService } from 'src/app/shared/notice/notice.service';
-import { AgentConversationApi } from '../api/agent-conversation.api.service';
-import { AgentConversationMessage } from '../model/agent-conversation.model';
+import { AgentConversationApi } from 'src/app/agent-dialogue/api/agent-conversation.api.service';
+import { AgentConversationMessage } from 'src/app/agent-dialogue/model/agent-conversation.model';
 import { AgentConversationUnreadStore } from './agent-conversation-unread.store';
-import { AgentConversationAuthor } from '../constants/agent-conversation-author.enum';
+import { AgentConversationAuthor } from 'src/app/agent-dialogue/constants/agent-conversation-author.enum';
 
 /** The server's unread state: the conversations with an agent reply not read yet. */
 class FakeServer {

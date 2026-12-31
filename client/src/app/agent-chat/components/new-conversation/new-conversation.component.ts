@@ -23,13 +23,13 @@ import {
 } from 'rxjs';
 import { ApiError } from 'src/app/shared/model/api-error.model';
 import { Project } from 'src/app/project/model/project.model';
-import { AgentConversationApi } from '../../api/agent-conversation.api.service';
+import { AgentConversationApi } from 'src/app/agent-dialogue/api/agent-conversation.api.service';
 import { ProjectAttachOutcome } from '../../constants/project-attach-outcome.enum';
 import {
     AgentConversation,
     AgentConversationAgent,
     AgentConversationSettings
-} from '../../model/agent-conversation.model';
+} from 'src/app/agent-dialogue/model/agent-conversation.model';
 
 const NOT_IN_PROJECT_KEY = 'error.agent_not_in_project';
 

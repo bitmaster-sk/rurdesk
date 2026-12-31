@@ -19,7 +19,7 @@ import { Release } from 'src/app/release/model/release.model';
 import {
     AgentConversationMessage,
     AgentConversationTurnNotice
-} from 'src/app/agent-chat/model/agent-conversation.model';
+} from 'src/app/agent-dialogue/model/agent-conversation.model';
 import { AgentActivityItem } from 'src/app/agent-ops/model/agent-activity.model';
 import { AgentFleetNotice } from 'src/app/agent-ops/model/agent-fleet.model';
 

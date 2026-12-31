@@ -35,12 +35,13 @@ const (
 	RunKindChat         = "chat"
 )
 
-// privateRunKinds are the kinds of run only their owner sees: nobody else gets their run
-// notices, overview entry, thinking or wiki reads.
-var privateRunKinds = map[string]bool{RunKindChat: true}
+// PrivateRunKinds are the kinds of run only their owner sees: nobody else gets their run
+// notices, overview entry, thinking or wiki reads. A person waits for their answer, so their queued
+// runs go before the others.
+var PrivateRunKinds = []string{RunKindChat}
 
 func IsPrivateRunKind(kind string) bool {
-	return privateRunKinds[kind]
+	return slices.Contains(PrivateRunKinds, kind)
 }
 
 const (

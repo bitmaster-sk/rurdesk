@@ -127,10 +127,10 @@ func (r *AgentOverviewRepository) applyQueue(ctx context.Context, idProject int6
 		FROM agent.run r
 		LEFT JOIN issues.issue i ON i.id_issue = r.id_issue
 		WHERE r.phase = $1
-		  AND r.kind <> $2
+		  AND r.kind <> ALL($2::text[])
 		  AND (r.id_issue IS NULL OR i.assigned_to = r.id_user_agent)
 		ORDER BY r.created_at
-	`, constants.PhaseQueued, constants.RunKindChat)
+	`, constants.PhaseQueued, constants.PrivateRunKinds)
 	if err != nil {
 		return fmt.Errorf("querying queued runs: %w", err)
 	}
@@ -185,12 +185,12 @@ func (r *AgentOverviewRepository) applyTaskCounters(ctx context.Context, byAgent
 	rows, err := extctx.GetDb(ctx, r.pool).Query(ctx, `
 		SELECT t.id_user_agent,
 		       COALESCE(SUM(t.tokens_used), 0),
-		       COUNT(*) FILTER (WHERE t.status = $1 AND r.kind <> $2)
+		       COUNT(*) FILTER (WHERE t.status = $1 AND r.kind <> ALL($2::text[]))
 		FROM agent.task t
 		JOIN agent.run r ON r.id_run = t.id_run
 		WHERE t.created_at >= now() - interval '7 days'
 		GROUP BY t.id_user_agent
-	`, constants.TaskStatusFailed, constants.RunKindChat)
+	`, constants.TaskStatusFailed, constants.PrivateRunKinds)
 	if err != nil {
 		return fmt.Errorf("querying task counters: %w", err)
 	}

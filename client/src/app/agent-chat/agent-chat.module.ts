@@ -4,12 +4,10 @@ import {
     IconAdjustmentsHorizontal,
     IconArrowLeft,
     IconBooks,
-    IconBrain,
     IconClipboardList,
     IconCode,
     IconPin,
     IconPinned,
-    IconPlayerStop,
     IconPlus,
     IconRobot,
     IconTrash,
@@ -18,14 +16,11 @@ import {
     provideTablerIcons
 } from '@tabler/icons-angular';
 import { AgentModule } from '../agent/agent.module';
+import { AgentDialogueModule } from '../agent-dialogue/agent-dialogue.module';
 import { CoreModule } from '../core/core.module';
 import { MessageModule } from '../message/message.module';
 import { SharedModule } from '../shared/shared.module';
 import { AgentChatRoutingModule } from './agent-chat-routing.module';
-import { ChatModelSettingsComponent } from './components/chat-model-settings/chat-model-settings.component';
-import { ChatRowComponent } from './components/chat-row/chat-row.component';
-import { ChatThinkingComponent } from './components/chat-thinking/chat-thinking.component';
-import { ChatThinkingPillComponent } from './components/chat-thinking-pill/chat-thinking-pill.component';
 import { ConversationHeaderComponent } from './components/conversation-header/conversation-header.component';
 import { ConversationListComponent } from './components/conversation-list/conversation-list.component';
 import { NewConversationComponent } from './components/new-conversation/new-conversation.component';
@@ -39,10 +34,6 @@ import { AgentChatPage } from './pages/agent-chat/agent-chat.page';
         ConversationListComponent,
         ConversationHeaderComponent,
         NewConversationComponent,
-        ChatModelSettingsComponent,
-        ChatRowComponent,
-        ChatThinkingComponent,
-        ChatThinkingPillComponent,
         TaskDraftCardComponent,
         TaskDraftDialogComponent
     ],
@@ -51,6 +42,7 @@ import { AgentChatPage } from './pages/agent-chat/agent-chat.page';
         AgentChatRoutingModule,
         CoreModule,
         AgentModule,
+        AgentDialogueModule,
         SharedModule,
         MessageModule,
         FormsModule,
@@ -62,12 +54,10 @@ import { AgentChatPage } from './pages/agent-chat/agent-chat.page';
             IconAdjustmentsHorizontal,
             IconArrowLeft,
             IconBooks,
-            IconBrain,
             IconClipboardList,
             IconCode,
             IconPin,
             IconPinned,
-            IconPlayerStop,
             IconPlus,
             IconRobot,
             IconTrash,

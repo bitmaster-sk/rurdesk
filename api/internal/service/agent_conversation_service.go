@@ -346,7 +346,7 @@ func (s *AgentConversationService) LoadDetail(ctx context.Context, owner *model.
 	if err != nil {
 		return nil, fmt.Errorf("loading agent %d: %w", conversation.IdUserAgent, err)
 	}
-	status, err := s.agentStatus(ctx, owner, conversation)
+	status, err := s.agentStatus(ctx, conversation)
 	if err != nil {
 		return nil, err
 	}
@@ -358,11 +358,9 @@ func (s *AgentConversationService) LoadDetail(ctx context.Context, owner *model.
 	if err != nil {
 		return nil, err
 	}
-	stats := &model.RunStatsRes{AttemptsPerStage: map[string]int{}, TokensByModel: map[string]int{}}
-	if conversation.IdRun != nil {
-		if stats, err = s.taskRepo.StatsForRun(ctx, *conversation.IdRun); err != nil {
-			return nil, err
-		}
+	stats, err := s.turnStats(ctx, conversation)
+	if err != nil {
+		return nil, err
 	}
 	return &model.AgentConversationDetail{
 		Conversation: conversation,
@@ -372,6 +370,39 @@ func (s *AgentConversationService) LoadDetail(ctx context.Context, owner *model.
 		AgentModels:  chatModels,
 		Stats:        stats,
 	}, nil
+}
+
+// LoadState is what a turn changes on the conversation, as LoadDetail returns it.
+func (s *AgentConversationService) LoadState(ctx context.Context, idConversation int64) (*model.AgentConversationState, error) {
+	conversation, err := s.repo.LoadConversation(ctx, idConversation)
+	if err != nil {
+		return nil, err
+	}
+	if conversation == nil {
+		return nil, errs.ErrNotFound
+	}
+	status, err := s.agentStatus(ctx, conversation)
+	if err != nil {
+		return nil, err
+	}
+	stats, err := s.turnStats(ctx, conversation)
+	if err != nil {
+		return nil, err
+	}
+	return &model.AgentConversationState{
+		IdRun:            conversation.IdRun,
+		AgentStatus:      status,
+		Stats:            stats,
+		TaskDraftRequest: conversation.TaskDraftRequest,
+	}, nil
+}
+
+// turnStats sums the usage of every turn.
+func (s *AgentConversationService) turnStats(ctx context.Context, conversation *model.AgentConversation) (*model.RunStatsRes, error) {
+	if conversation.IdRun == nil {
+		return &model.RunStatsRes{AttemptsPerStage: map[string]int{}, TokensByModel: map[string]int{}}, nil
+	}
+	return s.taskRepo.StatsForRun(ctx, *conversation.IdRun)
 }
 
 // attachedProjects lists the main project first, then the context projects.
@@ -399,7 +430,7 @@ func (s *AgentConversationService) attachedProjects(ctx context.Context, convers
 // queued. The stage is named only when it belongs to an issue or release run of a project the
 // owner can read; anything else shows as plain working, and this conversation's own running turn as
 // working with stage "chat".
-func (s *AgentConversationService) agentStatus(ctx context.Context, owner *model.User, conversation *model.AgentConversation) (model.AgentStatus, error) {
+func (s *AgentConversationService) agentStatus(ctx context.Context, conversation *model.AgentConversation) (model.AgentStatus, error) {
 	status := model.AgentStatus{State: constants.AgentStateIdle}
 	active, err := s.taskRepo.LoadAgentActiveTask(ctx, conversation.IdUserAgent)
 	if err != nil {
@@ -413,7 +444,7 @@ func (s *AgentConversationService) agentStatus(ctx context.Context, owner *model
 			status.Stage = &active.Stage
 			status.IdTask = &active.IdTask
 		case !constants.IsPrivateRunKind(active.Kind) && active.IdProject != 0 &&
-			s.acl.CanReadProject(ctx, owner.IdUser, active.IdProject):
+			s.acl.CanReadProject(ctx, conversation.IdUser, active.IdProject):
 			status.IdProject = &active.IdProject
 			status.IdIssuePublic = active.IdIssuePublic
 			status.Stage = &active.Stage

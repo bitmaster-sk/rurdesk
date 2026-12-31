@@ -177,3 +177,105 @@ func (s *AgentConversationDispatchSuite) TestStop_StoppedTurnIsNotRetryable() {
 	err := s.Svc.Retry(context.Background(), s.Owner, conv.IdConversation)
 	s.requireErr(err, "AGENT_CONVERSATION_NOT_RETRYABLE")
 }
+
+func (s *AgentConversationDispatchSuite) stopQueued(conv *model.AgentConversation, token string) int {
+	s.T().Helper()
+	return s.status("POST", s.stopURL(conv), `{"isQueued":true}`, token)
+}
+
+// answered lets the agent answer one message and returns the answer.
+func (s *AgentConversationDispatchSuite) answered(conv *model.AgentConversation) *model.AgentConversationMessage {
+	s.T().Helper()
+	event := s.startTurn(conv, "what is the plan")
+	s.complete(event.Payload.IdTask, chatReplyBody, event.Payload.RunToken)
+	return s.answer(conv)
+}
+
+func (s *AgentConversationDispatchSuite) requireStoppedInQueue(conv *model.AgentConversation) {
+	s.T().Helper()
+	last := s.lastMessage(conv)
+	s.Equal(constants.ConversationAuthorSystem, last.Author)
+	s.Equal(constants.ConversationMessageCancelled, last.Kind)
+	s.Nil(last.IdTask, "no turn ran")
+	s.Equal(constants.PhaseAwaitingInput, s.chatRun(conv).Phase)
+	s.tick()
+	s.requireNoEvent()
+	s.Equal(constants.PhaseAwaitingInput, s.chatRun(conv).Phase, "the run does not come back on its own")
+}
+
+func (s *AgentConversationDispatchSuite) TestStopQueued_EndsWaitingAndNextMessageGetsAnAnswer() {
+	conv := s.create(ptr(s.P1))
+	s.post(conv, "first")
+
+	s.Equal(http.StatusNoContent, s.stopQueued(conv, s.OwnerToken))
+	s.requireStoppedInQueue(conv)
+
+	next := s.startTurn(conv, "second")
+	s.Equal([]string{"first", constants.ChatTurnStoppedBody, "second"}, bodies(next.thread(s.T())))
+}
+
+func (s *AgentConversationDispatchSuite) TestStopQueued_AfterGatewayRestart_CancelsThePendingAttempt() {
+	conv := s.create(ptr(s.P1))
+	first := s.startTurn(conv, "survive a restart")
+	s.recovered()
+	pending := s.tasks(s.chatRun(conv).IdRun)
+	s.Require().Len(pending, 2)
+
+	s.Equal(http.StatusNoContent, s.stopQueued(conv, s.OwnerToken))
+
+	for _, task := range s.tasks(s.chatRun(conv).IdRun) {
+		if task.IdTask != first.Payload.IdTask {
+			s.Equal(constants.TaskStatusCancelled, task.Status)
+		}
+	}
+	s.requireStoppedInQueue(conv)
+}
+
+func (s *AgentConversationDispatchSuite) TestStopQueued_DropsTheTaskDraftRequest() {
+	conv := s.create(ptr(s.P1))
+	answer := s.answered(conv)
+	s.Require().NoError(s.Svc.CreateTaskDraft(context.Background(), s.Owner, conv.IdConversation, answer.IdMessage))
+
+	s.Equal(http.StatusNoContent, s.stopQueued(conv, s.OwnerToken))
+	s.Nil(s.load(conv).TaskDraftRequest)
+	s.requireStoppedInQueue(conv)
+
+	next := s.startTurn(conv, "just answer")
+	s.Equal(constants.ChatModeReply, next.Payload.ContextBundle.Chat.Mode)
+}
+
+func (s *AgentConversationDispatchSuite) TestStopQueued_StartedTurnOrIdleConversation_Conflict() {
+	conv := s.create(ptr(s.P1))
+	event := s.startTurn(conv, "one")
+	s.Equal(http.StatusConflict, s.stopQueued(conv, s.OwnerToken))
+	s.Equal(constants.TaskStatusActive, s.taskStatus(event.Payload.IdTask))
+
+	s.complete(event.Payload.IdTask, chatReplyBody, event.Payload.RunToken)
+	count := len(s.messages(conv))
+	s.Equal(http.StatusConflict, s.stopQueued(conv, s.OwnerToken))
+	s.Len(s.messages(conv), count)
+}
+
+func (s *AgentConversationDispatchSuite) TestStopQueued_OtherUserOrBothForms_Rejected() {
+	conv := s.create(ptr(s.P1))
+	s.post(conv, "mine")
+
+	s.Equal(http.StatusNotFound, s.stopQueued(conv, s.MemberToken))
+	s.Equal(http.StatusBadRequest, s.status("POST", s.stopURL(conv), `{"isQueued":true,"idTask":7}`, s.OwnerToken))
+	s.Equal(http.StatusBadRequest, s.status("POST", s.stopURL(conv), `{"isQueued":false}`, s.OwnerToken))
+	s.Equal(constants.PhaseQueued, s.chatRun(conv).Phase)
+}
+
+// The scheduler picks the run before it locks it, so a stop can come in between.
+func (s *AgentConversationDispatchSuite) TestStopQueued_SchedulerHoldingTheRunCreatesNoTurn() {
+	conv := s.create(ptr(s.P1))
+	s.post(conv, "one")
+	s.Equal(http.StatusNoContent, s.stopQueued(conv, s.OwnerToken))
+	stopped := s.chatRun(conv)
+
+	task, err := injector.GetRunKinds().For(stopped).NextTask(context.Background(), stopped, nil)
+
+	s.Require().NoError(err)
+	s.Nil(task)
+	s.Empty(s.tasks(stopped.IdRun))
+}

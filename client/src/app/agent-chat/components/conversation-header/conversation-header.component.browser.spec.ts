@@ -12,7 +12,10 @@ import {
     provideTablerIcons
 } from '@tabler/icons-angular';
 import { page } from '@vitest/browser/context';
-import { AgentStatus, AgentConversationDetail } from '../../model/agent-conversation.model';
+import {
+    AgentStatus,
+    AgentConversationDetail
+} from 'src/app/agent-dialogue/model/agent-conversation.model';
 import {
     AvatarStub,
     TablerIconStub,
@@ -29,8 +32,8 @@ import { AgentEffortLabelComponent } from 'src/app/agent/components/agent-effort
 import { AgentEffortMeterComponent } from 'src/app/agent/components/agent-effort-meter/agent-effort-meter.component';
 import { AgentEffortPickerComponent } from 'src/app/agent/components/agent-effort-picker/agent-effort-picker.component';
 import { Fixtures } from 'src/testing/fixtures';
-import { AgentConversationSettings } from '../../model/agent-conversation.model';
-import { ChatModelSettingsComponent } from '../chat-model-settings/chat-model-settings.component';
+import { AgentConversationSettings } from 'src/app/agent-dialogue/model/agent-conversation.model';
+import { ChatModelSettingsComponent } from 'src/app/agent-dialogue/components/chat-model-settings/chat-model-settings.component';
 import { UiModule } from '../../../ui/ui.module';
 import { ConversationHeaderComponent } from './conversation-header.component';
 import { AgentState } from 'src/app/agent/constants/agent-state.enum';

@@ -393,10 +393,10 @@ func (r *AgentRunRepository) LoadByProject(ctx context.Context, idProject int64,
 	db := extctx.GetDb(ctx, r.pool)
 	rows, err := db.Query(ctx, fmt.Sprintf(`
 		SELECT %s FROM agent.run
-		WHERE id_project = $1 AND kind <> $3
+		WHERE id_project = $1 AND kind <> ALL($3::text[])
 		ORDER BY created_at DESC
 		LIMIT $2`, agentRunColumns),
-		idProject, limit, constants.RunKindChat,
+		idProject, limit, constants.PrivateRunKinds,
 	)
 	if err != nil {
 		return nil, fmt.Errorf("querying runs by project: %w", err)
@@ -540,12 +540,12 @@ func (r *AgentRunRepository) LoadNextEligible(ctx context.Context, idUserAgent i
 		WHERE r.id_user_agent = $1
 		  AND r.phase IN ('queued', 'in_progress')
 		  AND (r.id_issue IS NULL OR i.assigned_to = r.id_user_agent)
-		ORDER BY (r.kind = $2) DESC,
+		ORDER BY (r.kind = ANY($2::text[])) DESC,
 		         r.queue_position ASC NULLS LAST,
 		         COALESCE(pis.order_rank, 1000000) ASC,
 		         r.created_at ASC
 		LIMIT 1`,
-		idUserAgent, constants.RunKindChat,
+		idUserAgent, constants.PrivateRunKinds,
 	)
 	run, err := scanAgentRun(row)
 	if errors.Is(err, pgx.ErrNoRows) {

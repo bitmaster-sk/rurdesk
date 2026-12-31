@@ -15,9 +15,9 @@ import { AgentRunApi } from '../../../agent/api/agent-run.api.service';
 import { AvatarComponent } from '../../../shared/avatar/avatar.component';
 import { UserDropdownComponent } from '../../../shared/user-dropdown/user-dropdown.component';
 import { UiModule } from '../../../ui/ui.module';
-import { AgentConversationApi } from '../../api/agent-conversation.api.service';
-import { AgentConversationAgent } from '../../model/agent-conversation.model';
-import { ChatModelSettingsComponent } from '../chat-model-settings/chat-model-settings.component';
+import { AgentConversationApi } from 'src/app/agent-dialogue/api/agent-conversation.api.service';
+import { AgentConversationAgent } from 'src/app/agent-dialogue/model/agent-conversation.model';
+import { ChatModelSettingsComponent } from 'src/app/agent-dialogue/components/chat-model-settings/chat-model-settings.component';
 import { NewConversationComponent } from './new-conversation.component';
 
 const ADA: AgentConversationAgent = {

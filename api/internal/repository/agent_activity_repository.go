@@ -56,7 +56,7 @@ func (r *AgentActivityRepository) LoadActivityEvent(ctx context.Context, idEvent
 // agent of the latest task it could follow; a queued run belongs to the agent that takes it up.
 func (r *AgentActivityRepository) loadEvents(ctx context.Context, condition string, args []any, limit int) ([]*model.AgentActivityEvent, error) {
 	first := len(args) + 1
-	args = append(args, constants.RunKindChat, constants.RunEventModelFallback, constants.PhaseQueued,
+	args = append(args, constants.PrivateRunKinds, constants.RunEventModelFallback, constants.PhaseQueued,
 		constants.PhaseInProgress, constants.ActorTypeAgent, constants.StagePickup, limit)
 	// Rare and busy agents and projects need different plans, so no plan may be cached for all of them.
 	args = append([]any{pgx.QueryExecModeCacheDescribe}, args...)
@@ -78,7 +78,7 @@ func (r *AgentActivityRepository) loadEvents(ctx context.Context, condition stri
 			LIMIT 1
 		) performed ON true
 		WHERE %[1]s
-		  AND r.kind <> $%[2]d
+		  AND r.kind <> ALL($%[2]d::text[])
 		  AND e.reason IS DISTINCT FROM $%[3]d
 		  AND (e.to_phase = $%[5]d AND e.actor_type = $%[6]d AND performed.stage = $%[7]d) IS NOT TRUE
 		ORDER BY e.id_event DESC

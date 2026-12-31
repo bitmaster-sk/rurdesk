@@ -75,9 +75,11 @@ type CreateAgentConversationMessageReq struct {
 	Message string `json:"message" binding:"required,max=20000"`
 }
 
-// StopAgentConversationReq names the turn to stop, the agentStatus.idTask the client saw.
+// StopAgentConversationReq names what to stop: the running turn by the agentStatus.idTask the client
+// saw, or the turn that still waits in the queue.
 type StopAgentConversationReq struct {
-	IdTask int64 `json:"idTask" binding:"required,gt=0"`
+	IdTask   int64 `json:"idTask" binding:"required_without=IsQueued,excluded_with=IsQueued,gte=0"`
+	IsQueued bool  `json:"isQueued"`
 }
 
 // AgentConversationListItem is a conversation in the owner's list. IsUnread: the
@@ -112,10 +114,26 @@ type AddAgentConversationProjectReq struct {
 	IdProject int64 `json:"idProject" binding:"required"`
 }
 
-// AgentConversationTurnNotice tells the owner that the agent took up a turn of the conversation.
+// AgentConversationState is what a turn changes on a conversation, in the shape of its detail.
+type AgentConversationState struct {
+	IdRun            *int64       `json:"idRun"`
+	AgentStatus      AgentStatus  `json:"agentStatus"`
+	Stats            *RunStatsRes `json:"stats"`
+	TaskDraftRequest *string      `json:"taskDraftRequest"`
+}
+
+// AgentConversationMessageNotice tells the owner about a new message.
+type AgentConversationMessageNotice struct {
+	*AgentConversationMessage
+	*AgentConversationState
+}
+
+// AgentConversationTurnNotice tells the owner that the agent took up a turn of the conversation, or
+// that the turn waits in the queue again.
 type AgentConversationTurnNotice struct {
 	IdConversation int64 `json:"idConversation"`
 	IdTask         int64 `json:"idTask"`
+	*AgentConversationState
 }
 
 type AgentConversationUnreadCountRes struct {

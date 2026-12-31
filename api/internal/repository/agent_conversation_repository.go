@@ -187,10 +187,10 @@ func (r *AgentConversationRepository) LoadChatQueuePosition(ctx context.Context,
 			SELECT run.id_run,
 			       row_number() OVER (ORDER BY run.queue_position ASC NULLS LAST, run.created_at ASC, run.id_run ASC) AS position
 			FROM agent.run run
-			WHERE run.id_user_agent = $1 AND run.kind = $2 AND run.phase = $3
+			WHERE run.id_user_agent = $1 AND run.kind = ANY($2::text[]) AND run.phase = $3
 		) queued
 		WHERE queued.id_run = $4`,
-		idUserAgent, constants.RunKindChat, constants.PhaseQueued, idRun,
+		idUserAgent, constants.PrivateRunKinds, constants.PhaseQueued, idRun,
 	).Scan(&position)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return 0, nil

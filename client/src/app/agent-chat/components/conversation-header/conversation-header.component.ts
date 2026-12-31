@@ -17,13 +17,13 @@ import { Project } from 'src/app/project/model/project.model';
 import { UiMenuItem } from 'src/app/ui/components/menu/menu-item.model';
 import { UiConfirmDirective } from 'src/app/ui/directives/confirm.directive';
 import { UiViewportService } from 'src/app/ui/service/ui-viewport.service';
-import { AgentChatState } from '../../constants/agent-chat-state.enum';
-import { AgentChatStatus } from '../../entity/agent-chat-status.entity';
-import { AgentChatStatusConverter } from '../../entity/agent-chat-status.converter';
+import { AgentChatState } from 'src/app/agent-dialogue/constants/agent-chat-state.enum';
+import { AgentChatStatus } from 'src/app/agent-dialogue/entity/agent-chat-status.entity';
+import { AgentChatStatusConverter } from 'src/app/agent-dialogue/entity/agent-chat-status.converter';
 import {
     AgentConversationDetail,
     AgentConversationSettings
-} from '../../model/agent-conversation.model';
+} from 'src/app/agent-dialogue/model/agent-conversation.model';
 
 /** Title, agent, agent status, model, effort, tokens and the projects a conversation reads. */
 @Component({

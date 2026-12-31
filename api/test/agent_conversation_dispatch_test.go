@@ -483,14 +483,19 @@ func (s *AgentConversationDispatchSuite) controllerWith(recorder *notifytest.Rec
 }
 
 func (s *AgentConversationDispatchSuite) completeVia(ctrl *controller.AgentRunController, idTask int64, body string) int {
+	return s.gatewayCall(ctrl.CompleteStage, idTask, body)
+}
+
+// gatewayCall sends a request of the agent's gateway about the task to the handler.
+func (s *AgentConversationDispatchSuite) gatewayCall(handler gin.HandlerFunc, idTask int64, body string) int {
 	agentUser, err := injector.GetUserRepository().LoadUser(context.Background(), s.Agent)
 	s.Require().NoError(err)
 	engine := gin.New()
-	engine.POST("/complete/:idTask", func(c *gin.Context) {
+	engine.POST("/task/:idTask", func(c *gin.Context) {
 		c.Request = c.Request.WithContext(extctx.WithUser(c.Request.Context(), *agentUser))
-		ctrl.CompleteStage(c)
+		handler(c)
 	})
-	req := httptest.NewRequest(http.MethodPost, fmt.Sprintf("/complete/%d", idTask), strings.NewReader(body))
+	req := httptest.NewRequest(http.MethodPost, fmt.Sprintf("/task/%d", idTask), strings.NewReader(body))
 	req.Header.Set("Content-Type", "application/json")
 	w := httptest.NewRecorder()
 	engine.ServeHTTP(w, req)
@@ -512,7 +517,10 @@ func (s *AgentConversationDispatchSuite) TestNotifyTurnStarted_TellsTheOwnerOnly
 	s.Equal(notify.SubjectAgentConversationTurn, notices[0].Subject)
 	s.Equal(notify.ActionUpdate, notices[0].Action)
 	s.Equal([]int64{s.Owner.IdUser}, notices[0].IdsUser, "a turn is private to the conversation owner")
-	s.Equal(&model.AgentConversationTurnNotice{IdConversation: conv.IdConversation, IdTask: event.Payload.IdTask}, notices[0].Payload)
+	started, ok := notices[0].Payload.(*model.AgentConversationTurnNotice)
+	s.Require().True(ok)
+	s.Equal(conv.IdConversation, started.IdConversation)
+	s.Equal(event.Payload.IdTask, started.IdTask)
 }
 
 func (s *AgentConversationDispatchSuite) TestComplete_ChatReplyStoresAgentMessageAndNotifiesOwnerOnly() {
@@ -527,7 +535,7 @@ func (s *AgentConversationDispatchSuite) TestComplete_ChatReplyStoresAgentMessag
 	s.Equal(notify.SubjectAgentConversation, notices[0].Subject)
 	s.Equal(notify.ActionCreate, notices[0].Action)
 	s.Equal([]int64{s.Owner.IdUser}, notices[0].IdsUser)
-	reply, ok := notices[0].Payload.(*model.AgentConversationMessage)
+	reply, ok := notices[0].Payload.(*model.AgentConversationMessageNotice)
 	s.Require().True(ok)
 	s.Equal(constants.ConversationAuthorAgent, reply.Author)
 	s.Equal(constants.ConversationMessageText, reply.Kind)
@@ -564,7 +572,7 @@ func (s *AgentConversationDispatchSuite) TestComplete_ChatReplyNoticeSaysTheTurn
 
 			notices := recorder.Notices()
 			s.Require().Len(notices, 1)
-			reply, ok := notices[0].Payload.(*model.AgentConversationMessage)
+			reply, ok := notices[0].Payload.(*model.AgentConversationMessageNotice)
 			s.Require().True(ok)
 			s.Equal("Hello from the agent", reply.Body)
 			s.True(reply.HasThinking)

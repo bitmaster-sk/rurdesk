@@ -83,7 +83,6 @@ var runKindRuleExceptions = map[string]string{
 	"agent/run_kind_planned.go":        "steps the issue and release notes implementations share",
 	"agent/stage_payload_builder.go":   "payload steps the issue and release notes implementations share",
 	"agent/agent_run_git_repo.go":      "repository step the implementations share",
-	"agent/chat_payload_builder.go":    "the chat implementation's payload",
 }
 
 func isRunKindRuleException(path string) bool {

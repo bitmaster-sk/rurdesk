@@ -85,7 +85,7 @@ func NewRunKinds(deps RunKindDeps) *RunKinds {
 	return &RunKinds{byName: map[string]RunKind{
 		constants.RunKindIssue:        &IssueRun{runCommon: common},
 		constants.RunKindReleaseNotes: &ReleaseNotesRun{runCommon: common},
-		constants.RunKindChat:         &ChatRun{runCommon: common},
+		constants.RunKindChat:         newChatRun(common),
 	}}
 }
 
@@ -97,4 +97,10 @@ func (k *RunKinds) For(run *model.AgentRun) RunKind {
 		panic(fmt.Sprintf("agent run %d has kind %q without an implementation", run.IdRun, run.Kind))
 	}
 	return kind
+}
+
+// ForConversation returns the implementation of a conversation's run; false for any other run.
+func (k *RunKinds) ForConversation(run *model.AgentRun) (ConversationRun, bool) {
+	kind, isConversation := k.For(run).(ConversationRun)
+	return kind, isConversation
 }

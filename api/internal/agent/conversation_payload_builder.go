@@ -3,7 +3,6 @@ package agent
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"slices"
 	"unicode/utf8"
@@ -14,25 +13,25 @@ import (
 	"github.com/rs/zerolog/log"
 )
 
-// buildChatPayload builds the turn's stage_execute payload. The conversation's main project goes with
-// its repository when it has a git integration; a chat without one runs in a scratch directory.
-func (r *ChatRun) buildChatPayload(ctx context.Context, run *model.AgentRun, task *model.AgentTask, runToken string) (map[string]any, error) {
+// conversationPayload is a turn's stage_execute payload in the making.
+type conversationPayload struct {
+	run          *model.AgentRun
+	task         *model.AgentTask
+	conversation *model.AgentConversation
+	messages     []*model.AgentConversationMessage
+	payload      map[string]any
+	bundle       map[string]any
+}
+
+// buildConversationPayload builds the turn's stage_execute payload: the history up to the start of the turn,
+// the agent, its model and what the kind of conversation adds.
+func (r *conversationRun) buildConversationPayload(ctx context.Context, run *model.AgentRun, task *model.AgentTask, runToken string) (map[string]any, error) {
 	conversation, err := r.conversationRepo.LoadConversationByRun(ctx, run.IdRun)
 	if err != nil {
 		return nil, err
 	}
 	if conversation == nil {
-		return nil, fmt.Errorf("chat run %d has no conversation", run.IdRun)
-	}
-	if conversation.IdProject != nil && run.IdProject != *conversation.IdProject {
-		if err := r.runRepo.SetChatProject(ctx, run.IdRun, *conversation.IdProject); err != nil {
-			return nil, err
-		}
-		run.IdProject = *conversation.IdProject
-	}
-	mode := constants.ChatModeReply
-	if task.ChatMode != nil {
-		mode = *task.ChatMode
+		return nil, fmt.Errorf("run %d has no conversation", run.IdRun)
 	}
 	agentUser, err := r.userRepo.LoadUser(ctx, run.IdUserAgent)
 	if err != nil {
@@ -50,31 +49,10 @@ func (r *ChatRun) buildChatPayload(ctx context.Context, run *model.AgentRun, tas
 	if err != nil {
 		return nil, err
 	}
-	projects, err := r.chatProjects(ctx, conversation)
-	if err != nil {
-		return nil, err
-	}
-
-	chat := map[string]any{
-		"idConversation": conversation.IdConversation,
-		"mode":           mode,
-		"projects":       projects,
-		"headCommit":     conversation.HeadCommit,
-	}
-	if mode == constants.ChatModeTaskDraft && conversation.IdTaskDraftMessage != nil {
-		quoted, err := r.conversationRepo.LoadMessage(ctx, conversation.IdConversation, *conversation.IdTaskDraftMessage)
-		if err != nil {
-			return nil, err
-		}
-		if quoted != nil {
-			chat["draftFromMessage"] = map[string]any{"idMessage": quoted.IdMessage, "body": quoted.Body}
-		}
-	}
 	bundle := map[string]any{
 		"agent":            agentUser,
 		"reviewThread":     thread,
 		"historyTruncated": isTruncated,
-		"chat":             chat,
 	}
 	payload := map[string]any{
 		"idTask":        task.IdTask,
@@ -84,39 +62,19 @@ func (r *ChatRun) buildChatPayload(ctx context.Context, run *model.AgentRun, tas
 		"contextBundle": bundle,
 		"runToken":      runToken,
 	}
-	if err := r.addChatConfig(ctx, payload, run, task, conversation); err != nil {
+	if err := r.addTurnConfig(ctx, payload, run, task, conversation); err != nil {
 		return nil, err
 	}
-	if conversation.IdProject == nil {
-		return payload, nil
+	turn := &conversationPayload{run: run, task: task, conversation: conversation, messages: messages, payload: payload, bundle: bundle}
+	if err := r.rules.addContext(ctx, turn); err != nil {
+		return nil, err
 	}
-	project, err := r.projectRepo.LoadProject(ctx, *conversation.IdProject)
-	if err != nil {
-		return nil, fmt.Errorf("loading project: %w", err)
-	}
-	bundle["project"] = project
-	repo, err := r.agentRunGitRepo(ctx, run)
-	if errors.Is(err, ErrProjectHasNoGitIntegration) {
-		return payload, nil
-	}
-	if err != nil {
-		return nil, fmt.Errorf("resolving the chat repo: %w", err)
-	}
-	payload["repo"] = repo
 	return payload, nil
 }
 
-// chatProject is a project the turn may read; IsMain marks the one whose
-// repository the agent sees.
-type chatProject struct {
-	IdProject int64  `json:"idProject"`
-	Name      string `json:"name"`
-	IsMain    bool   `json:"isMain"`
-}
-
-// addChatConfig adds the model and the effort of the conversation as they are now, or their defaults, and
+// addTurnConfig adds the model and the effort of the conversation as they are now, or their defaults, and
 // records them on the task. A model the gateway no longer offers is replaced by the default one.
-func (r *ChatRun) addChatConfig(ctx context.Context, payload map[string]any, run *model.AgentRun, task *model.AgentTask, conversation *model.AgentConversation) error {
+func (r *conversationRun) addTurnConfig(ctx context.Context, payload map[string]any, run *model.AgentRun, task *model.AgentTask, conversation *model.AgentConversation) error {
 	gateway, err := r.agentGwRepo.LoadByAgentUser(ctx, run.IdUserAgent)
 	if err != nil {
 		return fmt.Errorf("loading gateway: %w", err)
@@ -154,27 +112,6 @@ func (r *ChatRun) addChatConfig(ctx context.Context, payload map[string]any, run
 	}
 	task.Model, task.Effort = usedModel, effort
 	return nil
-}
-
-// chatProjects lists the projects the turn may read, recomputed now.
-func (r *ChatRun) chatProjects(ctx context.Context, conversation *model.AgentConversation) ([]chatProject, error) {
-	idsProject, err := r.conversations.LoadReadableProjects(ctx, conversation)
-	if err != nil {
-		return nil, err
-	}
-	projects := make([]chatProject, 0, len(idsProject))
-	for _, idProject := range idsProject {
-		project, err := r.projectRepo.LoadProject(ctx, idProject)
-		if err != nil {
-			return nil, fmt.Errorf("loading project %d: %w", idProject, err)
-		}
-		projects = append(projects, chatProject{
-			IdProject: idProject,
-			Name:      project.Name,
-			IsMain:    conversation.IdProject != nil && *conversation.IdProject == idProject,
-		})
-	}
-	return projects, nil
 }
 
 // chatThread keeps the newest messages whose JSON fits in maxBytes, oldest first, and reports
