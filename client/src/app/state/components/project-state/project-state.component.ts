@@ -121,8 +121,7 @@ export class ProjectStateComponent implements OnInit, OnDestroy {
                 if (!savedState) {
                     return;
                 }
-                this.replaceState(savedState);
-                this.stateStore.load();
+                this.onSavedState(state.idState, savedState);
             });
     }
 
@@ -200,17 +199,7 @@ export class ProjectStateComponent implements OnInit, OnDestroy {
                 this.isDeleteDialogVisible.set(false);
                 this.removeState(target);
                 this.stateStore.load();
-                // refresh the local default so a later save doesn't PATCH the stale id back
-                if (this.project().idStateDefault === target.idState) {
-                    this.defaultMigrated.emit({
-                        ...this.project(),
-                        idStateDefault: choice.migrateTo
-                    });
-                    this.form.patchValue(
-                        { idStateDefault: choice.migrateTo },
-                        { emitEvent: false }
-                    );
-                }
+                this.migrateDefault(target.idState, choice.migrateTo);
             },
             error: () => this.isDeleting.set(false) // dialog stays open, toast comes from ErrorInterceptor
         });
@@ -224,7 +213,9 @@ export class ProjectStateComponent implements OnInit, OnDestroy {
         this.states.set(reordered);
         const moved = reordered[evt.currentIndex];
         moved.orderRank = evt.currentIndex + 1;
-        this.stateApi.update$(moved).subscribe();
+        this.stateApi
+            .update$(moved)
+            .subscribe(savedState => this.onSavedState(moved.idState, savedState));
     }
 
     // Snapshot cell widths on pointerdown so the detached drag-preview <tr> keeps
@@ -259,16 +250,22 @@ export class ProjectStateComponent implements OnInit, OnDestroy {
         return '';
     }
 
-    private replaceState(state: IssueState): void {
-        this.states.update(states => {
-            const idx = states.findIndex(s => s.idState === state.idState);
-            if (idx !== -1) {
-                const updated = [...states];
-                updated[idx] = state;
-                return updated;
-            }
-            return states;
-        });
+    /** Saving a state shared by projects gives the project its own copy with a new id. */
+    private onSavedState(idOriginal: number, saved: IssueState): void {
+        this.states.update(states => states.map(s => (s.idState === idOriginal ? saved : s)));
+        this.stateStore.load();
+        if (saved.idState !== idOriginal) {
+            this.migrateDefault(idOriginal, saved.idState);
+        }
+    }
+
+    /** Refreshes the local default, so a later save does not send the stale id back. */
+    private migrateDefault(idOld: number, idNew: number | null): void {
+        if (this.project().idStateDefault !== idOld) {
+            return;
+        }
+        this.defaultMigrated.emit({ ...this.project(), idStateDefault: idNew });
+        this.form.patchValue({ idStateDefault: idNew }, { emitEvent: false });
     }
 
     private removeState(state: IssueState): void {

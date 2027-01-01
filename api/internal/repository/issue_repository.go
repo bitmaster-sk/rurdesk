@@ -523,8 +523,10 @@ func (r *IssueRepository) attachCustomFields(ctx context.Context, issues []*mode
 func (r *IssueRepository) InsertIssue(ctx context.Context, issue *model.Issue) (*model.Issue, error) {
 	db := extctx.GetDb(ctx, r.pool)
 	err := db.QueryRow(ctx, `
-		INSERT INTO issues.issue (id_project, id_state, title, description, create_by, update_by, assigned_to, id_severity, estimated, scheduled_at, idempotency_key, points, id_issue_type)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
+		INSERT INTO issues.issue (id_project, id_state, title, description, create_by, update_by, assigned_to, id_severity, estimated, scheduled_at, idempotency_key, points, id_issue_type, started_at, closed_at)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13,
+			(SELECT now() at time zone 'utc' FROM issues.state WHERE id_state = $2 AND NOT start AND NOT final),
+			(SELECT now() at time zone 'utc' FROM issues.state WHERE id_state = $2 AND final))
 		RETURNING id_issue, id_issue_public, create_at, update_at
 	`,
 		issue.IdProject, issue.IdState, issue.Title, issue.Description,
@@ -565,8 +567,11 @@ func (r *IssueRepository) FindByIdempotencyKey(ctx context.Context, idUser int64
 }
 
 func (r *IssueRepository) UpdateIssue(ctx context.Context, issue *model.Issue) (*model.Issue, error) {
-	db := extctx.GetDb(ctx, r.pool)
-	err := db.QueryRow(ctx, `
+	err := extctx.JoinTx(ctx, r.pool, func(ctx context.Context) error {
+		if err := r.updateIssuesStateTimes(ctx, []int64{issue.IdIssue}, []*int64{issue.IdState}); err != nil {
+			return err
+		}
+		return extctx.GetDb(ctx, r.pool).QueryRow(ctx, `
 		UPDATE issues.issue SET
 			id_state          = $1,
 			title             = $2,
@@ -588,11 +593,12 @@ func (r *IssueRepository) UpdateIssue(ctx context.Context, issue *model.Issue) (
 		WHERE id_issue = $13
 		RETURNING update_at
 	`,
-		issue.IdState, issue.Title, issue.Description, issue.UpdateBy,
-		issue.AssignedTo, issue.IdSeverity, issue.Estimated, issue.ScheduledAt,
-		issue.IdGitIntegration, issue.MrId, issue.Points, issue.IdIssueType,
-		issue.IdIssue,
-	).Scan(&issue.UpdateAt)
+			issue.IdState, issue.Title, issue.Description, issue.UpdateBy,
+			issue.AssignedTo, issue.IdSeverity, issue.Estimated, issue.ScheduledAt,
+			issue.IdGitIntegration, issue.MrId, issue.Points, issue.IdIssueType,
+			issue.IdIssue,
+		).Scan(&issue.UpdateAt)
+	})
 	if err != nil {
 		return nil, fmt.Errorf("updating issue %d: %w", issue.IdIssue, err)
 	}
@@ -640,15 +646,78 @@ func (r *IssueRepository) SetGanttRank(ctx context.Context, idIssue int64, rank 
 }
 
 func (r *IssueRepository) UpdateIssueState(ctx context.Context, idIssue int64, idState int64) error {
-	db := extctx.GetDb(ctx, r.pool)
-	_, err := db.Exec(ctx,
-		`UPDATE issues.issue SET id_state = $1, update_at = now() at time zone 'utc' WHERE id_issue = $2`,
-		idState, idIssue,
-	)
+	err := extctx.JoinTx(ctx, r.pool, func(ctx context.Context) error {
+		if err := r.updateIssuesStateTimes(ctx, []int64{idIssue}, []*int64{&idState}); err != nil {
+			return err
+		}
+		_, err := extctx.GetDb(ctx, r.pool).Exec(ctx,
+			`UPDATE issues.issue SET id_state = $1, update_at = now() at time zone 'utc' WHERE id_issue = $2`,
+			idState, idIssue,
+		)
+		return err
+	})
 	if err != nil {
 		return fmt.Errorf("updating issue %d state: %w", idIssue, err)
 	}
 	r.agentRunsChanged(ctx, AgentRunChange{IdsIssue: []int64{idIssue}})
+	return nil
+}
+
+// ReassignIssuesState moves every issue of the project from one state to another, or to none.
+func (r *IssueRepository) ReassignIssuesState(ctx context.Context, idProject, oldIdState int64, newIdState *int64) error {
+	var idsIssue []int64
+	err := extctx.JoinTx(ctx, r.pool, func(ctx context.Context) error {
+		db := extctx.GetDb(ctx, r.pool)
+		rows, err := db.Query(ctx, `
+			SELECT id_issue FROM issues.issue WHERE id_project = $1 AND id_state = $2 ORDER BY id_issue FOR UPDATE
+		`, idProject, oldIdState)
+		if err != nil {
+			return err
+		}
+		idsIssue, err = pgx.CollectRows(rows, pgx.RowTo[int64])
+		if err != nil {
+			return err
+		}
+		idsState := make([]*int64, len(idsIssue))
+		for i := range idsState {
+			idsState[i] = newIdState
+		}
+		if err := r.updateIssuesStateTimes(ctx, idsIssue, idsState); err != nil {
+			return err
+		}
+		_, err = db.Exec(ctx, `UPDATE issues.issue SET id_state = $2 WHERE id_issue = ANY($1)`, idsIssue, newIdState)
+		return err
+	})
+	if err != nil {
+		return fmt.Errorf("reassigning issues state: %w", err)
+	}
+	r.agentRunsChanged(ctx, AgentRunChange{IdsIssue: idsIssue})
+	return nil
+}
+
+// updateIssuesStateTimes sets when the issues were started and closed by the states they move to, idsState[i]
+// for idsIssue[i]. Call it in the same transaction before every write of id_state, as it compares both states.
+func (r *IssueRepository) updateIssuesStateTimes(ctx context.Context, idsIssue []int64, idsState []*int64) error {
+	_, err := extctx.GetDb(ctx, r.pool).Exec(ctx, `
+		UPDATE issues.issue iss SET
+			started_at = CASE
+				WHEN NOT new_state.start AND NOT new_state.final AND NOT EXISTS (
+					SELECT 1 FROM issues.state old_state
+					WHERE old_state.id_state = iss.id_state AND NOT old_state.start AND NOT old_state.final
+				) THEN COALESCE(iss.started_at, now() at time zone 'utc')
+				ELSE iss.started_at END,
+			closed_at = CASE
+				WHEN new_state.final IS NOT TRUE THEN NULL
+				WHEN EXISTS (SELECT 1 FROM issues.state old_state WHERE old_state.id_state = iss.id_state AND old_state.final)
+				THEN iss.closed_at
+				ELSE now() at time zone 'utc' END
+		FROM unnest($1::bigint[], $2::bigint[]) AS moved(id_issue, id_state)
+		LEFT JOIN issues.state new_state ON new_state.id_state = moved.id_state
+		WHERE iss.id_issue = moved.id_issue AND iss.id_state IS DISTINCT FROM moved.id_state
+	`, idsIssue, idsState)
+	if err != nil {
+		return fmt.Errorf("updating state times of issues: %w", err)
+	}
 	return nil
 }
 
@@ -790,24 +859,13 @@ func (r *IssueRepository) LoadIssuesByIds(ctx context.Context, f *model.LoadIssu
 // BulkInsertIssues inserts each issue and populates its generated fields via RETURNING.
 // Must be called inside a transaction.
 func (r *IssueRepository) BulkInsertIssues(ctx context.Context, issues []model.Issue) ([]model.Issue, error) {
-	db := extctx.GetDb(ctx, r.pool)
 	result := make([]model.Issue, len(issues))
-	for i, iss := range issues {
-		row := db.QueryRow(ctx, `
-			INSERT INTO issues.issue
-				(id_project, id_state, title, description, create_by, update_by, assigned_to, id_severity, estimated, scheduled_at, id_issue_type)
-			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
-			RETURNING id_issue, id_issue_public, create_at, update_at
-		`,
-			iss.IdProject, iss.IdState, iss.Title, iss.Description,
-			iss.CreateBy, iss.UpdateBy, iss.AssignedTo, iss.IdSeverity,
-			iss.Estimated, iss.ScheduledAt, iss.IdIssueType,
-		)
-		inserted := iss
-		if err := row.Scan(&inserted.IdIssue, &inserted.IdIssuePublic, &inserted.CreateAt, &inserted.UpdateAt); err != nil {
+	for i, issue := range issues {
+		inserted, err := r.InsertIssue(ctx, &issue)
+		if err != nil {
 			return nil, fmt.Errorf("bulk inserting issue: %w", err)
 		}
-		result[i] = inserted
+		result[i] = *inserted
 	}
 	return result, nil
 }
@@ -891,6 +949,9 @@ func (r *IssueRepository) BulkUpdateIssues(
 		assignedToValues = append(assignedToValues, entry.IdUserAssigned.PtrOrElse(issue.AssignedTo))
 	}
 
+	if err := r.updateIssuesStateTimes(ctx, idIssues, stateValues); err != nil {
+		return nil, err
+	}
 	_, err = db.Exec(ctx, `
 		UPDATE issues.issue AS iss SET
 			estimated    = batch.estimated,

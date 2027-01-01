@@ -6,6 +6,8 @@ const HEIGHT = 260;
 const MAX_HEIGHT = 900;
 const ROW_HEIGHT = 28;
 const AXIS_HEIGHT = 60;
+const HOUR = 3600;
+const DAY = 24 * HOUR;
 
 export abstract class ReportChartConverter {
     public static toConfig(body: ReportChartBody): ChartConfiguration {
@@ -35,9 +37,12 @@ export abstract class ReportChartConverter {
         return body.type === 'bar' && !body.isTime;
     }
 
-    /** Durations are drawn in hours. */
+    /** Work is drawn in hours, calendar time in days. */
     private static unitOf({ measure }: ReportChartBody): number {
-        return measure.field === 'estimated' || measure.field === 'tracked' ? 3600 : 1;
+        if (ReportViewConverter.isCalendar(measure)) {
+            return DAY;
+        }
+        return ReportViewConverter.isWork(measure) ? HOUR : 1;
     }
 
     private static dataset(body: ReportChartBody, series: ReportSeries): ChartDataset {
@@ -97,7 +102,10 @@ export abstract class ReportChartConverter {
             ticks:
                 unit === 1
                     ? { precision: body.measure.op === 'count' ? 0 : undefined }
-                    : { callback: (value: string | number) => `${value}h` }
+                    : {
+                          callback: (value: string | number) =>
+                              `${value}${unit === DAY ? 'd' : 'h'}`
+                      }
         };
         return {
             responsive: true,

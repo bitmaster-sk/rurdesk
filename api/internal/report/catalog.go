@@ -38,6 +38,7 @@ var conditionFields = []conditionField{
 	{field: constants.ReportFieldIsOpen, key: "isOpen", kind: kindFlag},
 	{field: constants.ReportFieldCreatedAt, key: "createdAt", kind: kindPeriod, control: "dateRange"},
 	{field: constants.ReportFieldUpdatedAt, key: "updatedAt", kind: kindPeriod, control: "dateRange"},
+	{field: constants.ReportFieldClosedAt, key: "closedAt", kind: kindPeriod, control: "dateRange"},
 	{field: constants.ReportFieldStartAt, key: "startAt", kind: kindPeriod, control: "dateRange", isTrackOnly: true},
 }
 
@@ -52,7 +53,7 @@ var groupFields = map[string][]string{
 		constants.ReportFieldProject, constants.ReportFieldState, constants.ReportFieldSeverity,
 		constants.ReportFieldIssueType, constants.ReportFieldAssignee, constants.ReportFieldAuthor,
 		constants.ReportFieldTag, constants.ReportFieldSprint, constants.ReportFieldIsOpen,
-		constants.ReportFieldCreatedAt, constants.ReportFieldUpdatedAt,
+		constants.ReportFieldCreatedAt, constants.ReportFieldUpdatedAt, constants.ReportFieldClosedAt,
 	},
 	constants.ReportEntityTrack: {
 		constants.ReportFieldProject, constants.ReportFieldUser, constants.ReportFieldIssue, constants.ReportFieldStartAt,
@@ -68,6 +69,12 @@ var entityMeasures = map[string][]model.ReportCatalogMeasure{
 		{Op: constants.ReportOpAvg, Field: constants.ReportMeasureTracked, Unit: "seconds"},
 		{Op: constants.ReportOpSum, Field: constants.ReportMeasurePoints, Unit: "points"},
 		{Op: constants.ReportOpAvg, Field: constants.ReportMeasurePoints, Unit: "points"},
+		{Op: constants.ReportOpAvg, Field: constants.ReportMeasureLeadTime, Unit: "seconds"},
+		{Op: constants.ReportOpMedian, Field: constants.ReportMeasureLeadTime, Unit: "seconds"},
+		{Op: constants.ReportOpP85, Field: constants.ReportMeasureLeadTime, Unit: "seconds"},
+		{Op: constants.ReportOpAvg, Field: constants.ReportMeasureCycleTime, Unit: "seconds"},
+		{Op: constants.ReportOpMedian, Field: constants.ReportMeasureCycleTime, Unit: "seconds"},
+		{Op: constants.ReportOpP85, Field: constants.ReportMeasureCycleTime, Unit: "seconds"},
 	},
 	constants.ReportEntityTrack: {
 		{Op: constants.ReportOpCount},
@@ -94,8 +101,12 @@ var (
 	blockWidths    = []int{3, 4, 6, 8, 12}
 )
 
+var timeFields = []string{
+	constants.ReportFieldCreatedAt, constants.ReportFieldUpdatedAt, constants.ReportFieldClosedAt, constants.ReportFieldStartAt,
+}
+
 func isTimeField(field string) bool {
-	return field == constants.ReportFieldCreatedAt || field == constants.ReportFieldUpdatedAt || field == constants.ReportFieldStartAt
+	return slices.Contains(timeFields, field)
 }
 
 func conditionByKey(entity, key string) (conditionField, bool) {

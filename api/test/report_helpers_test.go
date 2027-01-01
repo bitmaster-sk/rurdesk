@@ -34,6 +34,8 @@ type seedIssue struct {
 	idsTag     []int64
 	createdAt  string
 	updatedAt  string
+	startedAt  string // empty when the task has no such time
+	closedAt   string
 	estimated  int64
 	tracked    int64
 	points     *int
@@ -106,12 +108,13 @@ func (s *reportSeed) issue(i seedIssue) int64 {
 	}
 	id := s.insert(`
 		INSERT INTO issues.issue (id_project, title, description, id_state, id_severity, id_issue_type, assigned_to, create_by, update_by,
-			id_sprint, create_at, update_at, estimated, tracked, points, is_summary)
+			id_sprint, create_at, update_at, estimated, tracked, points, is_summary, started_at, closed_at)
 		VALUES ($1, $2, '', NULLIF($3::bigint, 0), NULLIF($4::bigint, 0), NULLIF($5::bigint, 0), NULLIF($6::bigint, 0), $7, $7,
-			NULLIF($8::bigint, 0), COALESCE(NULLIF($9::text, '')::timestamp, now() AT TIME ZONE 'utc'), COALESCE(NULLIF($10::text, '')::timestamp, now() AT TIME ZONE 'utc'), $11, $12, $13, $14)
+			NULLIF($8::bigint, 0), COALESCE(NULLIF($9::text, '')::timestamp, now() AT TIME ZONE 'utc'), COALESCE(NULLIF($10::text, '')::timestamp, now() AT TIME ZONE 'utc'), $11, $12, $13, $14,
+			NULLIF($15::text, '')::timestamp, NULLIF($16::text, '')::timestamp)
 		RETURNING id_issue`,
 		i.idProject, i.title, i.idState, i.idSeverity, i.idType, i.idAssignee, i.idAuthor,
-		i.idSprint, i.createdAt, i.updatedAt, i.estimated, i.tracked, i.points, i.isSummary)
+		i.idSprint, i.createdAt, i.updatedAt, i.estimated, i.tracked, i.points, i.isSummary, i.startedAt, i.closedAt)
 	for _, idTag := range i.idsTag {
 		s.exec(`INSERT INTO issues.issue_tag (id_issue, id_tag) VALUES ($1, $2)`, id, idTag)
 	}

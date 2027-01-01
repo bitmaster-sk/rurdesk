@@ -2681,6 +2681,7 @@
             "isOpen": "Open or closed",
             "createdAt": "Created",
             "updatedAt": "Updated",
+            "closedAt": "Closed",
             "user": "Person",
             "issue": "Task",
             "startAt": "Tracked on"
@@ -2693,7 +2694,13 @@
             "sum_tracked": "Tracked time",
             "avg_tracked": "Average tracked time",
             "sum_points": "Points",
-            "avg_points": "Average points"
+            "avg_points": "Average points",
+            "avg_leadTime": "Average lead time",
+            "median_leadTime": "Median lead time",
+            "p85_leadTime": "Lead time of 85% of tasks",
+            "avg_cycleTime": "Average cycle time",
+            "median_cycleTime": "Median cycle time",
+            "p85_cycleTime": "Cycle time of 85% of tasks"
         },
         "VALUE": {
             "NONE": "No value",
@@ -2719,6 +2726,7 @@
             "NO_DATA": "No data",
             "TRUNCATED": "Some groups are not shown. Narrow the report down to see them.",
             "WITHOUT_TIME": "Without a date: {{value}}",
+            "COVERAGE": "{{counted}} of {{total}} closed tasks counted",
             "UNKNOWN_VALUES": "These values no longer exist: {{names}}",
             "UNKNOWN_TYPE": "This version cannot show this block.",
             "ERROR": {

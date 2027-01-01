@@ -18,6 +18,7 @@ var issueFilterColumns = map[string]string{
 	constants.IssueFieldSprint:      "iss.id_sprint",
 	constants.IssueFieldCreatedAt:   "iss.create_at",
 	constants.IssueFieldUpdatedAt:   "iss.update_at",
+	constants.IssueFieldClosedAt:    "iss.closed_at",
 	constants.IssueFieldScheduledAt: "iss.scheduled_at",
 }
 
@@ -60,6 +61,10 @@ func (b *issueFilterBuilder) writeFilter(f *model.LoadIssuesFilter) error {
 			return fmt.Errorf("no SQL for task field %q", period.Field)
 		}
 		b.writePeriod(column, period)
+		// The time of closing stays on a task whose state is no longer final.
+		if period.Field == constants.IssueFieldClosedAt {
+			b.writef("AND %s ", issueFinalCondition)
+		}
 	}
 	if f.IsFinal != nil {
 		if *f.IsFinal {

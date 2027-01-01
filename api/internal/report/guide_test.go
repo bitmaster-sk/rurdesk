@@ -10,7 +10,7 @@ import (
 
 func TestGuide_EveryExampleIsAValidDraft(t *testing.T) {
 	examples := regexp.MustCompile("(?s)```json\n(.*?)```").FindAllStringSubmatch(Guide(), -1)
-	require.Len(t, examples, 3)
+	require.Len(t, examples, 4)
 	for _, example := range examples {
 		_, err := CheckDraft(json.RawMessage(example[1]))
 		require.NoError(t, err, example[1])

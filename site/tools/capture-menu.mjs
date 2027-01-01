@@ -1913,6 +1913,24 @@ const SHOTS = [
     },
 
     {
+        id: "report-cycle-time",
+        file: "report-cycle-time.png",
+        kind: "png",
+        desc: "First report of the project (needs one about closed tasks and their cycle time)",
+        run: async (page) => {
+            await gotoApp(page, `${BASE}/project/${PROJECT}/report`);
+            await page.getByTestId("report-open").first().click();
+            await page
+                .getByTestId("report-block")
+                .locator("canvas")
+                .first()
+                .waitFor({ timeout: 15000 });
+            await settle(page);
+            await shoot(page, "report-cycle-time.png");
+        },
+    },
+
+    {
         id: "report-agent",
         file: "report-agent.png",
         kind: "png",

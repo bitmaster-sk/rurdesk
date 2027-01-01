@@ -160,6 +160,104 @@ describe('ProjectSeverityComponent delete flow (browser)', () => {
     });
 });
 
+describe('ProjectSeverityComponent new id after a change (browser)', () => {
+    const severity = (id: number, rank: number) => ({
+        idSeverity: id,
+        idProject: 10,
+        title: `S${id}`,
+        protected: false,
+        orderRank: rank,
+        color: '#fff'
+    });
+
+    let severityApi: { load$: any; update$: any };
+    let severityStore: { load: any };
+    let sWindow: { open: any };
+
+    function setup() {
+        severityApi = {
+            load$: vi.fn().mockReturnValue(of([severity(1, 1), severity(2, 2), severity(3, 3)])),
+            update$: vi.fn()
+        };
+        severityStore = { load: vi.fn() };
+        sWindow = { open: vi.fn() };
+        TestBed.configureTestingModule({
+            declarations: [ProjectSeverityComponent],
+            imports: [ReactiveFormsModule, TranslateModule.forRoot()],
+            providers: [
+                { provide: SeverityApi, useValue: severityApi },
+                { provide: SeverityStore, useValue: severityStore }
+            ]
+        });
+        TestBed.overrideComponent(ProjectSeverityComponent, {
+            set: { template: '', providers: [{ provide: WindowService, useValue: sWindow }] }
+        });
+        const fixture = TestBed.createComponent(ProjectSeverityComponent);
+        fixture.componentRef.setInput('project', {
+            idProject: 10,
+            name: 'P',
+            color: '#000',
+            idSeverityDefault: 2
+        });
+        fixture.detectChanges();
+        const component = fixture.componentInstance as any;
+        const migrated: Project[] = [];
+        const saved: Project[] = [];
+        component.defaultMigrated.subscribe((project: Project) => migrated.push(project));
+        component.save.subscribe((project: Project) => saved.push(project));
+        const ids = () => component.severities().map((s: any) => s.idSeverity);
+        return { component, migrated, saved, ids };
+    }
+
+    it('takes over the new id of the edited project default', () => {
+        const { component, migrated, saved, ids } = setup();
+        sWindow.open.mockReturnValue({ onClose: of(severity(9, 2)) });
+
+        component.onEditSeverity(component.severities()[1]);
+
+        expect(ids()).toEqual([1, 9, 3]);
+        expect(severityStore.load).toHaveBeenCalledTimes(1);
+        expect(migrated).toEqual([
+            { idProject: 10, name: 'P', color: '#000', idSeverityDefault: 9 }
+        ]);
+        expect(component.form.value.idSeverityDefault).toBe(9);
+        expect(saved).toEqual([]);
+    });
+
+    it('takes over the new id of the moved project default', () => {
+        const { component, migrated, saved, ids } = setup();
+        severityApi.update$.mockReturnValue(of(severity(9, 3)));
+
+        component.onReorder({ previousIndex: 1, currentIndex: 2 });
+
+        expect(ids()).toEqual([1, 3, 9]);
+        expect(severityStore.load).toHaveBeenCalledTimes(1);
+        expect(migrated.map(project => project.idSeverityDefault)).toEqual([9]);
+        expect(component.form.value.idSeverityDefault).toBe(9);
+        expect(saved).toEqual([]);
+    });
+
+    it('leaves the project default alone when another severity gets a new id', () => {
+        const { component, migrated, ids } = setup();
+        sWindow.open.mockReturnValue({ onClose: of(severity(9, 1)) });
+
+        component.onEditSeverity(component.severities()[0]);
+
+        expect(ids()).toEqual([9, 2, 3]);
+        expect(migrated).toEqual([]);
+        expect(component.form.value.idSeverityDefault).toBe(2);
+    });
+
+    it('leaves the project default alone when its id stays', () => {
+        const { component, migrated } = setup();
+        sWindow.open.mockReturnValue({ onClose: of(severity(2, 2)) });
+
+        component.onEditSeverity(component.severities()[1]);
+
+        expect(migrated).toEqual([]);
+    });
+});
+
 describe('ProjectSeverityComponent layout (browser)', () => {
     const LONG =
         'Waiting for the customer and for an_unbreakable_identifier_of_the_external_system';

@@ -4,8 +4,10 @@ import (
 	"fmt"
 	"math"
 	"math/rand/v2"
+	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/bitmaster-sk/rurdesk/api/internal/injector"
 	"github.com/bitmaster-sk/rurdesk/api/internal/model"
@@ -27,7 +29,7 @@ func label(name string) []string {
 }
 
 func expectedCells(rows []expectedRow, measure model.ReportCatalogMeasure, fields []string) map[string]float64 {
-	sums, counts := map[string]float64{}, map[string]float64{}
+	sums, counts, values := map[string]float64{}, map[string]float64{}, map[string][]float64{}
 	for _, row := range rows {
 		if row.skipped[measure.Op+" "+measure.Field] {
 			continue
@@ -48,6 +50,7 @@ func expectedCells(rows []expectedRow, measure model.ReportCatalogMeasure, field
 		for _, key := range combinations {
 			counts[key]++
 			sums[key] += row.numbers[measure.Field]
+			values[key] = append(values[key], row.numbers[measure.Field])
 		}
 	}
 	switch measure.Op {
@@ -57,8 +60,21 @@ func expectedCells(rows []expectedRow, measure model.ReportCatalogMeasure, field
 		for key := range sums {
 			sums[key] /= counts[key]
 		}
+	case "median", "p85":
+		for key := range sums {
+			sums[key] = percentile(values[key], map[string]float64{"median": 0.5, "p85": 0.85}[measure.Op])
+		}
 	}
 	return sums
+}
+
+// percentile interpolates between the two nearest values.
+func percentile(values []float64, fraction float64) float64 {
+	sorted := slices.Sorted(slices.Values(values))
+	position := fraction * float64(len(sorted)-1)
+	below := int(position)
+	above := min(below+1, len(sorted)-1)
+	return sorted[below] + (sorted[above]-sorted[below])*(position-float64(below))
 }
 
 func TestReportQuery_EveryCombinationOfTheCatalog(t *testing.T) {
@@ -142,6 +158,28 @@ func TestReportQuery_EveryCombinationOfTheCatalog(t *testing.T) {
 		} else {
 			row.skipped["avg points"] = true
 		}
+		// A time of closing may be missing, or stay on a task whose state is not final.
+		closed, started := time.Time{}, time.Time{}
+		if random.IntN(4) > 0 {
+			closed = time.Date(2026, time.Month(6+random.IntN(3)), 1+random.IntN(28), random.IntN(24), 0, 0, 0, time.UTC)
+			seed.closedAt = closed.Format(time.DateTime)
+		}
+		if random.IntN(4) > 0 {
+			started = time.Date(2026, 5, 16+random.IntN(10), random.IntN(24), 0, 0, 0, time.UTC)
+			seed.startedAt = started.Format(time.DateTime)
+		}
+		isClosed := state.name == "Rx done" && !closed.IsZero()
+		if isClosed {
+			created, err := time.Parse("2006-01-02 15:04", seed.createdAt)
+			require.NoError(t, err)
+			row.labels["closedAt"] = monthLabel(seed.closedAt)
+			row.numbers["leadTime"] = closed.Sub(created).Seconds()
+			row.numbers["cycleTime"] = closed.Sub(started).Seconds()
+		}
+		for _, op := range []string{"avg", "median", "p85"} {
+			row.skipped[op+" leadTime"] = !isClosed
+			row.skipped[op+" cycleTime"] = !isClosed || started.IsZero()
+		}
 		idIssue := s.issue(seed)
 		rows["issue"] = append(rows["issue"], row)
 
@@ -213,5 +251,5 @@ func TestReportQuery_EveryCombinationOfTheCatalog(t *testing.T) {
 			}
 		}
 	}
-	require.Equal(t, 747, compared, "every measure alone, by each field and by each pair of fields")
+	require.Equal(t, 1489, compared, "every measure alone, by each field and by each pair of fields")
 }

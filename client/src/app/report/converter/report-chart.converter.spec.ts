@@ -62,6 +62,18 @@ describe('ReportChartConverter', () => {
         expect(label({ datasetIndex: 0, dataIndex: 0 })).toBe('Tracked time: 1h 30m');
     });
 
+    it('draws the time from start to close in days', () => {
+        const over = {
+            measure: { kind: 'measure', op: 'median', field: 'cycleTime' } as const,
+            series: [{ label: 'Median cycle time', values: [129_600], colors: ['#1'] }]
+        };
+        const ticks = options({ ...over, isTime: true }).scales?.['y']?.ticks as unknown as {
+            callback: (value: number) => string;
+        };
+        expect(ReportChartConverter.toConfig(body(over)).data.datasets[0].data).toEqual([1.5]);
+        expect(ticks.callback(1.5)).toBe('1.5d');
+    });
+
     it('writes the value next to the label of a slice', () => {
         const config = ReportChartConverter.toConfig(body({ type: 'pie' }));
         expect(config.data.labels).toEqual(['New (3)', 'Done (2)']);

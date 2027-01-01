@@ -1,7 +1,9 @@
 package test
 
 import (
+	"context"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"strconv"
 	"testing"
@@ -189,4 +191,103 @@ func TestEditProtectedSeverity_MigratesIssues(t *testing.T) {
 	issue := loadIssue(t, app, token, idProject, idIssuePublic)
 	require.NotNil(t, issue.IdSeverity)
 	require.Equal(t, forked.IdSeverity, *issue.IdSeverity, "issue must follow the severity fork")
+}
+
+func editState(t *testing.T, app *issue.Application, token string, req model.EditStateReq) model.State {
+	t.Helper()
+	body, err := json.Marshal(req)
+	require.NoError(t, err)
+	res := Request(t, app, "PATCH", "/api/private/state/"+itoa(req.IdState), string(body), token)
+	require.Equal(t, http.StatusOK, res.StatusCode)
+	var state model.State
+	require.NoError(t, json.NewDecoder(res.Body).Decode(&state))
+	return state
+}
+
+func editSeverity(t *testing.T, app *issue.Application, token string, req model.EditSeverityReq) model.Severity {
+	t.Helper()
+	body, err := json.Marshal(req)
+	require.NoError(t, err)
+	res := Request(t, app, "PATCH", "/api/private/severity/"+itoa(req.IdSeverity), string(body), token)
+	require.Equal(t, http.StatusOK, res.StatusCode)
+	var severity model.Severity
+	require.NoError(t, json.NewDecoder(res.Body).Decode(&severity))
+	return severity
+}
+
+func loadProjectDefault(t *testing.T, app *issue.Application, idProject int64, column string) int64 {
+	t.Helper()
+	var idDefault int64
+	require.NoError(t, app.Pool.QueryRow(context.Background(),
+		`SELECT `+column+` FROM projects.project WHERE id_project = $1`, idProject).Scan(&idDefault))
+	return idDefault
+}
+
+func loadMappedEventState(t *testing.T, app *issue.Application, idProject int64) int64 {
+	t.Helper()
+	var idState int64
+	require.NoError(t, app.Pool.QueryRow(context.Background(),
+		`SELECT id_state FROM projects.workflow_event_state_map WHERE id_project = $1 AND event = 'queued'`,
+		idProject).Scan(&idState))
+	return idState
+}
+
+func TestEditProtectedState_MovesProjectDefaultAndAgentMapping(t *testing.T) {
+	app := Setup(t)
+	token := Token(t, app)
+	idProject := createProject(t, app, token, "state-edit-references")
+	idOtherProject := createProject(t, app, token, "state-edit-references-other")
+	orig := loadProjectStates(t, app, token, idProject)[1]
+	require.True(t, orig.Protected)
+	for _, id := range []int64{idProject, idOtherProject} {
+		res := Request(t, app, "PATCH", "/api/private/project",
+			fmt.Sprintf(`{"idProject":%d,"name":"state-edit-references","idStateDefault":%d}`, id, orig.IdState), token)
+		require.Equal(t, http.StatusOK, res.StatusCode)
+		res = Request(t, app, "PUT", fmt.Sprintf("/api/private/project/%d/workflow-event-state-map", id),
+			fmt.Sprintf(`{"mappings":[{"event":"queued","idState":%d}]}`, orig.IdState), token)
+		require.Equal(t, http.StatusOK, res.StatusCode)
+	}
+
+	edited := editState(t, app, token, model.EditStateReq{
+		IdState: orig.IdState, IdProject: idProject, Name: "Renamed", Start: true, Final: orig.Final, OrderRank: 3,
+	})
+
+	require.NotEqual(t, orig.IdState, edited.IdState)
+	require.Equal(t, edited.IdState, loadProjectDefault(t, app, idProject, "id_state_default"))
+	require.Equal(t, edited.IdState, loadMappedEventState(t, app, idProject))
+	require.Equal(t, orig.IdState, loadProjectDefault(t, app, idOtherProject, "id_state_default"))
+	require.Equal(t, orig.IdState, loadMappedEventState(t, app, idOtherProject))
+
+	stored := loadProjectStates(t, app, token, idProject)[2]
+	require.Equal(t, edited.IdState, stored.IdState)
+	require.Equal(t, "Renamed", stored.Name)
+	require.True(t, stored.Start)
+	require.False(t, stored.Protected)
+}
+
+func TestEditProtectedSeverity_MovesProjectDefault(t *testing.T) {
+	app := Setup(t)
+	token := Token(t, app)
+	idProject := createProject(t, app, token, "severity-edit-default")
+	idOtherProject := createProject(t, app, token, "severity-edit-default-other")
+	orig := loadProjectSeverities(t, app, token, idProject)[1]
+	require.True(t, orig.Protected)
+	for _, id := range []int64{idProject, idOtherProject} {
+		res := Request(t, app, "PATCH", "/api/private/project",
+			fmt.Sprintf(`{"idProject":%d,"name":"severity-edit-default","idSeverityDefault":%d}`, id, orig.IdSeverity), token)
+		require.Equal(t, http.StatusOK, res.StatusCode)
+	}
+
+	edited := editSeverity(t, app, token, model.EditSeverityReq{
+		IdSeverity: orig.IdSeverity, IdProject: idProject, Title: "Renamed", Color: "#010203", OrderRank: 3,
+	})
+
+	require.NotEqual(t, orig.IdSeverity, edited.IdSeverity)
+	require.Equal(t, edited.IdSeverity, loadProjectDefault(t, app, idProject, "id_severity_default"))
+	require.Equal(t, orig.IdSeverity, loadProjectDefault(t, app, idOtherProject, "id_severity_default"))
+
+	stored := loadProjectSeverities(t, app, token, idProject)[2]
+	require.Equal(t, edited.IdSeverity, stored.IdSeverity)
+	require.Equal(t, "Renamed", stored.Title)
+	require.Equal(t, "#010203", stored.Color)
 }

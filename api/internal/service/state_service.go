@@ -6,6 +6,7 @@ import (
 
 	"github.com/bitmaster-sk/rurdesk/api/internal/errs"
 	"github.com/bitmaster-sk/rurdesk/api/internal/extctx"
+	"github.com/bitmaster-sk/rurdesk/api/internal/model"
 	"github.com/bitmaster-sk/rurdesk/api/internal/repository"
 
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -14,10 +15,67 @@ import (
 type StateService struct {
 	pool      *pgxpool.Pool
 	stateRepo *repository.StateRepository
+	issueRepo *repository.IssueRepository
 }
 
-func NewStateService(pool *pgxpool.Pool, stateRepo *repository.StateRepository) *StateService {
-	return &StateService{pool: pool, stateRepo: stateRepo}
+func NewStateService(pool *pgxpool.Pool, stateRepo *repository.StateRepository, issueRepo *repository.IssueRepository) *StateService {
+	return &StateService{pool: pool, stateRepo: stateRepo, issueRepo: issueRepo}
+}
+
+// UpdateState changes a state of a project. A protected state is shared by projects, so the project
+// gets its own copy, which takes over everything in the project that referenced the shared one.
+func (s *StateService) UpdateState(ctx context.Context, req model.EditStateReq) (*model.State, error) {
+	var state *model.State
+	err := extctx.RunInTx(ctx, s.pool, func(ctx context.Context) error {
+		var err error
+		state, err = s.stateRepo.LoadState(ctx, req.IdProject, req.IdState)
+		if err != nil {
+			return err
+		}
+		if state.Protected {
+			if err := s.replaceWithCopy(ctx, state); err != nil {
+				return err
+			}
+		}
+		state.Name = req.Name
+		state.Start = req.Start
+		state.Final = req.Final
+		state.OrderRank = req.OrderRank
+		if _, err := s.stateRepo.UpdateState(ctx, state); err != nil {
+			return err
+		}
+		return s.stateRepo.UpdateProjectState(ctx, state)
+	})
+	if err != nil {
+		return nil, err
+	}
+	return state, nil
+}
+
+// replaceWithCopy swaps the shared state for a copy of it in the project and turns state into that copy.
+func (s *StateService) replaceWithCopy(ctx context.Context, state *model.State) error {
+	idShared := state.IdState
+	if err := s.stateRepo.DeleteProjectState(ctx, state); err != nil {
+		return err
+	}
+	if _, err := s.stateRepo.InsertState(ctx, state); err != nil {
+		return err
+	}
+	if err := s.stateRepo.InsertProjectState(ctx, state); err != nil {
+		return err
+	}
+	return s.repointReferences(ctx, state.IdProject, idShared, &state.IdState)
+}
+
+// repointReferences moves the project's issues, default and agent phases to another state, or to none.
+func (s *StateService) repointReferences(ctx context.Context, idProject, idState int64, target *int64) error {
+	if err := s.issueRepo.ReassignIssuesState(ctx, idProject, idState, target); err != nil {
+		return err
+	}
+	if err := s.stateRepo.RepointProjectDefaultState(ctx, idProject, idState, target); err != nil {
+		return err
+	}
+	return s.stateRepo.RepointAgentPhaseState(ctx, idProject, idState, target)
 }
 
 // DeleteWithMigration deletes a state from a project; anything still
@@ -51,13 +109,7 @@ func (s *StateService) DeleteWithMigration(ctx context.Context, idProject, idSta
 			target = migrateTo
 		}
 
-		if err := s.stateRepo.ReassignIssuesState(ctx, idProject, idState, target); err != nil {
-			return err
-		}
-		if err := s.stateRepo.RepointProjectDefaultState(ctx, idProject, idState, target); err != nil {
-			return err
-		}
-		if err := s.stateRepo.RepointAgentPhaseState(ctx, idProject, idState, target); err != nil {
+		if err := s.repointReferences(ctx, idProject, idState, target); err != nil {
 			return err
 		}
 		if err := s.stateRepo.DeleteProjectState(ctx, state); err != nil {

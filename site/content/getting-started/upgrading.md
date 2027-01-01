@@ -46,6 +46,30 @@ not answer as [Offline](../agentic-workflow/agents-overview.md#offline-agents). 
 released gateway has that endpoint. When a proxy in front of a gateway lets through only
 `/event`, allow `/health` too, otherwise a working agent shows as offline.
 
+The tracker now records when the work on a task started and when the task was closed, for
+[reports](../using-the-tracker/reports.md#closed-tasks-and-how-long-they-take). The update
+fills in the older times from the history of tasks. On a large installation it takes longer, so
+do it outside busy hours.
+
+Open the project settings and check the default state, the default severity and the automatic
+state changes of the agent. In older versions they lost their value when you edited one of the
+built-in states or severities. Pick the missing ones again; the update cannot restore them.
+
+### Returning to 1.9.0 and updating again
+
+Version 1.9.0 does not record when tasks start and close. If you return to it and later update
+again, those times would be missing or wrong. Let the tracker fill them in from the history once
+more: with the new image in place, and before the new tracker starts, run
+
+```bash
+docker compose stop rurdesk
+docker compose run --rm rurdesk sh -c 'goose -dir /app/migrations postgres "host=$DATABASE_HOST user=$DATABASE_USER password=$DATABASE_PASSWORD dbname=$DATABASE_NAME sslmode=disable" down-to 20261230120000'
+docker compose up -d
+```
+
+Only the recorded times are deleted, and the start of the tracker fills them in again. Times that
+the history does not prove are lost.
+
 ## Upgrading to 1.9.0
 
 The agent's MCP client no longer signs in with the agent's API token. The tracker

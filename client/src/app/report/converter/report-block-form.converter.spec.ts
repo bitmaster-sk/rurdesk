@@ -11,7 +11,7 @@ import { ReportBlockFormConverter as Form } from './report-block-form.converter'
 import { ReportStarterConverter } from './report-starter.converter';
 
 const { catalog } = ReportFixture;
-const TIME_FIELDS = ['createdAt', 'updatedAt', 'startAt'];
+const TIME_FIELDS = ['createdAt', 'updatedAt', 'closedAt', 'startAt'];
 const FILTERS: ReportFilter[] = [
     { id: 'period', control: 'dateRange', targets: { issue: 'createdAt', track: 'startAt' } },
     { id: 'people', control: 'users', targets: { issue: 'assignee' } }
@@ -313,7 +313,7 @@ describe('ReportBlockFormConverter', () => {
                 value: undefined,
                 isApplied: true,
                 canSwitchOff: true,
-                fields: ['updatedAt']
+                fields: ['updatedAt', 'closedAt']
             });
             expect(people.fields).toEqual(['author']);
         });

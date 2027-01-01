@@ -39,6 +39,18 @@ export class DurationFormatter {
         return `${Math.floor(minutes / 60)}h ${minutes % 60}m`;
     }
 
+    /** At most two units, in days from one day up. */
+    public static calendarToString(seconds: number): string {
+        const minutes = Math.round(Math.max(0, seconds) / 60);
+        if (minutes < 24 * 60) {
+            const text = { hours: Math.floor(minutes / 60), minutes: minutes % 60 };
+            return DurationFormatter.durationToString(text) || '0m';
+        }
+        const hours = Math.round(minutes / 60);
+        const rest = hours % 24;
+        return `${Math.floor(hours / 24)}d${rest > 0 ? ` ${rest}h` : ''}`;
+    }
+
     public static secondsToClock(seconds: number): string {
         const safe = Math.max(0, Math.floor(seconds));
         const parts = [Math.floor(safe / 3600), Math.floor((safe % 3600) / 60), safe % 60];

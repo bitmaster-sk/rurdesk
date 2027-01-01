@@ -160,7 +160,9 @@ describe('ReportBlockDialogComponent', () => {
                 'Text'
             ]);
             document.getElementById('report-block-type')!.click();
-            expect(texts(await options('report-block-measure'))).toContain('Average points');
+            expect(texts(await options('report-block-measure'))).toEqual(
+                expect.arrayContaining(['Average points', 'Median cycle time'])
+            );
         });
 
         it('applies a changed block', async () => {

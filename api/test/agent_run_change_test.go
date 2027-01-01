@@ -270,7 +270,7 @@ func (s *AgentFleetSuite) TestIssueStateAndReleaseWritesReportWhatTheyChange() {
 	})
 	s.exec("UPDATE issues.issue SET id_state = NULL WHERE id_project = $1 AND id_issue <> $2", s.IdProjectA, iss.IdIssue)
 	w.reportsAs("reassign state", changedIssue, func(ctx context.Context) error {
-		return w.states.ReassignIssuesState(ctx, s.IdProjectA, idState, nil)
+		return w.issues.ReassignIssuesState(ctx, s.IdProjectA, idState, nil)
 	})
 	w.reportsAs("delete", func() repository.AgentRunChange {
 		return repository.AgentRunChange{Deleted: []repository.DeletedAgentRun{

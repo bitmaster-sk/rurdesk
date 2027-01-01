@@ -42,6 +42,9 @@ the numbers each time the report is opened. Never put computed numbers into it.
 - A period filter usually fits new tasks and tracked time. A block about open tasks should ignore it: `"filters": {"period": null}`.
 - A report is opened again and again. For "the last ..." use a rolling period (`{"within": "90d"}` for the last 3 months), never days counted from today. Use `from` and `to` only for a period the user fixed, such as a quarter or a date.
 - The widths of the blocks in a row should add up to 12, otherwise the rest of the row stays empty.
+- Closed tasks over time: group by `closedAt` or limit it in `where`. It counts only tasks that are closed now, so `isOpen` is not needed. `updatedAt` is not the time of closing.
+- `leadTime` runs from creating a task to closing it, `cycleTime` from starting the work on it to closing it. Both are calendar time with nights and weekends and count only closed tasks. Prefer `median` to `avg`, one forgotten task distorts an average; `p85` is the time most tasks fit into.
+- The report itself shows how many closed tasks such a block could count, older ones may have no time of closing. Do not repeat it in a text block.
 - The unit of a time value is a second and the report formats it; do not convert it.
 - Only what the catalog lists can be reported. When the user wants something else, say so and offer the closest report.
 
@@ -89,6 +92,20 @@ A fixed period, names from the project and a text:
     {"id": "note", "type": "text", "title": "About", "w": 12, "text": "Tasks created in the first quarter."},
     {"id": "new-by-month", "type": "bar", "title": "New tasks by month and type", "w": 6, "query": {"entity": "issue", "measure": {"op": "count"}, "groupBy": [{"field": "createdAt", "bucket": "month"}, {"field": "issueType"}], "where": {"createdAt": {"from": "2026-01-01", "to": "2026-03-31"}}}},
     {"id": "estimated", "type": "table", "title": "Average estimate by severity", "w": 6, "query": {"entity": "issue", "measure": {"op": "avg", "field": "estimated"}, "groupBy": [{"field": "severity"}], "where": {"states": ["To do", "In progress"]}, "order": "label"}}
+  ]
+}
+```
+
+Closed tasks and how long they take:
+
+```json
+{
+  "v": 1,
+  "filters": [{"id": "period", "control": "dateRange", "targets": {"issue": "closedAt"}, "default": {"within": "90d"}}],
+  "blocks": [
+    {"id": "closed", "type": "bar", "title": "Closed tasks by week", "w": 6, "query": {"entity": "issue", "measure": {"op": "count"}, "groupBy": [{"field": "closedAt", "bucket": "week"}]}},
+    {"id": "cycle", "type": "line", "title": "Median cycle time by week", "w": 6, "query": {"entity": "issue", "measure": {"op": "median", "field": "cycleTime"}, "groupBy": [{"field": "closedAt", "bucket": "week"}]}},
+    {"id": "lead", "type": "table", "title": "85 % of tasks are closed within", "w": 12, "query": {"entity": "issue", "measure": {"op": "p85", "field": "leadTime"}, "groupBy": [{"field": "issueType"}]}}
   ]
 }
 ```

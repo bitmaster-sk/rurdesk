@@ -2,7 +2,10 @@ package model
 
 import (
 	"encoding/json"
+	"slices"
 	"time"
+
+	"github.com/bitmaster-sk/rurdesk/api/internal/constants"
 )
 
 // ReportCatalog describes everything a report definition may contain.
@@ -154,6 +157,11 @@ type ReportMeasure struct {
 	Field string
 }
 
+// IsAdditive tells whether values of several groups add up to the value of their union.
+func (m ReportMeasure) IsAdditive() bool {
+	return m.Op == constants.ReportOpCount || m.Op == constants.ReportOpSum
+}
+
 type ReportGroup struct {
 	Field  string
 	Bucket string
@@ -208,6 +216,13 @@ type ReportResult struct {
 	Rows        []ReportRow        `json:"rows"`
 	HasOther    bool               `json:"hasOther"`
 	IsTruncated bool               `json:"isTruncated"`
+	Coverage    *ReportCoverage    `json:"coverage,omitempty"`
+}
+
+// ReportCoverage tells how many of the closed tasks a block could count.
+type ReportCoverage struct {
+	Counted int64 `json:"counted"`
+	Total   int64 `json:"total"`
 }
 
 type ReportResultError struct {
@@ -254,6 +269,13 @@ type ReportAggregate struct {
 	Measure    ReportMeasure
 	Groups     []ReportAggregateGroup
 	ShownTags  *FilterSet // limits the groups of the tag field
+}
+
+// NeedsClosedTime tells whether the aggregation reads the time a task was closed.
+func (a *ReportAggregate) NeedsClosedTime() bool {
+	return a.Measure.Field == constants.ReportMeasureLeadTime || a.Measure.Field == constants.ReportMeasureCycleTime ||
+		slices.ContainsFunc(a.Groups, func(g ReportAggregateGroup) bool { return g.Field == constants.ReportFieldClosedAt }) ||
+		slices.ContainsFunc(a.Issue.Periods, func(p FilterPeriod) bool { return p.Field == constants.ReportFieldClosedAt })
 }
 
 type ReportAggregateGroup struct {
