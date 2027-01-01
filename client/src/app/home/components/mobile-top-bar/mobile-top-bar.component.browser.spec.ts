@@ -18,6 +18,7 @@ import { TrackerControlVariant } from 'src/app/shared/tracker/constants/tracker-
 import { UiModule } from 'src/app/ui/ui.module';
 import { settledSheet } from 'src/testing/sheet';
 import { ProjectContextStore } from '../../store/project-context.store';
+import { AvatarModule } from 'src/app/shared/avatar/avatar.module';
 import { ProjectSwitcherComponent } from '../project-switcher/project-switcher.component';
 import { MobileTopBarComponent } from './mobile-top-bar.component';
 // The tokens live in the global styles.
@@ -58,6 +59,7 @@ describe('MobileTopBarComponent', () => {
         await TestBed.configureTestingModule({
             declarations: [MobileTopBarComponent, ProjectSwitcherComponent, TrackerControlStub],
             imports: [
+                AvatarModule,
                 UiModule,
                 TranslateModule.forRoot({
                     loader: { provide: TranslateLoader, useClass: LabelLoader },

@@ -254,7 +254,7 @@ async function shootScreens(page, screens, width, name) {
     }
 }
 
-// Answers the requests of the Agents page with demo agents; returns the way back.
+// Answers the requests of the Agents and Runs pages with demo agents; returns the way back.
 async function mockFleet(page) {
     const minutesAgo = (minutes) =>
         new Date(Date.now() - minutes * 60_000).toISOString();
@@ -365,10 +365,56 @@ async function mockFleet(page) {
         event(64, "cancelled", "design", 1, 2, 55, "Gift cards", byPerson),
         event(71, "stage_completed", "brainstorming", 0, 1, 214, "Import tasks from a CSV file"),
     ].map((item, index) => ({ ...item, idEvent: 1000 - index }));
+    const stagesOf = (current, status) => {
+        const all = ["brainstorming", "design", "implementation_plan", "implementation"];
+        const index = all.indexOf(current);
+        return all.map((stage, i) => ({
+            stage,
+            status: i < index ? "done" : i === index ? status : "pending",
+        }));
+    };
+    const run = (agent, idProject, idIssuePublic, issueTitle, state, stage, status, minutes, costUsd, more) => ({
+        kind: "issue",
+        isFinished: false,
+        state,
+        waitReason: null,
+        idUserAgent: 9001 + agent,
+        idProject,
+        idIssuePublic,
+        issueTitle,
+        idRelease: null,
+        releaseName: null,
+        idConversation: null,
+        conversationTitle: null,
+        idReport: null,
+        reportName: null,
+        stage,
+        stages: stagesOf(stage, status),
+        elapsedMs: minutes * 60_000,
+        runningSince: null,
+        isStale: false,
+        costUsd,
+        isCostEstimated: false,
+        createdAt: minutesAgo(90),
+        finishedAt: null,
+        ...more,
+    });
+    const runs = [
+        run(0, 1, 231, "Rate limit for the public API", "working", "design", "active", 2, 0.64, { runningSince: minutesAgo(3.2) }),
+        run(2, 3, 22, "Offline list of orders", "working", "implementation", "active", 9, 3.18, { runningSince: minutesAgo(12.6) }),
+        run(2, 3, 25, "Push notifications about a delivery", "queued", "", "pending", 0, null, { stages: [] }),
+        run(1, 2, 58, "Checkout on a phone", "waiting", "design", "awaiting_approval", 11.7, 1.42, { waitReason: "approval" }),
+        run(1, 2, 61, "Remember the last used address", "waiting", "brainstorming", "done", 1.6, 0.21, { waitReason: "answer" }),
+        run(1, 2, 49, "Product gallery with zoom", "waiting", "implementation", "done", 41.3, 6.07, { waitReason: "merge", isCostEstimated: true }),
+        run(2, 3, 17, "Dark mode", "waiting", "implementation", "done", 27.9, 4.35, { waitReason: "merge" }),
+        run(0, 1, 198, "Export of the audit log", "paused", "implementation_plan", "awaiting_approval", 8.1, 0.97),
+        run(1, 2, 44, "Discount codes in the cart", "closed", "design", "awaiting_approval", 6.4, 0.83),
+    ].map((item, index) => ({ ...item, idRun: 500 - index }));
     const projectNames = { 1: "DevToolbox", 2: "Web shop", 3: "Mobile app" };
     const answers = {
         "/api/private/agent/fleet": () => demo.map(({ item }) => item),
         "/api/private/agent/activity": () => ({ items: activity, nextCursor: "demo" }),
+        "/api/private/agent/runs": () => ({ items: runs, nextCursor: null }),
         "/api/private/users": (users) => [
             ...users,
             ...demo.map(({ user }) => user),
@@ -398,7 +444,7 @@ async function mockFleet(page) {
         server.onMessage((message) => {
             const isAgents =
                 typeof message === "string" &&
-                ["agent_fleet", "agent_activity"].includes(JSON.parse(message).subject);
+                ["agent_fleet", "agent_activity", "agent_run_list"].includes(JSON.parse(message).subject);
             if (!isMocked || !isAgents) socket.send(message);
         });
     });
@@ -1517,6 +1563,30 @@ const SHOTS = [
                 await page.waitForSelector('[data-testid="agents-summary"]');
                 await settle(page);
                 await shoot(page, "agents-overview.png");
+            } finally {
+                await page.evaluate(() =>
+                    localStorage.removeItem("sideMenuCollapsed"),
+                );
+                await undo();
+            }
+        },
+    },
+
+    {
+        id: "agents-runs",
+        file: "agents-runs.png",
+        kind: "png",
+        desc: "Runs page with active runs in different states, menu folded (demo answers, no agent runs)",
+        run: async (page) => {
+            const undo = await mockFleet(page);
+            await page.evaluate(() =>
+                localStorage.setItem("sideMenuCollapsed", "1"),
+            );
+            try {
+                await gotoApp(page, `${BASE}/agents/runs`);
+                await page.waitForSelector('[data-testid="run-row"]');
+                await settle(page);
+                await shoot(page, "agents-runs.png");
             } finally {
                 await page.evaluate(() =>
                     localStorage.removeItem("sideMenuCollapsed"),

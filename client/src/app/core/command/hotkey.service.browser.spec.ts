@@ -110,6 +110,36 @@ describe('HotkeyService', () => {
         service.registerSelectionHandler(null);
     });
 
+    it('leaves the list alone when another element already handled the key', () => {
+        const service = TestBed.inject(HotkeyService);
+        const move = vi.fn();
+        service.registerListHandler({ move });
+        const element = document.createElement('button');
+        document.body.appendChild(element);
+        const press = (key: string) =>
+            element.dispatchEvent(
+                new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true })
+            );
+        const handle = (event: Event) => event.preventDefault();
+
+        element.addEventListener('keydown', handle);
+        press('ArrowDown');
+        expect(move).not.toHaveBeenCalled();
+
+        element.removeEventListener('keydown', handle);
+        element.setAttribute('role', 'combobox');
+        element.setAttribute('aria-expanded', 'true');
+        press('j');
+        press('ArrowDown');
+        expect(move).not.toHaveBeenCalled();
+
+        element.setAttribute('aria-expanded', 'false');
+        press('j');
+        expect(move).toHaveBeenCalledWith(1);
+        element.remove();
+        service.registerListHandler(null);
+    });
+
     it('leaves the list alone while a drawer is open; one Escape closes only the drawer', async () => {
         const service = TestBed.inject(HotkeyService);
         const move = vi.fn();

@@ -409,7 +409,6 @@ func New(
 	pri.GET("/agent/run/:idRun/wiki-read", wikiAgentCtrl.GetRunReads)
 	human.PATCH("/agent/run/:idRun/stage-plan", agentRunCtrl.PatchStagePlanEntry)
 	human.PATCH("/agent/run/:idRun/workflow", agentRunCtrl.PatchWorkflow)
-	pri.GET("/project/:idProject/agent/runs", agentRunCtrl.GetRunsByProject)
 	pri.GET("/project/:idProject/issue/:idIssuePublic/agent/run", agentRunCtrl.GetRunByIssue)
 
 	// Gateway-facing callbacks. These share the ordinary authenticated group —
@@ -432,6 +431,7 @@ func New(
 	pri.GET("/project/:idProject/agents/overview", agentOverviewCtrl.Get)
 	pri.GET("/agent/fleet", agentFleetCtrl.Get)
 	pri.GET("/agent/activity", agentActivityCtrl.GetAgentActivity)
+	pri.GET("/agent/runs", agentRunCtrl.GetRuns)
 
 	extend(RouteGroups{Engine: engine, Public: pub, Private: pri, Admin: admin})
 

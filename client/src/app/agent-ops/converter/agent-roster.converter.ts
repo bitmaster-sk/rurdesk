@@ -2,8 +2,14 @@ import { AgentState } from 'src/app/agent/constants/agent-state.enum';
 import { AgentWorkView } from 'src/app/agent/entity/agent-work.entity';
 import { User } from 'src/app/auth/model/user.model';
 import { Project } from 'src/app/project/model/project.model';
+import {
+    WAIT_REASONS,
+    WAIT_REASON_MERGE,
+    WorkReason
+} from '../constants/run-wait-reason.constants';
 import { AgentRosterRow } from '../entity/agent-roster-row.entity';
 import { AgentFleetItem, AgentFleetWork } from '../model/agent-fleet.model';
+import { RunSubjectConverter } from './run-subject.converter';
 
 /** The states of the roster in the order of its rows. */
 export const STATE_ORDER = [
@@ -15,18 +21,6 @@ export const STATE_ORDER = [
     AgentState.Queued,
     AgentState.Idle
 ];
-
-/** Translation keys of a reason and of what a person should do about it. */
-type WorkReason = Pick<AgentWorkView, 'reason' | 'hint'>;
-
-const MERGE = 'merge';
-
-const WAIT_REASONS = new Map<string | null, WorkReason>([
-    ['answer', { reason: 'AGENT.WORK.REASON.ANSWER', hint: 'AGENT.WORK.HINT.ANSWER' }],
-    ['approval', { reason: 'AGENT.WORK.REASON.APPROVAL', hint: 'AGENT.WORK.HINT.APPROVAL' }],
-    [MERGE, { reason: 'AGENT.WORK.REASON.MERGE', hint: 'AGENT.WORK.HINT.MERGE' }],
-    ['pr_closed', { reason: 'AGENT.WORK.REASON.PR_CLOSED', hint: 'AGENT.WORK.HINT.PR_CLOSED' }]
-]);
 
 const NO_REASON: WorkReason = { reason: null, hint: null };
 
@@ -85,7 +79,7 @@ export abstract class AgentRosterConverter {
         const waiting = row.waiting.map(work =>
             toView(
                 work,
-                work.waitReason !== MERGE || state === AgentState.Waiting
+                work.waitReason !== WAIT_REASON_MERGE || state === AgentState.Waiting
                     ? AgentState.Waiting
                     : null,
                 WAIT_REASONS.get(work.waitReason) ?? NO_REASON
@@ -121,14 +115,9 @@ export abstract class AgentRosterConverter {
     ): Omit<AgentWorkView, 'reason'> {
         return {
             number: work.idIssuePublic,
-            title:
-                work.issueTitle ??
-                work.releaseName ??
-                work.reportName ??
-                work.conversationTitle ??
-                '',
+            title: RunSubjectConverter.toTitle(work),
             untitled: work.idConversation === null ? null : 'AGENT_CHAT.UNTITLED',
-            link: this.toLink(work),
+            link: RunSubjectConverter.toLink(work),
             project: (work.idProject !== null && projectNames.get(work.idProject)) || null,
             stages: [],
             stage: work.stage,
@@ -136,21 +125,6 @@ export abstract class AgentRosterConverter {
             runningSince: work.runningSince,
             isStale: work.isStale
         };
-    }
-
-    private static toLink(work: AgentFleetWork): string | null {
-        if (work.idIssuePublic !== null) {
-            return `/project/${work.idProject}/issue/${work.idIssuePublic}`;
-        }
-        if (work.idReport !== null) {
-            return `/project/${work.idProject}/report/${work.idReport}`;
-        }
-        if (work.idConversation !== null) {
-            return `/agent-chat/${work.idConversation}`;
-        }
-        return work.idRelease === null
-            ? null
-            : `/project/${work.idProject}/release/${work.idRelease}`;
     }
 
     /** Whom the agent waits for makes no difference, so everybody has the same order. */

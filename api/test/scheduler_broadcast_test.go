@@ -124,9 +124,9 @@ func (s *SchedulerBroadcastSuite) TestDispatchOnInProgressRunBroadcastsActiveSta
 	s.Require().NoError(err, "websocket connect")
 	defer conn.Close()
 
-	runRepo := repository.NewAgentRunRepository(s.App.Pool)
-	taskRepo := repository.NewAgentTaskRepository(s.App.Pool)
-	projectRepo := repository.NewProjectRepository(s.App.Pool)
+	runRepo := repository.NewAgentRunRepository(s.App.Pool, nil)
+	taskRepo := repository.NewAgentTaskRepository(s.App.Pool, nil)
+	projectRepo := repository.NewProjectRepository(s.App.Pool, nil)
 
 	run, err := runRepo.InsertForIssue(ctx, s.IdIssue, s.AgentUserID, s.IdProject, emptyStagePlan(s.T()))
 	s.Require().NoError(err)

@@ -140,25 +140,6 @@
     color: var(--ui-color-text-muted);
 }
 
-.tile {
-    display: inline-flex;
-    flex-shrink: 0;
-    align-items: center;
-    justify-content: center;
-    width: 1.75rem;
-    height: 1.75rem;
-    border-radius: 50%;
-    background-color: var(--ui-color-primary);
-    color: var(--ui-color-primary-contrast);
-    font-size: var(--font-size-xs);
-    font-weight: bold;
-}
-
-.tile--small {
-    width: 1.375rem;
-    height: 1.375rem;
-}
-
 .picker {
     display: flex;
     flex-direction: column;

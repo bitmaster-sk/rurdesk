@@ -152,7 +152,7 @@ func buildFleetItem(viewer model.RunViewer, idUserAgent int64, runs []*model.Age
 		if run.IsIssueFinal {
 			continue
 		}
-		reason := waitReason(run)
+		reason := waitReason(run.Phase, run.IsPrClosed)
 		switch {
 		case reason == nil:
 			if run.Phase == constants.PhaseFailed {
@@ -218,9 +218,9 @@ func isParked(run *model.AgentFleetRun) bool {
 }
 
 // waitReason returns nil for a run that does not wait for a person.
-func waitReason(run *model.AgentFleetRun) *string {
+func waitReason(phase string, isPrClosed bool) *string {
 	var reason string
-	switch run.Phase {
+	switch phase {
 	case constants.PhaseAwaitingInput:
 		reason = constants.WaitReasonAnswer
 	case constants.PhaseAwaitingApproval:
@@ -228,7 +228,7 @@ func waitReason(run *model.AgentFleetRun) *string {
 	case constants.PhasePrOpen:
 		reason = constants.WaitReasonMerge
 	case constants.PhaseFailed:
-		if !run.IsPrClosed {
+		if !isPrClosed {
 			return nil
 		}
 		reason = constants.WaitReasonPrClosed

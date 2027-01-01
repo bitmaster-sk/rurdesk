@@ -1,0 +1,14 @@
+:host {
+    display: contents;
+}
+
+.tile {
+    display: inline-flex;
+    flex-shrink: 0;
+    align-items: center;
+    justify-content: center;
+    border-radius: 50%;
+    background-color: var(--ui-color-primary);
+    color: var(--ui-color-primary-contrast);
+    font-weight: bold;
+}

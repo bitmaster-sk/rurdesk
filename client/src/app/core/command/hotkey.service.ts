@@ -69,7 +69,7 @@ export class HotkeyService {
             action.type === 'list-move-across' ||
             HotkeyService.isSelectionAction(action);
         if (HotkeyService.isSelectionAction(action) && !this.selectionHandler) return;
-        if (isListAction && HotkeyService.isOverlayOpen()) return;
+        if (isListAction && (HotkeyService.isOverlayOpen() || HotkeyService.isTaken(event))) return;
 
         switch (action.type) {
             case 'open':
@@ -115,6 +115,15 @@ export class HotkeyService {
 
     public static isOverlayOpen(): boolean {
         return document.querySelector(BLOCKING_OVERLAY) !== null;
+    }
+
+    /** Another element handled the key, or an open select searches by it. */
+    private static isTaken(event: KeyboardEvent): boolean {
+        return (
+            event.defaultPrevented ||
+            (event.target instanceof Element &&
+                event.target.closest('[role="combobox"][aria-expanded="true"]') !== null)
+        );
     }
 
     private static isSelectionAction(action: HotkeyAction): boolean {

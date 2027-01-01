@@ -40,3 +40,19 @@
         background: var(--ui-surface-200);
     }
 }
+
+.stages-bar__list {
+    display: grid;
+    grid-template-columns: auto auto auto;
+    align-items: center;
+    column-gap: var(--ui-space);
+    row-gap: 2px;
+}
+
+.stages-bar__line {
+    display: contents;
+}
+
+.stages-bar__status {
+    opacity: 0.75;
+}

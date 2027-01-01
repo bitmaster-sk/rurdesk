@@ -43,6 +43,7 @@ func Run(ctx context.Context) error {
 	go injector.GetScheduler().Start(ctx)
 	go injector.GetGatewayHealth().Start(ctx)
 	go injector.GetFleetNotifier().Start(ctx)
+	go injector.GetRunListNotifier().Start(ctx)
 	go injector.GetJobScheduler().Start(ctx)
 
 	err = app.Start(ctx)

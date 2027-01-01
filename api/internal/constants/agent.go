@@ -72,6 +72,7 @@ const RunEventModelFallback = "model_fallback"
 
 // Reasons of run events that tell apart phase changes with the same phases.
 const (
+	RunEventApproved            = "approved"
 	RunEventPrOpened            = "PR opened"
 	RunEventFeedbackSent        = "feedback_sent"
 	RunEventCompleteStagePrefix = "complete_stage:"
@@ -245,6 +246,35 @@ const (
 	AgentStateFailed        = "failed"
 	AgentStateOffline       = "offline"
 )
+
+// States of a run in the list of runs. Paused means that its issue is no longer
+// assigned to the agent, Closed that the issue ended while the run waited for a person,
+// Answered that the agent ended its turn in a conversation, which the next message reopens.
+const (
+	RunStateWorking   = AgentStateWorking
+	RunStateWaiting   = AgentStateWaiting
+	RunStateQueued    = AgentStateQueued
+	RunStatePaused    = "paused"
+	RunStateClosed    = "closed"
+	RunStateDone      = PhaseDone
+	RunStateFailed    = PhaseFailed
+	RunStateCancelled = PhaseCancelled
+	RunStateAnswered  = "answered"
+)
+
+const (
+	RunViewActive   = "active"
+	RunViewFinished = "finished"
+)
+
+// RunStatesByView are the states a run of each view can have. Active runs are listed in the order of theirs.
+var RunStatesByView = map[string][]string{
+	RunViewActive:   {RunStateWorking, RunStateQueued, RunStateWaiting, RunStatePaused, RunStateClosed},
+	RunViewFinished: {RunStateDone, RunStateAnswered, RunStateFailed, RunStateCancelled},
+}
+
+// AllRunKinds are the kinds of run, private ones included.
+var AllRunKinds = []string{RunKindIssue, RunKindReleaseNotes, RunKindChat, RunKindReport}
 
 // Reasons why a run waits for a person.
 const (

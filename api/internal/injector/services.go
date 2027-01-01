@@ -185,7 +185,7 @@ func GetUserRepository() *repository.UserRepository {
 func GetTeamRepository() *repository.TeamRepository {
 	instance, _ := di.GetWithNew("team-repository", func() (any, error) {
 		pool := mustDb()
-		return repository.NewTeamRepository(pool), nil
+		return repository.NewTeamRepository(pool, GetRunListNotifier()), nil
 	})
 	return instance.(*repository.TeamRepository)
 }
@@ -193,7 +193,7 @@ func GetTeamRepository() *repository.TeamRepository {
 func GetProjectRepository() *repository.ProjectRepository {
 	instance, _ := di.GetWithNew("project-repository", func() (any, error) {
 		pool := mustDb()
-		return repository.NewProjectRepository(pool), nil
+		return repository.NewProjectRepository(pool, GetRunListNotifier()), nil
 	})
 	return instance.(*repository.ProjectRepository)
 }
@@ -209,7 +209,7 @@ func GetMessageRepository() *repository.MessageRepository {
 func GetIssueRepository() *repository.IssueRepository {
 	instance, _ := di.GetWithNew("issue-repository", func() (any, error) {
 		pool := mustDb()
-		return repository.NewIssueRepository(pool), nil
+		return repository.NewIssueRepository(pool, GetRunListNotifier()), nil
 	})
 	return instance.(*repository.IssueRepository)
 }
@@ -233,7 +233,7 @@ func GetIssueTypeRepository() *repository.IssueTypeRepository {
 func GetReleaseRepository() *repository.ReleaseRepository {
 	instance, _ := di.GetWithNew("release-repository", func() (any, error) {
 		pool := mustDb()
-		return repository.NewReleaseRepository(pool), nil
+		return repository.NewReleaseRepository(pool, GetRunListNotifier()), nil
 	})
 	return instance.(*repository.ReleaseRepository)
 }
@@ -345,7 +345,7 @@ func GetCustomFieldValueService() *service.CustomFieldValueService {
 func GetStateRepository() *repository.StateRepository {
 	instance, _ := di.GetWithNew("state-repository", func() (any, error) {
 		pool := mustDb()
-		return repository.NewStateRepository(pool), nil
+		return repository.NewStateRepository(pool, GetRunListNotifier()), nil
 	})
 	return instance.(*repository.StateRepository)
 }
@@ -489,7 +489,8 @@ func GetSavedViewController() *controller.SavedViewController {
 func GetReportService() *report.Service {
 	instance, _ := di.GetWithNew("report-service", func() (any, error) {
 		pool := mustDb()
-		return report.NewService(pool, repository.NewReportQueryRepository(pool), repository.NewReportRepository(pool), GetAgentConversationRepository(), GetProjectRepository(), GetAclService(), report.DefaultLimits(pool)), nil
+		reportRepo := repository.NewReportRepository(pool, GetRunListNotifier())
+		return report.NewService(pool, repository.NewReportQueryRepository(pool), reportRepo, GetAgentConversationRepository(), GetProjectRepository(), GetAclService(), report.DefaultLimits(pool)), nil
 	})
 	return instance.(*report.Service)
 }
@@ -678,9 +679,9 @@ func GetProjectMemberController() *controller.ProjectMemberController {
 func GetAgentRunRepository() *repository.AgentRunRepository {
 	instance, _ := di.GetWithNew("agent-run-repository", func() (any, error) {
 		pool := mustDb()
-		return repository.NewAgentRunRepository(pool).
+		return repository.NewAgentRunRepository(pool, GetRunListNotifier()).
 			WithPhaseStateTransitioner(GetPhaseStateTransitioner()).
-			WithRunEventListener(GetActivityNotifier()), nil
+			WithAgentRunEventListener(GetActivityNotifier()), nil
 	})
 	return instance.(*repository.AgentRunRepository)
 }
@@ -688,7 +689,7 @@ func GetAgentRunRepository() *repository.AgentRunRepository {
 func GetAgentTaskRepository() *repository.AgentTaskRepository {
 	instance, _ := di.GetWithNew("agent-task-repository", func() (any, error) {
 		pool := mustDb()
-		return repository.NewAgentTaskRepository(pool), nil
+		return repository.NewAgentTaskRepository(pool, GetRunListNotifier()), nil
 	})
 	return instance.(*repository.AgentTaskRepository)
 }
@@ -754,7 +755,7 @@ func GetAgentGatewayRepository() *repository.AgentGatewayRepository {
 func GetAgentConversationRepository() *repository.AgentConversationRepository {
 	instance, _ := di.GetWithNew("agent-conversation-repository", func() (any, error) {
 		pool := mustDb()
-		return repository.NewAgentConversationRepository(pool), nil
+		return repository.NewAgentConversationRepository(pool, GetRunListNotifier()), nil
 	})
 	return instance.(*repository.AgentConversationRepository)
 }
@@ -950,6 +951,7 @@ func GetAgentRunController() (*controller.AgentRunController, error) {
 		}
 		return controller.NewAgentRunController(
 			GetAgentRunRepository(),
+			GetRunListReader(),
 			GetAgentTaskRepository(),
 			GetAgentTaskService(),
 			thinking,
@@ -1614,6 +1616,28 @@ func GetActivityNotifier() *agent.ActivityNotifier {
 		return agent.NewActivityNotifier(GetActivityReader(), GetAclService(), GetNotifier()), nil
 	})
 	return instance.(*agent.ActivityNotifier)
+}
+
+func GetAgentRunListRepository() *repository.AgentRunListRepository {
+	instance, _ := di.GetWithNew("agent-run-list-repository", func() (any, error) {
+		return repository.NewAgentRunListRepository(mustDb()), nil
+	})
+	return instance.(*repository.AgentRunListRepository)
+}
+
+func GetRunListReader() *agent.RunListReader {
+	instance, _ := di.GetWithNew("agent-run-list-reader", func() (any, error) {
+		return agent.NewRunListReader(mustDb(), GetAgentRunListRepository(), GetAgentFleetRepository()), nil
+	})
+	return instance.(*agent.RunListReader)
+}
+
+func GetRunListNotifier() *agent.RunListNotifier {
+	instance, _ := di.GetWithNew("agent-run-list-notifier", func() (any, error) {
+		// The shared project repository reports to this notifier, so the notifier needs one of its own.
+		return agent.NewRunListNotifier(GetRunListReader(), repository.NewProjectRepository(mustDb(), nil), GetNotifier()), nil
+	})
+	return instance.(*agent.RunListNotifier)
 }
 
 func GetAgentActivityController() *controller.AgentActivityController {

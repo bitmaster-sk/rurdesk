@@ -1,0 +1,221 @@
+<div class="h-full flex flex-col">
+    <div class="page-header mb-0!">
+        <h2 class="m-0">{{ 'AGENT_OPS.RUNS.TITLE' | translate }}</h2>
+    </div>
+    <app-agent-ops-nav />
+
+    <div class="runs__toolbar">
+        <ui-choice
+            [options]="views"
+            optionValue="view"
+            size="small"
+            [allowEmpty]="false"
+            [ngModel]="store.filter().view"
+            (ngModelChange)="onViewChange($event)"
+            [attr.aria-label]="'AGENT_OPS.RUNS.VIEW.LABEL' | translate"
+            data-testid="runs-view"
+        >
+            <ng-template #item let-option>{{ option.label | translate }}</ng-template>
+        </ui-choice>
+        <app-run-filters
+            [filter]="store.filter()"
+            [users]="store.users.known()"
+            (filterChange)="onFilterChange($event)"
+        />
+    </div>
+
+    @if (store.isRefreshFailed()) {
+    <div class="runs__notice" role="alert">
+        {{ 'AGENT_OPS.RUNS.REFRESH_FAILED' | translate }}
+        <ui-button
+            [label]="'AGENT_OPS.RETRY' | translate"
+            severity="secondary"
+            size="small"
+            data-testid="runs-refresh"
+            (click)="store.refresh()"
+        />
+    </div>
+    } @switch (store.status()) { @case (LivePageStatus.Loading) {
+    <div class="flex justify-center p-4">
+        <ui-loader [size]="32" [ariaLabel]="'UI.LOADING' | translate" />
+    </div>
+    } @case (LivePageStatus.Failed) {
+    <ui-empty icon="alert-triangle" role="alert">
+        {{ 'AGENT_OPS.RUNS.LOAD_FAILED' | translate }}
+        <ui-button
+            uiEmptyAction
+            [label]="'AGENT_OPS.RETRY' | translate"
+            severity="secondary"
+            size="small"
+            data-testid="runs-retry"
+            (click)="store.load()"
+        />
+    </ui-empty>
+    } @case (LivePageStatus.Ready) { @if (rows().length > 0) {
+    <div class="runs__table ui-box overflow-hidden min-h-0 flex flex-col">
+        <div class="ui-table-scroll">
+            <table class="ui-table ui-table--stack runs" role="table">
+                <thead role="rowgroup">
+                    <tr role="row">
+                        <th scope="col" role="columnheader">
+                            {{ 'AGENT_OPS.RUNS.COLUMN.RUN' | translate }}
+                        </th>
+                        <th scope="col" role="columnheader" class="runs__agent">
+                            {{ 'AGENT_OPS.RUNS.COLUMN.AGENT' | translate }}
+                        </th>
+                        <th scope="col" role="columnheader" class="runs__state">
+                            {{ 'AGENT_OPS.RUNS.COLUMN.STATE' | translate }}
+                        </th>
+                        <th scope="col" role="columnheader" class="runs__stage">
+                            {{ 'AGENT_OPS.RUNS.COLUMN.STAGE' | translate }}
+                        </th>
+                        <th scope="col" role="columnheader" class="runs__time">
+                            {{ 'AGENT_OPS.RUNS.COLUMN.TIME' | translate }}
+                        </th>
+                        <th scope="col" role="columnheader" class="runs__cost">
+                            {{ 'AGENT_OPS.RUNS.COLUMN.COST' | translate }}
+                        </th>
+                    </tr>
+                </thead>
+                <tbody role="rowgroup">
+                    @for (row of rows(); track row.idRun) { @let agent = row.agent ??
+                    ('AGENT_OPS.UNKNOWN_AGENT' | translate: { id: row.idUserAgent });
+                    <tr role="row" data-testid="run-row" (focusin)="onSelect(row.idRun, $index)">
+                        <td role="cell" class="ui-cell-main">
+                            <div class="runs__title" [title]="row.title">
+                                @if (row.link) {
+                                <a
+                                    #runLink
+                                    class="runs__link"
+                                    [routerLink]="row.link"
+                                    data-testid="run-link"
+                                >
+                                    <ng-container
+                                        *ngTemplateOutlet="title; context: { $implicit: row }"
+                                    />
+                                </a>
+                                } @else {
+                                <span
+                                    #runLink
+                                    class="runs__link"
+                                    tabindex="-1"
+                                    data-testid="run-link"
+                                >
+                                    <ng-container
+                                        *ngTemplateOutlet="title; context: { $implicit: row }"
+                                    />
+                                </span>
+                                }
+                            </div>
+                            <div class="runs__details">
+                                @if (row.project) {
+                                <span class="runs__part">{{ row.project }}</span>
+                                } @if (row.stage) {
+                                <span class="runs__part runs__stage-below">
+                                    {{ row.stage | translate }}
+                                </span>
+                                }
+                            </div>
+                        </td>
+                        <td role="cell" class="ui-cell-hide">
+                            <app-agent-cell
+                                class="runs__cell"
+                                [color]="row.avatarColor"
+                                [initials]="row.avatarInitials"
+                                [name]="agent"
+                            />
+                        </td>
+                        <td role="cell">
+                            <app-agent-state
+                                [state]="row.state"
+                                [label]="row.stateLabel ? (row.stateLabel | translate) : undefined"
+                            />
+                            @if (row.isStale) {
+                            <div class="runs__stale">
+                                <tabler-icon icon="alert-triangle" [size]="14" aria-hidden="true" />
+                                {{ 'AGENT.WORK.NOT_RESPONDING' | translate }}
+                            </div>
+                            }
+                        </td>
+                        <td role="cell" class="ui-cell-hide runs__stage">
+                            @if (row.stage) {
+                            <div class="runs__stage-name">{{ row.stage | translate }}</div>
+                            <app-agent-stages-bar [stages]="row.stages" />
+                            } @else { — }
+                        </td>
+                        <td role="cell" class="ui-cell-hide runs__time">
+                            @if (row.elapsedMs === null) { — } @else {
+                            <app-agent-time
+                                [elapsedMs]="row.elapsedMs"
+                                [runningSince]="row.runningSince"
+                            />
+                            } @if (row.finished) {
+                            <time class="runs__finished" [attr.datetime]="row.finishedAt">
+                                {{ row.finished }}
+                            </time>
+                            }
+                        </td>
+                        <td role="cell" class="ui-cell-hide runs__cost">{{ row.cost ?? '—' }}</td>
+                        <td role="cell" class="ui-cell-full ui-cell-phone runs__summary">
+                            <span class="runs__part">{{ agent }}</span>
+                            @if (row.stage) {
+                            <span class="runs__part">{{ row.stage | translate }}</span>
+                            } @if (row.elapsedMs !== null) {
+                            <app-agent-time
+                                class="runs__part"
+                                [elapsedMs]="row.elapsedMs"
+                                [runningSince]="row.runningSince"
+                            />
+                            } @if (row.finished) {
+                            <time class="runs__part" [attr.datetime]="row.finishedAt">
+                                {{ row.finished }}
+                            </time>
+                            }
+                        </td>
+                    </tr>
+                    }
+                </tbody>
+            </table>
+            <ng-container *ngTemplateOutlet="more" />
+        </div>
+    </div>
+    } @else if (store.hasMore()) {
+    <ng-container *ngTemplateOutlet="more" />
+    } @else {
+    <ui-empty icon="player-play">
+        {{ emptyText() | translate }} @if (isLimited()) {
+        <ui-button
+            uiEmptyAction
+            [label]="'AGENT_OPS.RUNS.FILTER.CLEAR' | translate"
+            severity="secondary"
+            size="small"
+            (click)="onClearFilter()"
+        />
+        }
+    </ui-empty>
+    } } }
+</div>
+
+<ng-template #title let-row>
+    @if (row.number !== null) {
+    <b>#{{ row.number }}</b>
+    } @if (row.title) { {{ row.title }} } @else if (row.untitled) { {{ row.untitled | translate }} }
+</ng-template>
+
+<ng-template #more>
+    @if (store.hasMore()) {
+    <div class="runs__more">
+        @if (store.isMoreFailed()) {
+        <span role="alert">{{ 'AGENT_OPS.RUNS.MORE_FAILED' | translate }}</span>
+        }
+        <ui-button
+            [label]="(store.isMoreFailed() ? 'AGENT_OPS.RETRY' : 'LOAD_MORE') | translate"
+            severity="secondary"
+            size="small"
+            [loading]="store.isLoadingMore()"
+            data-testid="runs-more"
+            (click)="store.loadMore()"
+        />
+    </div>
+    }
+</ng-template>

@@ -466,6 +466,7 @@ func (s *AgentConversationDispatchSuite) controllerWith(recorder *notifytest.Rec
 	s.Require().NoError(err)
 	return controller.NewAgentRunController(
 		injector.GetAgentRunRepository(),
+		injector.GetRunListReader(),
 		injector.GetAgentTaskRepository(),
 		injector.GetAgentTaskService(),
 		thinking,
@@ -818,13 +819,13 @@ func (s *AgentConversationDispatchSuite) TestChatRun_HiddenFromProjectMembers() 
 	s.startTurn(conv, "private question")
 	run := s.chatRun(conv)
 
-	res := Request(s.T(), s.App, "GET", fmt.Sprintf("/api/private/project/%d/agent/runs", s.P1), "", s.MemberToken)
-	s.requireOk(res)
-	var runs []*model.AgentRun
-	s.Require().NoError(json.NewDecoder(res.Body).Decode(&runs))
-	for _, listed := range runs {
-		s.NotEqual(run.IdRun, listed.IdRun, "a chat run is not a project run")
+	runsOf := func(token string) []int64 {
+		page := &model.AgentRunPageRes{}
+		s.call(http.StatusOK, token, "GET", fmt.Sprintf("%s?limit=100&idProject=%d", runListURL, s.P1), "", page)
+		return idsOfRuns(page.Items)
 	}
+	s.Contains(runsOf(s.OwnerToken), run.IdRun)
+	s.NotContains(runsOf(s.MemberToken), run.IdRun, "a chat run is not a project run")
 	for _, path := range []string{"", "/stats", "/stage-plan", "/wiki-read"} {
 		s.Equal(http.StatusNotFound, s.status("GET", fmt.Sprintf("/api/private/agent/run/%d%s", run.IdRun, path), "", s.MemberToken), path)
 	}

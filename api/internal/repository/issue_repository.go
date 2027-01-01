@@ -48,10 +48,11 @@ func (f *LoadIssueFilter) IsValid() bool {
 
 type IssueRepository struct {
 	pool *pgxpool.Pool
+	agentRunChangeReporter
 }
 
-func NewIssueRepository(pool *pgxpool.Pool) *IssueRepository {
-	return &IssueRepository{pool: pool}
+func NewIssueRepository(pool *pgxpool.Pool, agentRunChanges AgentRunChangeListener) *IssueRepository {
+	return &IssueRepository{pool: pool, agentRunChangeReporter: agentRunChangeReporter{listener: agentRunChanges}}
 }
 
 func (r *IssueRepository) LoadIssues(ctx context.Context, f *model.LoadIssuesFilter) ([]*model.Issue, error) {
@@ -595,6 +596,7 @@ func (r *IssueRepository) UpdateIssue(ctx context.Context, issue *model.Issue) (
 	if err != nil {
 		return nil, fmt.Errorf("updating issue %d: %w", issue.IdIssue, err)
 	}
+	r.agentRunsChanged(ctx, AgentRunChange{IdsIssue: []int64{issue.IdIssue}})
 	return issue, nil
 }
 
@@ -646,6 +648,7 @@ func (r *IssueRepository) UpdateIssueState(ctx context.Context, idIssue int64, i
 	if err != nil {
 		return fmt.Errorf("updating issue %d state: %w", idIssue, err)
 	}
+	r.agentRunsChanged(ctx, AgentRunChange{IdsIssue: []int64{idIssue}})
 	return nil
 }
 
@@ -738,12 +741,22 @@ func (r *IssueRepository) SetMrState(ctx context.Context, idIssue int64, mrState
 
 func (r *IssueRepository) DeleteIssue(ctx context.Context, idProject int64, idIssuePublic int64) error {
 	db := extctx.GetDb(ctx, r.pool)
-	_, err := db.Exec(ctx,
-		`DELETE FROM issues.issue WHERE id_project = $1 AND id_issue_public = $2`,
+	rows, err := db.Query(ctx, `
+		WITH deleted AS (
+			DELETE FROM issues.issue WHERE id_project = $1 AND id_issue_public = $2 RETURNING id_issue
+		)
+		SELECT r.id_run, r.kind, r.id_project, NULL::bigint
+		FROM deleted
+		JOIN agent.run r ON r.id_issue = deleted.id_issue`,
 		idProject, idIssuePublic)
 	if err != nil {
 		return fmt.Errorf("deleting issue: %w", err)
 	}
+	runs, err := collectDeletedAgentRuns(rows)
+	if err != nil {
+		return fmt.Errorf("deleting issue: %w", err)
+	}
+	r.agentRunsChanged(ctx, AgentRunChange{Deleted: runs})
 	return nil
 }
 
@@ -895,6 +908,7 @@ func (r *IssueRepository) BulkUpdateIssues(
 	if err != nil {
 		return nil, fmt.Errorf("bulk updating issues: %w", err)
 	}
+	r.agentRunsChanged(ctx, AgentRunChange{IdsIssue: idIssues})
 
 	for _, entry := range entries {
 		idIssue := issueMap[entry.IdIssuePublic].IdIssue

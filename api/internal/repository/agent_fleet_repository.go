@@ -19,6 +19,21 @@ func NewAgentFleetRepository(pool *pgxpool.Pool) *AgentFleetRepository {
 	return &AgentFleetRepository{pool: pool}
 }
 
+// runSubjectJoins adds what a run r is about, and the phase its last failure came from.
+const runSubjectJoins = `
+		LEFT JOIN issues.issue i ON i.id_issue = r.id_issue
+		LEFT JOIN issues.state st ON st.id_state = i.id_state
+		LEFT JOIN issues.release rel ON rel.id_release = r.id_release
+		LEFT JOIN agent.conversation conv ON conv.id_run = r.id_run
+		LEFT JOIN issues.report rep ON rep.id_report = conv.id_report
+		LEFT JOIN LATERAL (
+			SELECT e.from_phase
+			FROM agent.run_event e
+			WHERE e.id_run = r.id_run AND e.to_phase = 'failed'
+			ORDER BY e.created_at DESC, e.id_event DESC
+			LIMIT 1
+		) last_failure ON r.phase = 'failed'`
+
 func (r *AgentFleetRepository) LoadAgentProjects(ctx context.Context, idsProject []int64) ([]model.AgentProject, error) {
 	rows, err := extctx.GetDb(ctx, r.pool).Query(ctx, `
 		SELECT usr.id_user, member.id_project
@@ -83,22 +98,10 @@ func (r *AgentFleetRepository) LoadRuns(ctx context.Context, idsUserAgent []int6
 		       r.id_issue IS NOT NULL, i.id_issue_public, i.title, i.assigned_to, coalesce(st.final, false),
 		       rel.id_release, rel.name, conv.id_user, conv.id_conversation, conv.title, conv.id_report, rep.name
 		FROM fleet_run fr
-		JOIN agent.run r ON r.id_run = fr.id_run
-		LEFT JOIN issues.issue i ON i.id_issue = r.id_issue
-		LEFT JOIN issues.state st ON st.id_state = i.id_state
-		LEFT JOIN issues.release rel ON rel.id_release = r.id_release
-		LEFT JOIN agent.conversation conv ON conv.id_run = r.id_run
-		LEFT JOIN issues.report rep ON rep.id_report = conv.id_report
+		JOIN agent.run r ON r.id_run = fr.id_run`+runSubjectJoins+`
 		LEFT JOIN LATERAL (
 			SELECT t.stage FROM agent.task t WHERE t.id_run = fr.id_run ORDER BY t.id_task DESC LIMIT 1
 		) last_task ON fr.stage IS NULL
-		LEFT JOIN LATERAL (
-			SELECT e.from_phase
-			FROM agent.run_event e
-			WHERE e.id_run = fr.id_run AND e.to_phase = $4
-			ORDER BY e.created_at DESC, e.id_event DESC
-			LIMIT 1
-		) last_failure ON r.phase = $4
 		ORDER BY fr.id_run
 	`, idsUserAgent, constants.TaskStatusActive, constants.PrivateRunKinds, constants.PhaseFailed, constants.PhasePrOpen,
 		constants.ReleaseStatusDraft, constants.StaleHeartbeatAge, []string{
@@ -123,20 +126,24 @@ func (r *AgentFleetRepository) LoadRuns(ctx context.Context, idsUserAgent []int6
 	return runs, nil
 }
 
-// LoadAttempts returns the attempts of the runs by run.
+// LoadAttempts returns the attempts of the runs by run, of a private run only the active one.
 func (r *AgentFleetRepository) LoadAttempts(ctx context.Context, idsRun []int64) (map[int64][]model.TaskAttempt, error) {
 	rows, err := extctx.GetDb(ctx, r.pool).Query(ctx, `
-		SELECT id_run, status, started_at, finished_at
-		FROM agent.task
-		WHERE id_run = ANY($1)
-	`, idsRun)
+		SELECT t.id_run, t.id_user_agent, t.stage, t.attempt_no, t.status, t.created_at, t.started_at, t.finished_at,
+		       t.cost_usd, t.cost_estimated
+		FROM agent.task t
+		JOIN agent.run r ON r.id_run = t.id_run
+		WHERE t.id_run = ANY($1) AND (t.status = $2 OR r.kind <> ALL($3::text[]))
+		ORDER BY t.id_task
+	`, idsRun, constants.TaskStatusActive, constants.PrivateRunKinds)
 	if err != nil {
 		return nil, fmt.Errorf("querying fleet attempts: %w", err)
 	}
 	attempts := map[int64][]model.TaskAttempt{}
 	var idRun int64
 	var attempt model.TaskAttempt
-	_, err = pgx.ForEachRow(rows, []any{&idRun, &attempt.Status, &attempt.StartedAt, &attempt.FinishedAt}, func() error {
+	_, err = pgx.ForEachRow(rows, []any{&idRun, &attempt.IdUserAgent, &attempt.Stage, &attempt.AttemptNo, &attempt.Status,
+		&attempt.CreatedAt, &attempt.StartedAt, &attempt.FinishedAt, &attempt.CostUsd, &attempt.CostEstimated}, func() error {
 		attempts[idRun] = append(attempts[idRun], attempt)
 		return nil
 	})

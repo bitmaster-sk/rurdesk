@@ -815,7 +815,7 @@ files a new task titled with what you typed and drops you on its detail to flesh
 Actions that change data respect your project role — a viewer sees navigation and search
 but not create/edit commands. In the task list and on the Kanban board,
 <kbd>j</kbd>/<kbd>k</kbd> (or <kbd>↓</kbd>/<kbd>↑</kbd>) move the highlight and <kbd>↵</kbd>
-opens the highlighted task. On the board <kbd>h</kbd>/<kbd>l</kbd> (or <kbd>←</kbd>/<kbd>→</kbd>)
+opens the highlighted task; the same keys go through the [agent runs](../agentic-workflow/agent-runs.md#keyboard). On the board <kbd>h</kbd>/<kbd>l</kbd> (or <kbd>←</kbd>/<kbd>→</kbd>)
 move between columns, and in swimlanes <kbd>↓</kbd>/<kbd>↑</kbd> continue into the next lane;
 <kbd>x</kbd>,
 <kbd>Shift</kbd>+<kbd>↑</kbd>/<kbd>↓</kbd>, <kbd>Shift</kbd>+<kbd>X</kbd>, <kbd>e</kbd> and

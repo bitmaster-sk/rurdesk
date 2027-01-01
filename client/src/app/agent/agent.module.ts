@@ -48,6 +48,7 @@ import { AgentStateComponent } from './components/agent-state/agent-state.compon
 import { AgentStagesBarComponent } from './components/agent-stages-bar/agent-stages-bar.component';
 import { AgentBudgetComponent } from './components/agent-budget/agent-budget.component';
 import { AgentCellComponent } from './components/agent-cell/agent-cell.component';
+import { AgentTimeComponent } from './components/agent-time/agent-time.component';
 import { AgentWorkComponent } from './components/agent-work/agent-work.component';
 
 @NgModule({
@@ -68,6 +69,7 @@ import { AgentWorkComponent } from './components/agent-work/agent-work.component
         AgentStagesBarComponent,
         AgentBudgetComponent,
         AgentCellComponent,
+        AgentTimeComponent,
         AgentWorkComponent
     ],
     imports: [
@@ -121,6 +123,7 @@ import { AgentWorkComponent } from './components/agent-work/agent-work.component
         AgentStagesBarComponent,
         AgentBudgetComponent,
         AgentCellComponent,
+        AgentTimeComponent,
         AgentWorkComponent
     ]
 })

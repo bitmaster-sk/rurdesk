@@ -2053,6 +2053,11 @@
         "MENU_LABEL": "Agents",
         "RUNNING": "Running",
         "TITLE": "Agents",
+        "NAV": {
+            "LABEL": "Agents",
+            "AGENTS": "Agents",
+            "RUNS": "Runs"
+        },
         "COLUMN": {
             "AGENT": "Agent",
             "STATE": "State",
@@ -2117,6 +2122,62 @@
                 "CANCELLED": "Run cancelled",
                 "OTHER": "Run changed"
             }
+        },
+        "RUNS": {
+            "TITLE": "Runs",
+            "VIEW": {
+                "LABEL": "Active or finished runs",
+                "ACTIVE": "Active",
+                "FINISHED": "Finished"
+            },
+            "COLUMN": {
+                "RUN": "Run",
+                "AGENT": "Agent",
+                "STATE": "State",
+                "STAGE": "Stage",
+                "TIME": "Time",
+                "COST": "Cost"
+            },
+            "STATE": {
+                "WORKING": "Working",
+                "WAITING": "Needs you",
+                "QUEUED": "Queued",
+                "PAUSED": "Paused",
+                "CLOSED": "Task closed",
+                "DONE": "Done",
+                "ANSWERED": "Answered",
+                "FAILED": "Failed",
+                "CANCELLED": "Cancelled",
+                "UNKNOWN": "Unknown"
+            },
+            "KIND": {
+                "ISSUE": "Tasks",
+                "RELEASE_NOTES": "Release notes",
+                "CHAT": "Agent chat",
+                "REPORT": "Report chat"
+            },
+            "FILTER": {
+                "LABEL": "Filters",
+                "AGENT": "Filter by agent",
+                "PROJECT": "Filter by project",
+                "STATE": "Filter by state",
+                "KIND": "Filter by kind",
+                "ALL_AGENTS": "All agents",
+                "ALL_PROJECTS": "All projects",
+                "ALL_STATES": "All states",
+                "ALL_KINDS": "All kinds",
+                "UNKNOWN_AGENT": "Agent #{{id}}",
+                "UNKNOWN_PROJECT": "Project #{{id}}",
+                "CLEAR": "Clear filters"
+            },
+            "EMPTY": {
+                "ACTIVE": "No active runs",
+                "FINISHED": "No finished runs yet",
+                "FILTER": "No runs match the filters"
+            },
+            "LOAD_FAILED": "The runs could not be loaded.",
+            "MORE_FAILED": "More runs could not be loaded.",
+            "REFRESH_FAILED": "The list may be out of date."
         },
         "EMPTY": {
             "TITLE": "No agents yet",
@@ -2300,7 +2361,7 @@
             "SECTION": {
                 "GLOBAL": "Global",
                 "PALETTE": "In the palette",
-                "LIST": "Task list",
+                "LIST": "Lists",
                 "TIMELINE": "Gantt & Calendar"
             },
             "OPEN_PALETTE": "Open command palette",

@@ -1,12 +1,19 @@
 @if (stages().length > 0) {
-    <span
-        class="stages-bar"
-        role="img"
-        [attr.aria-label]="description()"
-        [uiTooltip]="description()"
-    >
+    <span class="stages-bar" role="img" [attr.aria-label]="description()" [uiTooltip]="list">
         @for (stage of stages(); track $index) {
             <i class="stages-bar__segment" [attr.data-status]="stage.status"></i>
         }
     </span>
 }
+
+<ng-template #list>
+    <div class="stages-bar__list">
+        @for (line of lines(); track $index) {
+            <div class="stages-bar__line">
+                <i class="stages-bar__segment" [attr.data-status]="line.status"></i>
+                <span class="stages-bar__name">{{ line.name }}</span>
+                <span class="stages-bar__status">{{ line.statusText }}</span>
+            </div>
+        }
+    </div>
+</ng-template>

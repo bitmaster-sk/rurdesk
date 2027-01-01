@@ -11,11 +11,12 @@ import (
 )
 
 type TeamRepository struct {
+	agentRunChangeReporter
 	pool *pgxpool.Pool
 }
 
-func NewTeamRepository(pool *pgxpool.Pool) *TeamRepository {
-	return &TeamRepository{pool: pool}
+func NewTeamRepository(pool *pgxpool.Pool, agentRunChanges AgentRunChangeListener) *TeamRepository {
+	return &TeamRepository{pool: pool, agentRunChangeReporter: agentRunChangeReporter{listener: agentRunChanges}}
 }
 
 func (r *TeamRepository) InsertTeam(ctx context.Context, team *model.Team) (*model.Team, error) {
@@ -42,8 +43,15 @@ func (r *TeamRepository) UpdateTeam(ctx context.Context, team *model.Team) error
 }
 
 func (r *TeamRepository) DeleteTeam(ctx context.Context, idTeam int64) error {
-	db := extctx.GetDb(ctx, r.pool)
-	_, err := db.Exec(ctx, `DELETE FROM users.team WHERE id_team = $1`, idTeam)
+	err := r.execLosingAgentRuns(ctx, r.pool, `
+		WITH deleted AS (
+			DELETE FROM users.team WHERE id_team = $2 RETURNING id_team
+		), lost AS (
+			SELECT prt.id_project, ust.id_user
+			FROM deleted
+			JOIN projects.project_team prt ON prt.id_team = deleted.id_team
+			JOIN users.user_team ust ON ust.id_team = deleted.id_team
+		)`+lostAgentRunsSelect, idTeam)
 	if err != nil {
 		return fmt.Errorf("deleting team: %w", err)
 	}
@@ -151,10 +159,13 @@ func (r *TeamRepository) InsertUserToTeam(ctx context.Context, idUser, idTeam in
 }
 
 func (r *TeamRepository) DeleteUserFromTeam(ctx context.Context, idUser, idTeam int64) error {
-	db := extctx.GetDb(ctx, r.pool)
-	_, err := db.Exec(ctx,
-		`DELETE FROM users.user_team WHERE id_user = $1 AND id_team = $2`,
-		idUser, idTeam)
+	err := r.execLosingAgentRuns(ctx, r.pool, `
+		WITH deleted AS (
+			DELETE FROM users.user_team WHERE id_user = $2 AND id_team = $3 RETURNING id_user, id_team
+		), lost AS (
+			SELECT prt.id_project, deleted.id_user
+			FROM deleted JOIN projects.project_team prt ON prt.id_team = deleted.id_team
+		)`+lostAgentRunsSelect, idUser, idTeam)
 	if err != nil {
 		return fmt.Errorf("deleting user from team: %w", err)
 	}

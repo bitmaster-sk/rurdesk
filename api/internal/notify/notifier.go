@@ -44,6 +44,7 @@ const (
 	SubjectAgentConversationState NoticeSubject = "agent_conversation_state"
 	SubjectAgentFleet             NoticeSubject = "agent_fleet"
 	SubjectAgentActivity          NoticeSubject = "agent_activity"
+	SubjectAgentRunList           NoticeSubject = "agent_run_list"
 )
 
 const (

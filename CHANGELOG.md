@@ -45,6 +45,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   the agents from all your projects: started and finished stages, waiting, failures, steps
   of people and pull requests. New events appear by themselves, and the list can be filtered
   by agent.
+- **Agent runs** — Runs next to the Agents page lists the active and finished runs of all your
+  projects with their state, stage, time and cost, and follows changes by itself. Filters by
+  agent, project, state and kind are in the address, so a link opens the same list. J and K
+  move between the runs and Enter opens one.
 - **Thinking effort in Agent chat** — pick it when you start a conversation or later in the
   header. Its default comes from the agent, and the form shows which one applies.
 - **Default effort of an agent** — one effort for everything the agent does, with optional
@@ -101,7 +105,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   (`CLAUDE_CODE_STOP_HOOK_BLOCK_CAP`) and then fails the stage at once, as the Goose gateway
   does. Until now such a stage could wait for the inactivity check.
 - **Stop in Agent chat** — also takes back a message that still waits in the queue.
+- **Arrow keys in open selects** — keys pressed in an open select no longer move the selection
+  in the task list or on the board.
 - **Icon of Agent chat** — it is now a chat bubble; the robot belongs to the new Agents page.
+
+### Removed
+
+- **`GET /api/private/project/:idProject/agent/runs`** — returns 404. Use
+  `GET /api/private/agent/runs?idProject=…&view=active` or `view=finished`, which returns
+  pages (`items`, `nextCursor`).
 
 ### Fixed
 

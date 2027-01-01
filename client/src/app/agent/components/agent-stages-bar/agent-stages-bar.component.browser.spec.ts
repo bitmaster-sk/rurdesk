@@ -84,12 +84,26 @@ describe('AgentStagesBarComponent (browser)', () => {
         );
     });
 
-    it('shows the same text on hover', async () => {
-        const { bar } = render([{ stage: 'pickup', status: 'done' }]);
+    it('lists every stage on its own line on hover', async () => {
+        const { bar } = render([
+            { stage: 'pickup', status: 'done' },
+            { stage: 'design', status: 'awaiting_approval' }
+        ]);
         bar?.dispatchEvent(new MouseEvent('mouseenter'));
+        const lines = () =>
+            [...document.querySelectorAll<HTMLElement>('ui-tooltip .stages-bar__line')].map(line =>
+                [...line.children].map(part => part.textContent?.trim()).filter(Boolean)
+            );
         await vi.waitFor(() =>
-            expect(document.querySelector('ui-tooltip')?.textContent?.trim()).toBe('Pickup: Done')
+            expect(lines()).toEqual([
+                ['Pickup', 'Done'],
+                ['Design', 'Waiting for your review']
+            ])
         );
+        const [first, second] = [
+            ...document.querySelectorAll<HTMLElement>('ui-tooltip .stages-bar__name')
+        ].map(name => name.getBoundingClientRect());
+        expect(second.top).toBeGreaterThanOrEqual(first.bottom);
     });
 
     it('names an unknown stage by its raw name', () => {

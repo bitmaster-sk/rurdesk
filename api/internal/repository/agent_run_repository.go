@@ -27,19 +27,20 @@ type PhaseTransitioner interface {
 	Transition(ctx context.Context, idProject, idIssue int64, toPhase string)
 }
 
-// RunEventListener learns about the event of every phase change once the change is committed.
-type RunEventListener interface {
-	RunEventCommitted(ctx context.Context, idEvent int64)
+// AgentRunEventListener learns about the event of every phase change once the change is committed.
+type AgentRunEventListener interface {
+	AgentRunEventCommitted(ctx context.Context, idEvent int64)
 }
 
 type AgentRunRepository struct {
 	pool              *pgxpool.Pool
 	phaseTransitioner PhaseTransitioner
-	eventListener     RunEventListener
+	eventListener     AgentRunEventListener
+	agentRunChangeReporter
 }
 
-func NewAgentRunRepository(pool *pgxpool.Pool) *AgentRunRepository {
-	return &AgentRunRepository{pool: pool}
+func NewAgentRunRepository(pool *pgxpool.Pool, agentRunChanges AgentRunChangeListener) *AgentRunRepository {
+	return &AgentRunRepository{pool: pool, agentRunChangeReporter: agentRunChangeReporter{listener: agentRunChanges}}
 }
 
 func (r *AgentRunRepository) WithPhaseStateTransitioner(transitioner PhaseTransitioner) *AgentRunRepository {
@@ -47,7 +48,7 @@ func (r *AgentRunRepository) WithPhaseStateTransitioner(transitioner PhaseTransi
 	return r
 }
 
-func (r *AgentRunRepository) WithRunEventListener(listener RunEventListener) *AgentRunRepository {
+func (r *AgentRunRepository) WithAgentRunEventListener(listener AgentRunEventListener) *AgentRunRepository {
 	r.eventListener = listener
 	return r
 }
@@ -140,18 +141,27 @@ func (r *AgentRunRepository) insertConversationRun(ctx context.Context, kind str
 		RETURNING %s`, agentRunColumns),
 		idUserAgent, idProject, kind, constants.PhaseQueued,
 	)
-	return scanAgentRun(row)
+	run, err := scanAgentRun(row)
+	if err != nil {
+		return nil, err
+	}
+	r.agentRunsChanged(ctx, AgentRunChange{IdsRun: []int64{run.IdRun}})
+	return run, nil
 }
 
 // SetChatProject gives a chat run the main project its conversation got after
 // the first message (a chat may start without one).
 func (r *AgentRunRepository) SetChatProject(ctx context.Context, idRun, idProject int64) error {
-	if _, err := extctx.GetDb(ctx, r.pool).Exec(ctx, `
+	tag, err := extctx.GetDb(ctx, r.pool).Exec(ctx, `
 		UPDATE agent.run SET id_project = $2
 		WHERE id_run = $1 AND kind = $3 AND id_project IS NULL`,
 		idRun, idProject, constants.RunKindChat,
-	); err != nil {
+	)
+	if err != nil {
 		return fmt.Errorf("setting project of chat run %d: %w", idRun, err)
+	}
+	if tag.RowsAffected() > 0 {
+		r.agentRunsChanged(ctx, AgentRunChange{IdsRun: []int64{idRun}})
 	}
 	return nil
 }
@@ -173,6 +183,7 @@ func (r *AgentRunRepository) insert(ctx context.Context, subject *model.AgentRun
 	if err != nil {
 		return nil, err
 	}
+	r.agentRunsChanged(ctx, AgentRunChange{IdsRun: []int64{run.IdRun}})
 	r.transitionState(ctx, run, constants.PhaseQueued)
 	return run, nil
 }
@@ -183,7 +194,12 @@ func (r *AgentRunRepository) UpdateStagePlan(ctx context.Context, idRun int64, s
 		RETURNING %s`, agentRunColumns),
 		idRun, stagePlan,
 	)
-	return scanAgentRun(row)
+	run, err := scanAgentRun(row)
+	if err != nil {
+		return nil, err
+	}
+	r.agentRunsChanged(ctx, AgentRunChange{IdsRun: []int64{idRun}})
+	return run, nil
 }
 
 // LoadActiveForUpdate locks and returns the run's non-terminal rows for an agent —
@@ -339,9 +355,17 @@ func (r *AgentRunRepository) DeleteByRelease(ctx context.Context, idRelease int6
 	`, idRelease); err != nil {
 		return fmt.Errorf("deleting release run tasks: %w", err)
 	}
-	if _, err := db.Exec(ctx, `DELETE FROM agent.run WHERE id_release = $1`, idRelease); err != nil {
+	rows, err := db.Query(ctx, `
+		DELETE FROM agent.run WHERE id_release = $1 RETURNING id_run, kind, id_project, NULL::bigint
+	`, idRelease)
+	if err != nil {
 		return fmt.Errorf("deleting release runs: %w", err)
 	}
+	deleted, err := collectDeletedAgentRuns(rows)
+	if err != nil {
+		return fmt.Errorf("deleting release runs: %w", err)
+	}
+	r.agentRunsChanged(ctx, AgentRunChange{Deleted: deleted})
 	return nil
 }
 
@@ -394,36 +418,6 @@ func (r *AgentRunRepository) LoadLatestWithPrByIssue(ctx context.Context, idIssu
 		return nil, nil
 	}
 	return run, err
-}
-
-// LoadByProject lists the project's issue and release runs. Chat runs are private
-// to their conversation owner and never listed here.
-func (r *AgentRunRepository) LoadByProject(ctx context.Context, idProject int64, limit int) ([]*model.AgentRun, error) {
-	db := extctx.GetDb(ctx, r.pool)
-	rows, err := db.Query(ctx, fmt.Sprintf(`
-		SELECT %s FROM agent.run
-		WHERE id_project = $1 AND kind <> ALL($3::text[])
-		ORDER BY created_at DESC
-		LIMIT $2`, agentRunColumns),
-		idProject, limit, constants.PrivateRunKinds,
-	)
-	if err != nil {
-		return nil, fmt.Errorf("querying runs by project: %w", err)
-	}
-	defer rows.Close()
-
-	var runs []*model.AgentRun
-	for rows.Next() {
-		run, scanErr := scanAgentRun(rows)
-		if scanErr != nil {
-			return nil, scanErr
-		}
-		runs = append(runs, run)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, fmt.Errorf("iterating runs by project: %w", err)
-	}
-	return runs, nil
 }
 
 func (r *AgentRunRepository) LoadActiveByAgent(ctx context.Context, idUserAgent int64, phases []string) ([]*model.AgentRun, error) {
@@ -580,7 +574,11 @@ func (r *AgentRunRepository) ReassignAgent(ctx context.Context, idRun, idUserAge
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, nil
 	}
-	return run, err
+	if err != nil {
+		return nil, err
+	}
+	r.agentRunsChanged(ctx, AgentRunChange{IdsRun: []int64{idRun}})
+	return run, nil
 }
 
 // TransitionPhase atomically transitions the run phase and writes a run_event. A terminal phase
@@ -657,8 +655,9 @@ func (r *AgentRunRepository) insertPhaseEvent(ctx context.Context, idRun int64, 
 	if err != nil {
 		return fmt.Errorf("inserting run event: %w", err)
 	}
+	r.agentRunsChanged(ctx, AgentRunChange{IdsRun: []int64{idRun}})
 	if r.eventListener != nil {
-		extctx.AfterCommit(ctx, func(ctx context.Context) { r.eventListener.RunEventCommitted(ctx, idEvent) })
+		extctx.AfterCommit(ctx, func(ctx context.Context) { r.eventListener.AgentRunEventCommitted(ctx, idEvent) })
 	}
 	return nil
 }

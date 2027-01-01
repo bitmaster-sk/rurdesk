@@ -2,11 +2,15 @@ package controller
 
 import (
 	"context"
+	"encoding/base64"
 	"errors"
 	"fmt"
 	"io"
 	"net/http"
+	"slices"
 	"strconv"
+	"strings"
+	"time"
 
 	"github.com/bitmaster-sk/rurdesk/api/internal/agent"
 	"github.com/bitmaster-sk/rurdesk/api/internal/constants"
@@ -23,6 +27,7 @@ import (
 
 type AgentRunController struct {
 	agentRunRepo    *repository.AgentRunRepository
+	runList         *agent.RunListReader
 	agentTaskRepo   *repository.AgentTaskRepository
 	tasks           *agent.TaskService
 	thinking        *agent.ThinkingService
@@ -40,6 +45,7 @@ type AgentRunController struct {
 
 func NewAgentRunController(
 	agentRunRepo *repository.AgentRunRepository,
+	runList *agent.RunListReader,
 	agentTaskRepo *repository.AgentTaskRepository,
 	tasks *agent.TaskService,
 	thinking *agent.ThinkingService,
@@ -56,6 +62,7 @@ func NewAgentRunController(
 ) *AgentRunController {
 	return &AgentRunController{
 		agentRunRepo:    agentRunRepo,
+		runList:         runList,
 		agentTaskRepo:   agentTaskRepo,
 		tasks:           tasks,
 		thinking:        thinking,
@@ -70,6 +77,32 @@ func NewAgentRunController(
 		notifier:        notifier,
 		pool:            pool,
 	}
+}
+
+func (ctrl *AgentRunController) GetRuns(c *gin.Context) {
+	ctx := c.Request.Context()
+	filter, err := parseRunListFilter(c)
+	if err != nil {
+		ResponseErr(c, err)
+		return
+	}
+	user, _ := extctx.GetUser(ctx)
+	idsProject, err := ctrl.acl.LoadVisibleProjectIds(ctx, user.IdUser)
+	if err != nil {
+		ResponseErr(c, err)
+		return
+	}
+	items, last, err := ctrl.runList.LoadRuns(ctx, model.RunViewer{IdUser: user.IdUser, IdsProject: idsProject}, filter)
+	if err != nil {
+		ResponseErr(c, err)
+		return
+	}
+	page := model.AgentRunPageRes{Items: items}
+	if last != nil {
+		cursor := encodeRunCursor(last)
+		page.NextCursor = &cursor
+	}
+	ResponseOk(c, page)
 }
 
 func (ctrl *AgentRunController) GetRun(c *gin.Context) {
@@ -146,35 +179,6 @@ func (ctrl *AgentRunController) GetRunByIssue(c *gin.Context) {
 	ctrl.respondRunSnapshot(ctx, c, run)
 }
 
-func (ctrl *AgentRunController) GetRunsByProject(c *gin.Context) {
-	idProject, err := strconv.ParseInt(c.Param("idProject"), 10, 64)
-	if err != nil {
-		_ = c.Error(err)
-		c.Status(http.StatusBadRequest)
-		return
-	}
-
-	ctx := c.Request.Context()
-	user, _ := extctx.GetUser(ctx)
-
-	if !ctrl.acl.CanReadProject(ctx, user.IdUser, idProject) {
-		_ = c.Error(errs.ErrForbidden)
-		c.Status(http.StatusForbidden)
-		return
-	}
-
-	runs, err := ctrl.agentRunRepo.LoadByProject(ctx, idProject, 50)
-	if err != nil {
-		_ = c.Error(err)
-		c.Status(http.StatusInternalServerError)
-		return
-	}
-	if runs == nil {
-		runs = []*model.AgentRun{}
-	}
-	c.JSON(http.StatusOK, runs)
-}
-
 // Approve transitions awaiting_approval → in_progress. The scheduler picks up
 // the next stage on its next tick.
 func (ctrl *AgentRunController) Approve(c *gin.Context) {
@@ -231,7 +235,7 @@ func (ctrl *AgentRunController) Approve(c *gin.Context) {
 	idUser := user.IdUser
 	updated, err := ctrl.agentRunRepo.TransitionPhase(
 		ctx, idRun, constants.PhaseAwaitingApproval, constants.PhaseInProgress,
-		constants.ActorTypeUser, &idUser, "approved",
+		constants.ActorTypeUser, &idUser, constants.RunEventApproved,
 	)
 	if err == repository.ErrPhaseMismatch {
 		_ = c.Error(errs.ErrPhaseMismatch)
@@ -993,4 +997,68 @@ func (ctrl *AgentRunController) loadAgentRun(ctx context.Context, idRun int64) (
 		return nil, repository.ErrRunNotFound
 	}
 	return run, nil
+}
+
+func parseRunListFilter(c *gin.Context) (model.AgentRunListFilter, error) {
+	filter := model.AgentRunListFilter{View: c.DefaultQuery("view", constants.RunViewActive), State: c.Query("state"), Kind: c.Query("kind")}
+	states, isView := constants.RunStatesByView[filter.View]
+	if !isView {
+		return filter, errs.ErrBadRequest.WithMessage("view must be active or finished")
+	}
+	if filter.State != "" && !slices.Contains(states, filter.State) {
+		return filter, errs.ErrBadRequest.WithMessage("state must be one of " + strings.Join(states, ", "))
+	}
+	if filter.Kind != "" && !slices.Contains(constants.AllRunKinds, filter.Kind) {
+		return filter, errs.ErrBadRequest.WithMessage("kind must be one of " + strings.Join(constants.AllRunKinds, ", "))
+	}
+	var err error
+	if filter.Limit, err = queryPageLimit(c); err != nil {
+		return filter, err
+	}
+	if filter.IdUserAgent, err = queryId(c, "idUserAgent"); err != nil {
+		return filter, err
+	}
+	if filter.IdProject, err = queryId(c, "idProject"); err != nil {
+		return filter, err
+	}
+	if value := c.Query("cursor"); value != "" {
+		if filter.After = decodeRunCursor(value, filter.View); filter.After == nil {
+			return filter, errs.ErrBadRequest.WithMessage("invalid cursor")
+		}
+	}
+	return filter, nil
+}
+
+// encodeRunCursor puts what the view is ordered by before the run, so a cursor fits only the view it comes from.
+func encodeRunCursor(last *model.AgentRunCursor) string {
+	position := last.State
+	if last.FinishedAt != nil {
+		position = strconv.FormatInt(last.FinishedAt.UnixMilli(), 10)
+	}
+	return base64.URLEncoding.EncodeToString(fmt.Appendf(nil, "%s:%d", position, last.IdRun))
+}
+
+// decodeRunCursor returns nil for a cursor that is not valid in the view.
+func decodeRunCursor(value, view string) *model.AgentRunCursor {
+	decoded, err := base64.URLEncoding.DecodeString(value)
+	if err != nil {
+		return nil
+	}
+	position, id, _ := strings.Cut(string(decoded), ":")
+	idRun, err := strconv.ParseInt(id, 10, 64)
+	if err != nil || idRun < 1 {
+		return nil
+	}
+	if view == constants.RunViewActive {
+		if !slices.Contains(constants.RunStatesByView[view], position) {
+			return nil
+		}
+		return &model.AgentRunCursor{IdRun: idRun, State: position}
+	}
+	milliseconds, err := strconv.ParseInt(position, 10, 64)
+	if err != nil {
+		return nil
+	}
+	finishedAt := time.UnixMilli(milliseconds)
+	return &model.AgentRunCursor{IdRun: idRun, FinishedAt: &finishedAt}
 }

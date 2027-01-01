@@ -1,0 +1,44 @@
+:host {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--ui-space);
+    min-width: 0;
+}
+
+.run-filters__field {
+    width: 9.5rem;
+}
+
+.run-filters__option {
+    display: flex;
+    align-items: center;
+    gap: var(--ui-space);
+    min-width: 0;
+}
+
+.run-filters__name {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+@media (max-width: 768px) {
+    :host {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .run-filters__field {
+        width: 100%;
+    }
+
+    .run-filters__field ::ng-deep .ui-select-trigger,
+    .run-filters__clear ::ng-deep .ui-button {
+        min-height: 44px;
+    }
+
+    .run-filters__clear {
+        justify-self: start;
+    }
+}

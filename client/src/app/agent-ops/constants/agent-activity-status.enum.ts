@@ -1,5 +1,1 @@
-export enum AgentActivityStatus {
-    Loading = 'loading',
-    Ready = 'ready',
-    Failed = 'failed'
-}
+export { LivePageStatus as AgentActivityStatus } from './live-page-status.enum';

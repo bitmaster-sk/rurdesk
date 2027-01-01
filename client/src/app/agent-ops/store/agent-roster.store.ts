@@ -1,13 +1,11 @@
-import { DestroyRef, Injectable, computed, inject, signal } from '@angular/core';
+import { Injectable, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { Subscription } from 'rxjs';
 import { AgentState } from 'src/app/agent/constants/agent-state.enum';
-import { User } from 'src/app/auth/model/user.model';
 import { ProjectContextStore } from 'src/app/home/store/project-context.store';
-import { UserApi } from 'src/app/user/api/user.api.service';
 import { AgentFleetStatus } from '../constants/agent-fleet-status.enum';
 import { AgentRosterConverter, STATE_ORDER } from '../converter/agent-roster.converter';
 import { AgentFleetStore } from './agent-fleet.store';
+import { AgentUserStore } from './agent-user.store';
 
 /** The states that the filter offers only while an agent has them. */
 const OPTIONAL_STATES = [AgentState.Offline, AgentState.WaitingOthers];
@@ -15,26 +13,17 @@ const OPTIONAL_STATES = [AgentState.Offline, AgentState.WaitingOthers];
 @Injectable()
 export class AgentRosterStore {
     private readonly fleetStore = inject(AgentFleetStore);
-    private readonly userApi = inject(UserApi);
     private readonly projectContext = inject(ProjectContextStore);
-    private readonly destroyRef = inject(DestroyRef);
+    private readonly users = new AgentUserStore();
 
-    private readonly users = signal<User[] | null>(null);
-    private readonly isUsersFailed = signal(false);
-    private usersRequest: Subscription | null = null;
-    /** Users outside the fleet whose names are shown. */
-    private readonly idsNamed = new Set<number>();
-    /** Unknown users that were already loaded for. */
-    private readonly idsRequested = new Set<number>();
-
-    public readonly knownUsers = computed(() => this.users() ?? []);
+    public readonly knownUsers = this.users.known;
 
     public readonly status = computed(() => {
         const status = this.fleetStore.status();
-        if (status !== AgentFleetStatus.Ready || this.users() !== null) {
+        if (status !== AgentFleetStatus.Ready || this.users.isLoaded()) {
             return status;
         }
-        return this.isUsersFailed() ? AgentFleetStatus.Failed : AgentFleetStatus.Loading;
+        return this.users.isFailed() ? AgentFleetStatus.Failed : AgentFleetStatus.Loading;
     });
 
     public readonly rows = computed(() =>
@@ -71,49 +60,19 @@ export class AgentRosterStore {
 
     public constructor() {
         this.fleetStore.changed$
-            .pipe(takeUntilDestroyed(this.destroyRef))
-            .subscribe(() => this.loadUnknownUsers());
+            .pipe(takeUntilDestroyed())
+            .subscribe(() =>
+                this.loadNames(this.fleetStore.fleet().map(agent => agent.idUserAgent))
+            );
     }
 
     public load(): void {
         this.fleetStore.load();
-        this.loadUsers();
+        this.users.load();
     }
 
     /** Loads the users again when a name is missing, at most once for each of them. */
     public loadNames(ids: number[]): void {
-        ids.forEach(id => this.idsNamed.add(id));
-        this.loadUnknownUsers();
-    }
-
-    private loadUsers(): void {
-        this.usersRequest?.unsubscribe();
-        this.isUsersFailed.set(false);
-        this.usersRequest = this.userApi
-            .load$()
-            .pipe(takeUntilDestroyed(this.destroyRef))
-            .subscribe({
-                next: users => {
-                    this.users.set(users);
-                    this.loadUnknownUsers();
-                },
-                error: () => this.isUsersFailed.set(true)
-            });
-    }
-
-    private loadUnknownUsers(): void {
-        const users = this.users();
-        if (users === null) {
-            return;
-        }
-        const idsKnown = new Set([...users.map(user => user.idUser), ...this.idsRequested]);
-        const idsUnknown = [
-            ...this.fleetStore.fleet().map(agent => agent.idUserAgent),
-            ...this.idsNamed
-        ].filter(id => !idsKnown.has(id));
-        if (idsUnknown.length > 0) {
-            idsUnknown.forEach(id => this.idsRequested.add(id));
-            this.loadUsers();
-        }
+        this.users.loadNames(ids);
     }
 }

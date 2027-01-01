@@ -64,8 +64,12 @@
                 @if (stageLabel(); as label) {
                     <span class="agent-work__part agent-work__stage">{{ label | translate }}</span>
                 }
-                @if (elapsed(); as time) {
-                    <span class="agent-work__part agent-work__time">{{ time }}</span>
+                @if (item.elapsedMs !== null || item.runningSince) {
+                    <app-agent-time
+                        class="agent-work__part agent-work__time"
+                        [elapsedMs]="item.elapsedMs"
+                        [runningSince]="item.runningSince"
+                    />
                 }
                 @if (item.isStale) {
                     <span class="agent-work__part agent-work__stale">

@@ -1,0 +1,177 @@
+.runs__toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    flex-shrink: 0;
+    align-items: center;
+    gap: var(--ui-space) var(--ui-space-l);
+    padding: var(--ui-space) var(--ui-space-l);
+}
+
+.runs__notice {
+    display: flex;
+    flex-shrink: 0;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--ui-space);
+    padding: 0 var(--ui-space-l) var(--ui-space);
+}
+
+.runs__more {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: var(--ui-space);
+    padding: var(--ui-space-m);
+}
+
+.runs__title,
+.runs__details,
+.runs__stage-name {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.runs__link {
+    // Keeps a focused row out from under the heading of the table.
+    scroll-margin-block: 4rem;
+
+    &:focus-visible {
+        outline: none;
+        text-decoration: underline;
+    }
+}
+
+.runs tbody tr:focus-within td {
+    background: var(--ui-table-row-hover-bg);
+}
+
+.runs tbody tr:focus-within td:first-child {
+    box-shadow: inset 3px 0 0 var(--ui-color-primary);
+}
+
+.runs__details,
+.runs__finished,
+.runs__stale,
+.runs__summary {
+    color: var(--ui-color-text-muted);
+    font-size: var(--font-size-s);
+}
+
+.runs__part + .runs__part::before {
+    content: '·';
+    margin-inline: 0.5rem;
+}
+
+.runs__finished {
+    display: block;
+}
+
+.runs__stale tabler-icon {
+    vertical-align: text-bottom;
+}
+
+.runs__time,
+.runs__cost {
+    font-variant-numeric: tabular-nums;
+}
+
+@media (min-width: 769px) {
+    // Without fixed columns a long title widens the table instead of being shortened.
+    .runs {
+        table-layout: fixed;
+
+        td {
+            vertical-align: top;
+        }
+    }
+
+    .runs__table {
+        margin: 0 var(--ui-space-l) var(--ui-space-l);
+    }
+
+    // The avatar is higher than a line; the name stays level with the run.
+    .runs__cell {
+        margin-block: calc((1lh - 1.75rem) / 2);
+    }
+
+    .runs__agent {
+        width: 11rem;
+    }
+
+    .runs__state {
+        width: 13.5rem;
+    }
+
+    .runs__stage {
+        width: 11rem;
+    }
+
+    .runs__time {
+        width: 8.5rem;
+    }
+
+    .runs__cost {
+        width: 6rem;
+        text-align: right;
+    }
+}
+
+@media (min-width: 1280px) {
+    .runs__stage-below {
+        display: none;
+    }
+}
+
+@media (max-width: 1279px) {
+    .runs__stage {
+        display: none;
+    }
+}
+
+@media (max-width: 768px) {
+    // The top bar of the phone names the page.
+    .page-header {
+        display: none;
+    }
+
+    .runs__toolbar app-run-filters {
+        width: 100%;
+    }
+
+    .runs__toolbar,
+    .runs__more,
+    .runs__notice {
+        ::ng-deep .ui-button {
+            min-height: 44px;
+        }
+    }
+
+    .runs__table {
+        border: 0;
+        border-radius: 0;
+    }
+
+    // The cells of a list row leave gaps, so the row itself is highlighted.
+    .runs tbody tr:focus-within {
+        background: var(--ui-table-row-hover-bg);
+        box-shadow: inset 3px 0 0 var(--ui-color-primary);
+
+        td {
+            background: none;
+        }
+
+        td:first-child {
+            box-shadow: none;
+        }
+    }
+
+    .runs__stage-below {
+        display: none;
+    }
+
+    .runs__summary {
+        flex-wrap: wrap;
+    }
+}

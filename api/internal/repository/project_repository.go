@@ -12,11 +12,12 @@ import (
 )
 
 type ProjectRepository struct {
+	agentRunChangeReporter
 	pool *pgxpool.Pool
 }
 
-func NewProjectRepository(pool *pgxpool.Pool) *ProjectRepository {
-	return &ProjectRepository{pool: pool}
+func NewProjectRepository(pool *pgxpool.Pool, agentRunChanges AgentRunChangeListener) *ProjectRepository {
+	return &ProjectRepository{pool: pool, agentRunChangeReporter: agentRunChangeReporter{listener: agentRunChanges}}
 }
 
 func (r *ProjectRepository) InsertProject(ctx context.Context, p *model.Project) (*model.Project, error) {
@@ -45,8 +46,29 @@ func (r *ProjectRepository) UpdateProject(ctx context.Context, p *model.Project)
 }
 
 func (r *ProjectRepository) DeleteProject(ctx context.Context, idProject int64) error {
-	db := extctx.GetDb(ctx, r.pool)
-	_, err := db.Exec(ctx, `DELETE FROM projects.project WHERE id_project = $1`, idProject)
+	err := r.execLosingAgentRuns(ctx, r.pool, `
+		WITH deleted AS (
+			DELETE FROM projects.project WHERE id_project = $2 RETURNING id_project
+		), lost AS (
+			SELECT pru.id_project, pru.id_user
+			FROM deleted JOIN projects.project_user pru ON pru.id_project = deleted.id_project
+			UNION
+			SELECT prt.id_project, ust.id_user
+			FROM deleted
+			JOIN projects.project_team prt ON prt.id_project = deleted.id_project
+			JOIN users.user_team ust ON ust.id_team = prt.id_team
+			UNION
+			SELECT deleted.id_project, usr.id_user
+			FROM deleted CROSS JOIN users.user usr
+			WHERE usr.is_admin
+		)`+lostAgentRunsSelect+`
+		UNION ALL
+		SELECT r.id_project, ARRAY[conv.id_user], array_agg(r.id_run ORDER BY r.id_run)
+		FROM deleted
+		JOIN agent.run r ON r.id_project = deleted.id_project AND r.kind = ANY($1::text[])
+		JOIN agent.conversation conv ON conv.id_run = r.id_run
+		GROUP BY r.id_project, conv.id_user
+	`, idProject)
 	if err != nil {
 		return fmt.Errorf("deleting project: %w", err)
 	}
@@ -270,10 +292,10 @@ func (r *ProjectRepository) UpdateProjectTeamRole(ctx context.Context, idProject
 }
 
 func (r *ProjectRepository) DeleteProjectUser(ctx context.Context, idProject, idUser int64) error {
-	db := extctx.GetDb(ctx, r.pool)
-	_, err := db.Exec(ctx,
-		`DELETE FROM projects.project_user WHERE id_project = $1 AND id_user = $2`,
-		idProject, idUser)
+	err := r.execLosingAgentRuns(ctx, r.pool, `
+		WITH lost AS (
+			DELETE FROM projects.project_user WHERE id_project = $2 AND id_user = $3 RETURNING id_project, id_user
+		)`+lostAgentRunsSelect, idProject, idUser)
 	if err != nil {
 		return fmt.Errorf("deleting project user: %w", err)
 	}
@@ -281,10 +303,13 @@ func (r *ProjectRepository) DeleteProjectUser(ctx context.Context, idProject, id
 }
 
 func (r *ProjectRepository) DeleteProjectTeam(ctx context.Context, idProject, idTeam int64) error {
-	db := extctx.GetDb(ctx, r.pool)
-	_, err := db.Exec(ctx,
-		`DELETE FROM projects.project_team WHERE id_project = $1 AND id_team = $2`,
-		idProject, idTeam)
+	err := r.execLosingAgentRuns(ctx, r.pool, `
+		WITH deleted AS (
+			DELETE FROM projects.project_team WHERE id_project = $2 AND id_team = $3 RETURNING id_project, id_team
+		), lost AS (
+			SELECT deleted.id_project, ust.id_user
+			FROM deleted JOIN users.user_team ust ON ust.id_team = deleted.id_team
+		)`+lostAgentRunsSelect, idProject, idTeam)
 	if err != nil {
 		return fmt.Errorf("deleting project team: %w", err)
 	}

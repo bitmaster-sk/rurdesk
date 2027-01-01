@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"maps"
 	"slices"
 	"time"
 
@@ -37,10 +38,11 @@ const conversationMessageQuery = `
 
 type AgentConversationRepository struct {
 	pool *pgxpool.Pool
+	agentRunChangeReporter
 }
 
-func NewAgentConversationRepository(pool *pgxpool.Pool) *AgentConversationRepository {
-	return &AgentConversationRepository{pool: pool}
+func NewAgentConversationRepository(pool *pgxpool.Pool, agentRunChanges AgentRunChangeListener) *AgentConversationRepository {
+	return &AgentConversationRepository{pool: pool, agentRunChangeReporter: agentRunChangeReporter{listener: agentRunChanges}}
 }
 
 // InsertConversation refuses a second conversation of the user about the same report.
@@ -253,11 +255,18 @@ func (r *AgentConversationRepository) RemoveContextProject(ctx context.Context, 
 // DeleteConversation removes the conversation with its run and turns.
 func (r *AgentConversationRepository) DeleteConversation(ctx context.Context, idConversation int64) error {
 	db := extctx.GetDb(ctx, r.pool)
-	if _, err := db.Exec(ctx, `
-		DELETE FROM agent.run
-		WHERE id_run = (SELECT id_run FROM agent.conversation WHERE id_conversation = $1)`,
+	rows, err := db.Query(ctx, `
+		DELETE FROM agent.run r
+		USING agent.conversation cnv
+		WHERE cnv.id_conversation = $1 AND r.id_run = cnv.id_run
+		RETURNING r.id_run, r.kind, r.id_project, cnv.id_user`,
 		idConversation,
-	); err != nil {
+	)
+	if err != nil {
+		return fmt.Errorf("deleting conversation run: %w", err)
+	}
+	deleted, err := collectDeletedAgentRuns(rows)
+	if err != nil {
 		return fmt.Errorf("deleting conversation run: %w", err)
 	}
 	if _, err := db.Exec(ctx, `
@@ -266,6 +275,7 @@ func (r *AgentConversationRepository) DeleteConversation(ctx context.Context, id
 	); err != nil {
 		return fmt.Errorf("deleting conversation: %w", err)
 	}
+	r.agentRunsChanged(ctx, AgentRunChange{Deleted: deleted})
 	return nil
 }
 
@@ -287,7 +297,7 @@ func (r *AgentConversationRepository) DeleteConversationsOfReport(ctx context.Co
 	if err != nil {
 		return nil, fmt.Errorf("locking conversations of report %d: %w", idReport, err)
 	}
-	var idsRun []int64
+	ownerByRun := map[int64]int64{}
 	byRun := map[int64]*model.DeletedAgentConversation{}
 	deleted, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (*model.DeletedAgentConversation, error) {
 		conversation := &model.DeletedAgentConversation{}
@@ -296,7 +306,7 @@ func (r *AgentConversationRepository) DeleteConversationsOfReport(ctx context.Co
 			return nil, err
 		}
 		if idRun != nil {
-			idsRun = append(idsRun, *idRun)
+			ownerByRun[*idRun] = conversation.IdUser
 			byRun[*idRun] = conversation
 		}
 		return conversation, nil
@@ -304,7 +314,7 @@ func (r *AgentConversationRepository) DeleteConversationsOfReport(ctx context.Co
 	if err != nil {
 		return nil, fmt.Errorf("collecting conversations of report %d: %w", idReport, err)
 	}
-	runs, err := r.deleteRuns(ctx, idsRun)
+	runs, err := r.deleteRuns(ctx, ownerByRun)
 	if err != nil {
 		return nil, fmt.Errorf("deleting runs of report %d: %w", idReport, err)
 	}
@@ -328,7 +338,7 @@ func (r *AgentConversationRepository) DeleteChatRunsOfOwner(ctx context.Context,
 	}
 	// Conversation rows first, then their runs: the order every turn transaction locks in.
 	rows, err := db.Query(ctx, `
-		SELECT id_run FROM agent.conversation
+		SELECT id_run, id_user FROM agent.conversation
 		WHERE (id_user = $1 OR id_report IN (SELECT id_report FROM issues.report WHERE create_by = $1))
 		  AND id_run IS NOT NULL
 		ORDER BY id_conversation
@@ -338,11 +348,16 @@ func (r *AgentConversationRepository) DeleteChatRunsOfOwner(ctx context.Context,
 	if err != nil {
 		return nil, fmt.Errorf("locking conversations of user %d: %w", idUser, err)
 	}
-	idsRun, err := pgx.CollectRows(rows, pgx.RowTo[int64])
+	ownerByRun := map[int64]int64{}
+	var idRun, idOwner int64
+	_, err = pgx.ForEachRow(rows, []any{&idRun, &idOwner}, func() error {
+		ownerByRun[idRun] = idOwner
+		return nil
+	})
 	if err != nil {
 		return nil, fmt.Errorf("collecting chat runs of user %d: %w", idUser, err)
 	}
-	runs, err := r.deleteRuns(ctx, idsRun)
+	runs, err := r.deleteRuns(ctx, ownerByRun)
 	if err != nil {
 		return nil, fmt.Errorf("deleting chat runs of user %d: %w", idUser, err)
 	}
@@ -351,10 +366,11 @@ func (r *AgentConversationRepository) DeleteChatRunsOfOwner(ctx context.Context,
 
 // deleteRuns deletes the runs with their turns and returns those that had a turn, whose worktrees
 // the gateway should drop. Call it with the conversations of the runs locked.
-func (r *AgentConversationRepository) deleteRuns(ctx context.Context, idsRun []int64) ([]*model.AgentRun, error) {
-	if len(idsRun) == 0 {
+func (r *AgentConversationRepository) deleteRuns(ctx context.Context, ownerByRun map[int64]int64) ([]*model.AgentRun, error) {
+	if len(ownerByRun) == 0 {
 		return nil, nil
 	}
+	idsRun := slices.Sorted(maps.Keys(ownerByRun))
 	db := extctx.GetDb(ctx, r.pool)
 	if _, err := db.Exec(ctx, `SELECT 1 FROM agent.run WHERE id_run = ANY($1) ORDER BY id_run FOR UPDATE`, idsRun); err != nil {
 		return nil, fmt.Errorf("locking runs: %w", err)
@@ -372,17 +388,28 @@ func (r *AgentConversationRepository) deleteRuns(ctx context.Context, idsRun []i
 		return nil, fmt.Errorf("deleting runs: %w", err)
 	}
 	defer runRows.Close()
-	var deleted []*model.AgentRun
+	var withTurn []*model.AgentRun
+	var deleted []DeletedAgentRun
 	for runRows.Next() {
 		run, err := scanAgentRun(runRows)
 		if err != nil {
 			return nil, fmt.Errorf("scanning deleted run: %w", err)
 		}
+		idOwner := ownerByRun[run.IdRun]
+		subject := model.RunSubject{Kind: run.Kind, IdOwner: &idOwner}
+		if run.IdProject != 0 {
+			subject.IdProject = &run.IdProject
+		}
+		deleted = append(deleted, DeletedAgentRun{IdRun: run.IdRun, RunSubject: subject})
 		if slices.Contains(idsRunWithTurn, run.IdRun) {
-			deleted = append(deleted, run)
+			withTurn = append(withTurn, run)
 		}
 	}
-	return deleted, runRows.Err()
+	if err := runRows.Err(); err != nil {
+		return nil, fmt.Errorf("deleting runs: %w", err)
+	}
+	r.agentRunsChanged(ctx, AgentRunChange{Deleted: deleted})
+	return withTurn, nil
 }
 
 // LoadMessages returns the conversation in posting order.

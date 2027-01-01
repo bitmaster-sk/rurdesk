@@ -22,10 +22,6 @@ export class AgentRunApi {
         );
     }
 
-    public loadByProject$(idProject: number): Observable<AgentRun[]> {
-        return this.http.get<AgentRun[]>(`/api/private/project/${idProject}/agent/runs`);
-    }
-
     public loadOne$(idRun: number): Observable<AgentRun> {
         return this.http.get<AgentRun>(`/api/private/agent/run/${idRun}`);
     }

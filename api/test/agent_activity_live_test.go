@@ -28,7 +28,7 @@ func (s *AgentFleetSuite) activityLive(idsUser ...int64) *liveActivity {
 	recorder.Connect(idsUser...)
 	notifier := agent.NewActivityNotifier(injector.GetActivityReader(), injector.GetAclService(), recorder)
 	return &liveActivity{s: s, recorder: recorder,
-		runs: repository.NewAgentRunRepository(s.App.Pool).WithRunEventListener(notifier)}
+		runs: repository.NewAgentRunRepository(s.App.Pool, nil).WithAgentRunEventListener(notifier)}
 }
 
 // next returns the only notice since the last call and who got it.
