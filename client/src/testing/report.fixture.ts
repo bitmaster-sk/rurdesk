@@ -3,9 +3,11 @@ import {
     ReportBucket,
     ReportCatalog,
     ReportCatalogControl,
+    ReportCatalogMeasure,
     ReportCatalogWhere,
     ReportControl,
     ReportDefinition,
+    ReportOp,
     ReportOptions,
     ReportQueryRes,
     ReportResult
@@ -43,6 +45,9 @@ const DEFINITION: ReportDefinition = {
 const BUCKETS: ReportBucket[] = ['day', 'week', 'month'];
 const names = (key: string): ReportCatalogWhere => ({ key, kind: 'names', isNullable: true });
 const period = (key: string): ReportCatalogWhere => ({ key, kind: 'period', isNullable: false });
+const DURATION_OPS: ReportOp[] = ['avg', 'median', 'p85'];
+const durations = (field: string): ReportCatalogMeasure[] =>
+    DURATION_OPS.map(op => ({ op, field, unit: 'seconds' }));
 const TASK_WHERE: ReportCatalogWhere[] = [
     { key: 'projects', kind: 'projects', isNullable: false },
     names('states'),
@@ -54,7 +59,7 @@ const TASK_WHERE: ReportCatalogWhere[] = [
     { key: 'authors', kind: 'users', isNullable: false }
 ];
 const FLAG: ReportCatalogWhere = { key: 'isOpen', kind: 'flag', isNullable: false };
-const PERIODS = [period('createdAt'), period('updatedAt')];
+const PERIODS = [period('createdAt'), period('updatedAt'), period('closedAt')];
 const namesControl = (name: ReportControl, field: string): ReportCatalogControl => ({
     name,
     kind: 'names',
@@ -78,7 +83,8 @@ const CATALOG: ReportCatalog = {
                 { name: 'sprint' },
                 { name: 'isOpen' },
                 { name: 'createdAt', buckets: BUCKETS },
-                { name: 'updatedAt', buckets: BUCKETS }
+                { name: 'updatedAt', buckets: BUCKETS },
+                { name: 'closedAt', buckets: BUCKETS }
             ],
             measures: [
                 { op: 'count' },
@@ -87,7 +93,9 @@ const CATALOG: ReportCatalog = {
                 { op: 'sum', field: 'tracked', unit: 'seconds' },
                 { op: 'avg', field: 'tracked', unit: 'seconds' },
                 { op: 'sum', field: 'points', unit: 'points' },
-                { op: 'avg', field: 'points', unit: 'points' }
+                { op: 'avg', field: 'points', unit: 'points' },
+                ...durations('leadTime'),
+                ...durations('cycleTime')
             ],
             where: [...TASK_WHERE, FLAG, ...PERIODS]
         },
@@ -126,8 +134,8 @@ const CATALOG: ReportCatalog = {
             name: 'dateRange',
             kind: 'period',
             targets: {
-                issue: ['createdAt', 'updatedAt'],
-                track: ['createdAt', 'updatedAt', 'startAt']
+                issue: ['createdAt', 'updatedAt', 'closedAt'],
+                track: ['createdAt', 'updatedAt', 'closedAt', 'startAt']
             }
         },
         {

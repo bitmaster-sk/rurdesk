@@ -12,5 +12,6 @@ const (
 	IssueFieldSprint      = "sprint"
 	IssueFieldCreatedAt   = "createdAt"
 	IssueFieldUpdatedAt   = "updatedAt"
+	IssueFieldClosedAt    = "closedAt"
 	IssueFieldScheduledAt = "scheduledAt"
 )

@@ -14,7 +14,7 @@ export type ReportBucket = 'day' | 'week' | 'month';
 
 export type ReportOrder = 'value' | 'label';
 
-export type ReportOp = 'count' | 'sum' | 'avg';
+export type ReportOp = 'count' | 'sum' | 'avg' | 'median' | 'p85';
 
 /** Local days as `YYYY-MM-DD`, or a rolling window such as `30d`. */
 export interface ReportPeriod {
@@ -132,6 +132,12 @@ export interface ReportWarning {
     values: string[];
 }
 
+/** How many of the closed tasks a block could count. */
+export interface ReportCoverage {
+    counted: number;
+    total: number;
+}
+
 export interface ReportResult {
     id: string;
     status: 'ok' | 'error';
@@ -141,6 +147,7 @@ export interface ReportResult {
     rows: ReportRow[];
     hasOther: boolean;
     isTruncated: boolean;
+    coverage?: ReportCoverage;
 }
 
 export interface ReportQueryRes {

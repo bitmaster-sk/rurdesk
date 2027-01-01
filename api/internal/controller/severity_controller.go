@@ -118,52 +118,12 @@ func (sc *SeverityController) EditSeverity(c *gin.Context) {
 	ctx := c.Request.Context()
 	user, _ := extctx.GetUser(ctx)
 
-	var severity *model.Severity
-	err = extctx.RunInTx(ctx, sc.pool, func(ctx context.Context) error {
-		if !sc.acl.CanUpdateSeverity(ctx, user.IdUser, dto.IdProject) {
-			return errs.ErrForbidden
-		}
-		var err error
-		severity, err = sc.severityRepo.LoadSeverity(ctx, dto.IdProject, dto.IdSeverity)
-		if err != nil {
-			return err
-		}
-		severity.Title = dto.Title
-		severity.Color = dto.Color
-		severity.OrderRank = dto.OrderRank
-
-		if severity.Protected {
-			oldIdSeverity := severity.IdSeverity
-			if err := sc.severityRepo.DeleteProjectSeverity(ctx, severity); err != nil {
-				return err
-			}
-			severity, err = sc.severityRepo.InsertSeverity(ctx, severity)
-			if err != nil {
-				return err
-			}
-			if err := sc.severityRepo.InsertProjectSeverity(ctx, severity); err != nil {
-				return err
-			}
-			// InsertProjectSeverity appends at the end; honor the requested order
-			// so reordering a protected default keeps its position after the fork.
-			if err := sc.severityRepo.UpdateProjectSeverity(ctx, severity); err != nil {
-				return err
-			}
-			// Migrate the project's issues onto the forked copy so they are not
-			// orphaned on the now-unmapped shared default.
-			return sc.severityRepo.ReassignIssuesSeverity(ctx, severity.IdProject, oldIdSeverity, &severity.IdSeverity)
-		}
-		severity, err = sc.severityRepo.UpdateSeverity(ctx, severity)
-		if err != nil {
-			return err
-		}
-		return sc.severityRepo.UpdateProjectSeverity(ctx, severity)
-	})
-	if err == errs.ErrForbidden {
-		_ = c.Error(err)
+	if !sc.acl.CanUpdateSeverity(ctx, user.IdUser, dto.IdProject) {
+		_ = c.Error(errs.ErrForbidden)
 		c.Status(http.StatusForbidden)
 		return
 	}
+	severity, err := sc.severitySvc.UpdateSeverity(ctx, dto)
 	if err != nil {
 		_ = c.Error(err)
 		c.Status(http.StatusInternalServerError)

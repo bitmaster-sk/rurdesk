@@ -38,6 +38,20 @@ describe('DurationFormatter.millisecondsToString', () => {
     });
 });
 
+describe('DurationFormatter.calendarToString', () => {
+    it.each([
+        [0, '0m'],
+        [180, '3m'],
+        [5 * 3600 + 20 * 60, '5h 20m'],
+        [86_399, '1d'],
+        [2 * 86_400, '2d'],
+        [13 * 86_400 + 3 * 3600 + 59 * 60, '13d 4h'],
+        [-5, '0m']
+    ])('formats %s seconds as %s', (seconds, text) => {
+        expect(DurationFormatter.calendarToString(seconds)).toBe(text);
+    });
+});
+
 describe('DurationFormatter.elapsedToString', () => {
     it.each([
         [0, '0s'],

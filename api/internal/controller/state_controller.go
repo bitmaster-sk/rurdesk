@@ -119,53 +119,12 @@ func (sc *StateController) EditState(c *gin.Context) {
 	ctx := c.Request.Context()
 	user, _ := extctx.GetUser(ctx)
 
-	var state *model.State
-	err = extctx.RunInTx(ctx, sc.pool, func(ctx context.Context) error {
-		if !sc.acl.CanUpdateState(ctx, user.IdUser, dto.IdProject) {
-			return errs.ErrForbidden
-		}
-		var err error
-		state, err = sc.stateRepo.LoadState(ctx, dto.IdProject, dto.IdState)
-		if err != nil {
-			return err
-		}
-		state.Name = dto.Name
-		state.Start = dto.Start
-		state.Final = dto.Final
-		state.OrderRank = dto.OrderRank
-
-		if state.Protected {
-			oldIdState := state.IdState
-			if err := sc.stateRepo.DeleteProjectState(ctx, state); err != nil {
-				return err
-			}
-			state, err = sc.stateRepo.InsertState(ctx, state)
-			if err != nil {
-				return err
-			}
-			if err := sc.stateRepo.InsertProjectState(ctx, state); err != nil {
-				return err
-			}
-			// InsertProjectState appends at the end; honor the requested order so
-			// reordering a protected default keeps its position after the fork.
-			if err := sc.stateRepo.UpdateProjectState(ctx, state); err != nil {
-				return err
-			}
-			// Migrate the project's issues onto the forked copy so they are not
-			// orphaned on the now-unmapped shared default.
-			return sc.stateRepo.ReassignIssuesState(ctx, state.IdProject, oldIdState, &state.IdState)
-		}
-		state, err = sc.stateRepo.UpdateState(ctx, state)
-		if err != nil {
-			return err
-		}
-		return sc.stateRepo.UpdateProjectState(ctx, state)
-	})
-	if err == errs.ErrForbidden {
-		_ = c.Error(err)
+	if !sc.acl.CanUpdateState(ctx, user.IdUser, dto.IdProject) {
+		_ = c.Error(errs.ErrForbidden)
 		c.Status(http.StatusForbidden)
 		return
 	}
+	state, err := sc.stateSvc.UpdateState(ctx, dto)
 	if err != nil {
 		_ = c.Error(err)
 		c.Status(http.StatusInternalServerError)

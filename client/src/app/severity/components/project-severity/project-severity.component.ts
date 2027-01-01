@@ -129,8 +129,7 @@ export class ProjectSeverityComponent implements OnInit, OnDestroy {
                 if (!savedSeverity) {
                     return;
                 }
-                this.replaceSeverity(savedSeverity);
-                this.severityStore.load();
+                this.onSavedSeverity(severity.idSeverity, savedSeverity);
             });
     }
 
@@ -191,17 +190,7 @@ export class ProjectSeverityComponent implements OnInit, OnDestroy {
                 this.isDeleteDialogVisible.set(false);
                 this.removeSeverity(target);
                 this.severityStore.load();
-                // refresh the local default so a later save doesn't PATCH the stale id back
-                if (this.project().idSeverityDefault === target.idSeverity) {
-                    this.defaultMigrated.emit({
-                        ...this.project(),
-                        idSeverityDefault: choice.migrateTo
-                    });
-                    this.form.patchValue(
-                        { idSeverityDefault: choice.migrateTo },
-                        { emitEvent: false }
-                    );
-                }
+                this.migrateDefault(target.idSeverity, choice.migrateTo);
             },
             error: () => this.isDeleting.set(false) // dialog stays open, toast comes from ErrorInterceptor
         });
@@ -215,7 +204,9 @@ export class ProjectSeverityComponent implements OnInit, OnDestroy {
         this.severities.set(reordered);
         const moved = reordered[evt.currentIndex];
         moved.orderRank = evt.currentIndex + 1;
-        this.sSeverity.update$(moved).subscribe();
+        this.sSeverity
+            .update$(moved)
+            .subscribe(savedSeverity => this.onSavedSeverity(moved.idSeverity, savedSeverity));
     }
 
     // Snapshot cell widths on pointerdown so the detached drag-preview <tr> keeps
@@ -241,16 +232,24 @@ export class ProjectSeverityComponent implements OnInit, OnDestroy {
         }
     }
 
-    private replaceSeverity(severity: IssueSeverity): void {
-        this.severities.update(severities => {
-            const idx = severities.findIndex(s => s.idSeverity === severity.idSeverity);
-            if (idx !== -1) {
-                const updated = [...severities];
-                updated[idx] = severity;
-                return updated;
-            }
-            return severities;
-        });
+    /** Saving a severity shared by projects gives the project its own copy with a new id. */
+    private onSavedSeverity(idOriginal: number, saved: IssueSeverity): void {
+        this.severities.update(severities =>
+            severities.map(s => (s.idSeverity === idOriginal ? saved : s))
+        );
+        this.severityStore.load();
+        if (saved.idSeverity !== idOriginal) {
+            this.migrateDefault(idOriginal, saved.idSeverity);
+        }
+    }
+
+    /** Refreshes the local default, so a later save does not send the stale id back. */
+    private migrateDefault(idOld: number, idNew: number | null): void {
+        if (this.project().idSeverityDefault !== idOld) {
+            return;
+        }
+        this.defaultMigrated.emit({ ...this.project(), idSeverityDefault: idNew });
+        this.form.patchValue({ idSeverityDefault: idNew }, { emitEvent: false });
     }
 
     private removeSeverity(severity: IssueSeverity): void {

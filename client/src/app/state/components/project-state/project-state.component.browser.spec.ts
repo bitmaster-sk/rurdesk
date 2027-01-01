@@ -44,7 +44,7 @@ describe('ProjectStateComponent reorder (browser)', () => {
     function setup() {
         stateApi = {
             load$: vi.fn().mockReturnValue(of([state(1, 1), state(2, 2), state(3, 3)])),
-            update$: vi.fn().mockReturnValue(of(null)),
+            update$: vi.fn().mockImplementation(moved => of(moved)),
             delete$: vi.fn().mockReturnValue(of(null)),
             usage$: vi
                 .fn()
@@ -220,6 +220,103 @@ describe('ProjectStateComponent delete flow (browser)', () => {
         expect(saved).toEqual([{ idProject: 10, name: 'P', color: '#000', idStateDefault: 3 }]);
         expect(saved[0]).not.toBe(input);
         expect(input.idStateDefault).toBe(2);
+    });
+});
+
+describe('ProjectStateComponent new id after a change (browser)', () => {
+    const state = (id: number, rank: number) => ({
+        idState: id,
+        idProject: 10,
+        name: `S${id}`,
+        protected: false,
+        orderRank: rank,
+        start: false,
+        final: false
+    });
+
+    let stateApi: { load$: any; update$: any };
+    let stateStore: { load: any };
+    let sWindow: { open: any };
+
+    function setup() {
+        stateApi = {
+            load$: vi.fn().mockReturnValue(of([state(1, 1), state(2, 2), state(3, 3)])),
+            update$: vi.fn()
+        };
+        stateStore = { load: vi.fn() };
+        sWindow = { open: vi.fn() };
+        TestBed.configureTestingModule({
+            declarations: [ProjectStateComponent],
+            imports: [ReactiveFormsModule, TranslateModule.forRoot()],
+            providers: [
+                { provide: StateApi, useValue: stateApi },
+                { provide: StateStore, useValue: stateStore }
+            ]
+        });
+        TestBed.overrideComponent(ProjectStateComponent, {
+            set: { template: '', providers: [{ provide: WindowService, useValue: sWindow }] }
+        });
+        const fixture = TestBed.createComponent(ProjectStateComponent);
+        fixture.componentRef.setInput('project', {
+            idProject: 10,
+            name: 'P',
+            color: '#000',
+            idStateDefault: 2
+        });
+        fixture.detectChanges();
+        const component = fixture.componentInstance as any;
+        const migrated: Project[] = [];
+        const saved: Project[] = [];
+        component.defaultMigrated.subscribe((project: Project) => migrated.push(project));
+        component.save.subscribe((project: Project) => saved.push(project));
+        const ids = () => component.states().map((s: any) => s.idState);
+        return { component, migrated, saved, ids };
+    }
+
+    it('takes over the new id of the edited project default', () => {
+        const { component, migrated, saved, ids } = setup();
+        sWindow.open.mockReturnValue({ onClose: of(state(9, 2)) });
+
+        component.onEditState(component.states()[1]);
+
+        expect(ids()).toEqual([1, 9, 3]);
+        expect(stateStore.load).toHaveBeenCalledTimes(1);
+        expect(migrated).toEqual([{ idProject: 10, name: 'P', color: '#000', idStateDefault: 9 }]);
+        expect(component.form.value.idStateDefault).toBe(9);
+        expect(saved).toEqual([]);
+    });
+
+    it('takes over the new id of the moved project default', () => {
+        const { component, migrated, saved, ids } = setup();
+        stateApi.update$.mockReturnValue(of(state(9, 3)));
+
+        component.onReorder({ previousIndex: 1, currentIndex: 2 });
+
+        expect(ids()).toEqual([1, 3, 9]);
+        expect(stateStore.load).toHaveBeenCalledTimes(1);
+        expect(migrated.map(project => project.idStateDefault)).toEqual([9]);
+        expect(component.form.value.idStateDefault).toBe(9);
+        expect(saved).toEqual([]);
+    });
+
+    it('leaves the project default alone when another state gets a new id', () => {
+        const { component, migrated, ids } = setup();
+        sWindow.open.mockReturnValue({ onClose: of(state(9, 1)) });
+
+        component.onEditState(component.states()[0]);
+
+        expect(ids()).toEqual([9, 2, 3]);
+        expect(migrated).toEqual([]);
+        expect(component.form.value.idStateDefault).toBe(2);
+    });
+
+    it('leaves the project default alone when its id stays', () => {
+        const { component, migrated } = setup();
+        sWindow.open.mockReturnValue({ onClose: of(state(2, 2)) });
+
+        component.onEditState(component.states()[1]);
+
+        expect(migrated).toEqual([]);
     });
 });
 

@@ -377,7 +377,7 @@ func GetSprintService() *service.SprintService {
 func GetStateService() *service.StateService {
 	instance, _ := di.GetWithNew("state-service", func() (any, error) {
 		pool := mustDb()
-		return service.NewStateService(pool, GetStateRepository()), nil
+		return service.NewStateService(pool, GetStateRepository(), GetIssueRepository()), nil
 	})
 	return instance.(*service.StateService)
 }

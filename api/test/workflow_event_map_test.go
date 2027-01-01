@@ -522,7 +522,7 @@ func (s *WorkflowEventMapSuite) waitForIssueLockWaiter() {
 		var waiting int
 		err := s.App.Pool.QueryRow(context.Background(), `
 			SELECT count(*) FROM pg_stat_activity
-			WHERE wait_event_type = 'Lock' AND query LIKE 'UPDATE issues.issue%'
+			WHERE wait_event_type = 'Lock' AND query LIKE '%UPDATE issues.issue%'
 		`).Scan(&waiting)
 		return err == nil && waiting > 0
 	}, 10*time.Second, 50*time.Millisecond, "the state write never reached the locked issue row")

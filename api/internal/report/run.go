@@ -141,6 +141,16 @@ func (r *queryRun) compute(
 	ctx context.Context, query *model.ReportQuery, aggregate *model.ReportAggregate, conditions *blockConditions,
 	deadline time.Time, result *model.ReportResult,
 ) error {
+	if aggregate.NeedsClosedTime() {
+		if err := r.limitStatement(ctx, deadline); err != nil {
+			return err
+		}
+		coverage, err := r.service.queryRepo.LoadReportCoverage(ctx, aggregate)
+		if err != nil {
+			return err
+		}
+		result.Coverage = coverage
+	}
 	if err := r.limitStatement(ctx, deadline); err != nil {
 		return err
 	}
@@ -221,7 +231,7 @@ func fillTimeAxis(result *model.ReportResult, query *model.ReportQuery, axis *ti
 		return nil
 	}
 	var empty *float64
-	if query.Measure.Op != constants.ReportOpAvg {
+	if query.Measure.IsAdditive() {
 		empty = new(float64)
 	}
 
@@ -286,6 +296,7 @@ func failResult(result *model.ReportResult, code, message string) *model.ReportR
 	result.Status = constants.ReportStatusError
 	result.Error = &model.ReportResultError{Code: code, Message: message}
 	result.Rows = []model.ReportRow{}
+	result.Coverage = nil
 	return result
 }
 

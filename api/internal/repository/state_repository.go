@@ -121,26 +121,6 @@ func (r *StateRepository) DeleteState(ctx context.Context, idState int64) error 
 	return nil
 }
 
-// ReassignIssuesState repoints every issue in a project from one state to
-// another (or to NULL when newIdState is nil) — e.g. when a protected mapping
-// is removed, so issues aren't orphaned on a shared row. Scoped to id_project
-// so issues in other projects sharing the (protected) row are untouched.
-func (r *StateRepository) ReassignIssuesState(ctx context.Context, idProject, oldIdState int64, newIdState *int64) error {
-	db := extctx.GetDb(ctx, r.pool)
-	rows, err := db.Query(ctx, `
-		UPDATE issues.issue SET id_state = $3 WHERE id_project = $1 AND id_state = $2 RETURNING id_issue
-	`, idProject, oldIdState, newIdState)
-	if err != nil {
-		return fmt.Errorf("reassigning issues state: %w", err)
-	}
-	idsIssue, err := pgx.CollectRows(rows, pgx.RowTo[int64])
-	if err != nil {
-		return fmt.Errorf("reassigning issues state: %w", err)
-	}
-	r.agentRunsChanged(ctx, AgentRunChange{IdsIssue: idsIssue})
-	return nil
-}
-
 func (r *StateRepository) InsertProjectState(ctx context.Context, state *model.State) error {
 	db := extctx.GetDb(ctx, r.pool)
 	_, err := db.Exec(ctx, `

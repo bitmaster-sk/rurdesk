@@ -8,9 +8,11 @@ const (
 )
 
 const (
-	ReportOpCount = "count"
-	ReportOpSum   = "sum"
-	ReportOpAvg   = "avg"
+	ReportOpCount  = "count"
+	ReportOpSum    = "sum"
+	ReportOpAvg    = "avg"
+	ReportOpMedian = "median"
+	ReportOpP85    = "p85"
 )
 
 const (
@@ -25,6 +27,7 @@ const (
 	ReportFieldIsOpen    = "isOpen"
 	ReportFieldCreatedAt = IssueFieldCreatedAt
 	ReportFieldUpdatedAt = IssueFieldUpdatedAt
+	ReportFieldClosedAt  = IssueFieldClosedAt
 	ReportFieldUser      = "user"
 	ReportFieldIssue     = "issue"
 	ReportFieldStartAt   = "startAt"
@@ -34,6 +37,8 @@ const (
 	ReportMeasureEstimated = "estimated"
 	ReportMeasureTracked   = "tracked"
 	ReportMeasurePoints    = "points"
+	ReportMeasureLeadTime  = "leadTime"
+	ReportMeasureCycleTime = "cycleTime"
 )
 
 const (

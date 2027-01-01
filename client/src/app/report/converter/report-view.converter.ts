@@ -31,7 +31,10 @@ interface Grid {
     values: (number | null)[][];
 }
 
-const SECOND_FIELDS = ['estimated', 'tracked'];
+/** Work, in hours. */
+const WORK_FIELDS = ['estimated', 'tracked'];
+/** Time from one moment to another, in days. */
+const CALENDAR_FIELDS = ['leadTime', 'cycleTime'];
 const ERROR_CODES = ['TIMEOUT', 'BUDGET', 'TOO_MANY_BUCKETS', 'INTERNAL'];
 
 export class ReportViewConverter {
@@ -83,15 +86,27 @@ export class ReportViewConverter {
 
     /** A value in the unit of its measure. */
     public static toText(value: number, measure: ReportColumn): string {
-        if (SECOND_FIELDS.includes(measure.field ?? '')) {
+        const isCalendar = ReportViewConverter.isCalendar(measure);
+        if (isCalendar || ReportViewConverter.isWork(measure)) {
             if (value > 0 && Math.round(value) < 60) {
                 return `${Math.max(1, Math.round(value))}s`;
+            }
+            if (isCalendar) {
+                return DurationFormatter.calendarToString(value);
             }
             const duration = DurationConverter.secondsToDuration(Math.round(value / 60) * 60);
             return DurationFormatter.durationToString(duration) || '0m';
         }
         const maximumFractionDigits = measure.op === 'count' ? 0 : 1;
         return value.toLocaleString('en-US', { maximumFractionDigits });
+    }
+
+    public static isWork({ field }: ReportColumn): boolean {
+        return WORK_FIELDS.includes(field ?? '');
+    }
+
+    public static isCalendar({ field }: ReportColumn): boolean {
+        return CALENDAR_FIELDS.includes(field ?? '');
     }
 
     private static emptyView(block: ReportBlock): Omit<ReportBlockView, 'body'> {
@@ -111,6 +126,11 @@ export class ReportViewConverter {
 
     private get groups(): ReportColumn[] {
         return this.result.columns.slice(0, -1);
+    }
+
+    /** Whether values of several groups add up to the value of their union. */
+    private get isAdditive(): boolean {
+        return this.measure.op === 'count' || this.measure.op === 'sum';
     }
 
     private body(): ReportBlockBody {
@@ -157,7 +177,20 @@ export class ReportViewConverter {
                 notes.push(translate('REPORT.BLOCK.UNKNOWN_VALUES', { names }));
             }
         }
-        return notes;
+        const coverage = this.coverage();
+        return coverage ? [...notes, coverage] : notes;
+    }
+
+    private coverage(): string {
+        const { translate } = this.context;
+        const { counted, total } = this.result.coverage ?? { counted: 0, total: 0 };
+        if (total === 0) {
+            return '';
+        }
+        return translate('REPORT.BLOCK.COVERAGE', {
+            counted: counted.toLocaleString('en-US'),
+            total: total.toLocaleString('en-US')
+        });
     }
 
     /** A row without a time has no place on the time axis of a chart. */
@@ -180,7 +213,7 @@ export class ReportViewConverter {
             ticks: grid.categories.map(key => this.tick(key)),
             axisTitle: bucket === 'week' ? this.context.translate('REPORT.VALUE.WEEK_AXIS') : '',
             isTime: !!bucket,
-            isStacked: grid.series.length > 1 && this.measure.op !== 'avg',
+            isStacked: grid.series.length > 1 && this.isAdditive,
             series: this.series(grid, type === 'pie'),
             measure: this.measure
         };
@@ -233,7 +266,7 @@ export class ReportViewConverter {
             : ([null] as null[]);
 
         const known = new Map(rows.map(row => [this.cellId(row.keys), row.value]));
-        const missing = this.measure.op === 'avg' ? null : 0;
+        const missing = this.isAdditive ? 0 : null;
         const values = categories.map(category =>
             series.map(key => {
                 const value = known.get(this.cellId(key ? [category, key] : [category]));

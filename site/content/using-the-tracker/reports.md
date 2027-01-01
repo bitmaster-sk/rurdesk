@@ -53,7 +53,8 @@ A report consists of blocks, at most 24 of them:
 - **Show as** is the kind of the block, and **Width** is the part of the row it
   takes.
 - **Data** picks tasks or time entries, and **Value** what is counted from them,
-  for example the number of tasks, their estimated time or the tracked time.
+  for example the number of tasks, their estimated time, the tracked time or
+  [how long they took](#closed-tasks-and-how-long-they-take).
 - **Split by** makes one group for each value, for example a status, a person or
   a week. Tables and some charts can be split once more with **Then by**.
 - **Groups shown** limits their number, and **Order** says which come first.
@@ -82,6 +83,49 @@ If the content was changed while you were editing it, saving asks what to do:
 
 If the report was deleted or you can no longer open it, you can still save your
 work as a copy.
+
+## Closed tasks and how long they take
+
+![Closed tasks by week and their median cycle time](../../assets/img/report-cycle-time.png)
+
+A task is closed when it is in a *final* state, one with **End state** switched on in the
+project settings. To see how many tasks were closed each week, pick tasks, split them by
+**Closed** and choose **By week**. **Closed** can
+also be a condition of a block and the field of a period filter. For time entries it picks
+the time tracked on the tasks closed in the period.
+
+Two values tell how long the work takes:
+
+- **Lead time** runs from creating a task to closing it.
+- **Cycle time** runs from starting the work on a task to closing it. The work starts when
+  the task first moves to a state that is neither a start state nor a final one. A task that
+  went straight to a final state has no cycle time.
+
+Both are calendar time, nights and weekends included, and are shown in days and hours. Both
+count only closed tasks. When a task is reopened, its time of closing is cleared, and the next
+closing counts.
+
+Each of them comes in three forms. The **median** is the middle one: half of the tasks took
+less. **85% of tasks** is the time most tasks fit into, useful for a promise of a date. The
+**average** is easily distorted by a single forgotten task. A week without a closed task has
+no value, so a line has a gap there.
+
+### How many tasks are counted
+
+Below such a block there is a note, for example *12 of 14 closed tasks counted*. The remaining tasks are closed too, but the time the block needs is not known:
+
+- The times of older tasks were filled in from their history. A task with no recorded change of
+  its state, or with an incomplete history, stays without them.
+- A task has no time of closing when its state was marked final only later, while the task was
+  already in it.
+- For cycle time, tasks without a start of the work are not counted either.
+
+When you reopen an older task whose start is not known and work on it again, its cycle time is
+measured from the reopening, so it is shorter than the whole work on the task.
+
+When the block has a period, the total holds the tasks closed in it and those without a time
+of closing that may belong to it: they were created before its end and last changed after its
+start. So a change of an old closed task can raise the total.
 
 ## Building a report with an agent
 

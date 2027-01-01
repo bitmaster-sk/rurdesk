@@ -40,6 +40,7 @@ const group = (field: string, over: Partial<ReportColumn> = {}): ReportColumn =>
 });
 const COUNT: ReportColumn = { kind: 'measure', op: 'count' };
 const TRACKED: ReportColumn = { kind: 'measure', op: 'sum', field: 'tracked' };
+const MEDIAN_CYCLE: ReportColumn = { kind: 'measure', op: 'median', field: 'cycleTime' };
 const AVG_POINTS: ReportColumn = { kind: 'measure', op: 'avg', field: 'points' };
 
 const result = (
@@ -75,6 +76,16 @@ describe('ReportViewConverter', () => {
             [0, '0m']
         ])('shows %s seconds as %s', (seconds, text) => {
             expect(ReportViewConverter.toText(seconds, TRACKED)).toBe(text);
+        });
+
+        it.each([
+            [13 * 86_400 + 4 * 3600, '13d 4h'],
+            [90 * 3600, '3d 18h'],
+            [5 * 3600, '5h'],
+            [45, '45s'],
+            [0, '0m']
+        ])('shows %s seconds from start to close as %s', (seconds, text) => {
+            expect(ReportViewConverter.toText(seconds, MEDIAN_CYCLE)).toBe(text);
         });
 
         it('shows counts whole and points and averages with one decimal at most', () => {
@@ -309,6 +320,36 @@ describe('ReportViewConverter', () => {
                 kind: 'text',
                 text: 'a\nb'
             });
+        });
+
+        it('draws medians side by side with a gap where there is none', () => {
+            const week = group('closedAt', { bucket: 'week' });
+            const first = key('2026-12-21');
+            const res = result(
+                [week, group('state'), MEDIAN_CYCLE],
+                [
+                    [[first, key('Done')], 60],
+                    [[first, key('Cancelled')], null],
+                    [[key('2026-12-28'), key('Done')], 120]
+                ]
+            );
+            const body = chart(block(), res);
+            expect(body.isStacked).toBe(false);
+            expect(body.series.map(({ values }) => values)).toEqual([
+                [60, 120],
+                [null, null]
+            ]);
+        });
+
+        it('notes how many closed tasks are counted', () => {
+            const noted = (coverage?: ReportResult['coverage']) =>
+                view(block(), result([group('state'), COUNT], [[[key('New')], 1]], { coverage }))
+                    .notes;
+            expect(noted({ counted: 12, total: 1400 })).toEqual([
+                '12 of 1,400 closed tasks counted'
+            ]);
+            expect(noted({ counted: 0, total: 0 })).toEqual([]);
+            expect(noted()).toEqual([]);
         });
 
         it('notes left out groups and values that no longer exist', () => {

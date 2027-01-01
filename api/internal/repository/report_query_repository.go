@@ -29,15 +29,26 @@ type reportMeasureColumn struct {
 	condition string
 }
 
+var (
+	leadTimeColumn  = reportMeasureColumn{expr: "extract(epoch FROM iss.closed_at - iss.create_at)::float8"}
+	cycleTimeColumn = reportMeasureColumn{expr: "extract(epoch FROM iss.closed_at - iss.started_at)::float8", condition: "iss.started_at IS NOT NULL"}
+)
+
 var reportMeasureColumns = map[string]map[model.ReportMeasure]reportMeasureColumn{
 	constants.ReportEntityIssue: {
-		{Op: constants.ReportOpCount}:                                        {expr: "1"},
-		{Op: constants.ReportOpSum, Field: constants.ReportMeasureEstimated}: {expr: "iss.estimated", condition: "NOT iss.is_summary"},
-		{Op: constants.ReportOpAvg, Field: constants.ReportMeasureEstimated}: {expr: "iss.estimated", condition: "NOT iss.is_summary AND iss.estimated > 0"},
-		{Op: constants.ReportOpSum, Field: constants.ReportMeasureTracked}:   {expr: "iss.tracked"},
-		{Op: constants.ReportOpAvg, Field: constants.ReportMeasureTracked}:   {expr: "iss.tracked"},
-		{Op: constants.ReportOpSum, Field: constants.ReportMeasurePoints}:    {expr: "iss.points"},
-		{Op: constants.ReportOpAvg, Field: constants.ReportMeasurePoints}:    {expr: "iss.points", condition: "iss.points IS NOT NULL"},
+		{Op: constants.ReportOpCount}:                                           {expr: "1"},
+		{Op: constants.ReportOpSum, Field: constants.ReportMeasureEstimated}:    {expr: "iss.estimated", condition: "NOT iss.is_summary"},
+		{Op: constants.ReportOpAvg, Field: constants.ReportMeasureEstimated}:    {expr: "iss.estimated", condition: "NOT iss.is_summary AND iss.estimated > 0"},
+		{Op: constants.ReportOpSum, Field: constants.ReportMeasureTracked}:      {expr: "iss.tracked"},
+		{Op: constants.ReportOpAvg, Field: constants.ReportMeasureTracked}:      {expr: "iss.tracked"},
+		{Op: constants.ReportOpSum, Field: constants.ReportMeasurePoints}:       {expr: "iss.points"},
+		{Op: constants.ReportOpAvg, Field: constants.ReportMeasurePoints}:       {expr: "iss.points", condition: "iss.points IS NOT NULL"},
+		{Op: constants.ReportOpAvg, Field: constants.ReportMeasureLeadTime}:     leadTimeColumn,
+		{Op: constants.ReportOpMedian, Field: constants.ReportMeasureLeadTime}:  leadTimeColumn,
+		{Op: constants.ReportOpP85, Field: constants.ReportMeasureLeadTime}:     leadTimeColumn,
+		{Op: constants.ReportOpAvg, Field: constants.ReportMeasureCycleTime}:    cycleTimeColumn,
+		{Op: constants.ReportOpMedian, Field: constants.ReportMeasureCycleTime}: cycleTimeColumn,
+		{Op: constants.ReportOpP85, Field: constants.ReportMeasureCycleTime}:    cycleTimeColumn,
 	},
 	constants.ReportEntityTrack: {
 		{Op: constants.ReportOpCount}:                                      {expr: "1"},
@@ -47,9 +58,11 @@ var reportMeasureColumns = map[string]map[model.ReportMeasure]reportMeasureColum
 }
 
 var reportAggregates = map[string]string{
-	constants.ReportOpCount: "count(*)::float8",
-	constants.ReportOpSum:   "COALESCE(sum(v), 0)::float8",
-	constants.ReportOpAvg:   "avg(v)::float8",
+	constants.ReportOpCount:  "count(*)::float8",
+	constants.ReportOpSum:    "COALESCE(sum(v), 0)::float8",
+	constants.ReportOpAvg:    "avg(v)::float8",
+	constants.ReportOpMedian: "percentile_cont(0.5) WITHIN GROUP (ORDER BY v)",
+	constants.ReportOpP85:    "percentile_cont(0.85) WITHIN GROUP (ORDER BY v)",
 }
 
 var reportSources = map[string]string{
@@ -116,8 +129,12 @@ var reportDimensions = map[string]reportDimension{
 var reportTimeColumns = map[string]string{
 	constants.ReportFieldCreatedAt: "iss.create_at",
 	constants.ReportFieldUpdatedAt: "iss.update_at",
+	constants.ReportFieldClosedAt:  "iss.closed_at",
 	constants.ReportFieldStartAt:   "trk.start_at",
 }
+
+// reportClosedCondition keeps the tasks whose time of closing is known and valid.
+const reportClosedCondition = "iss.closed_at IS NOT NULL AND " + issueFinalCondition
 
 type reportStatement struct {
 	issueFilterBuilder
@@ -266,6 +283,46 @@ func (r *ReportQueryRepository) LoadReportCells(ctx context.Context, q *model.Re
 	return cells, nil
 }
 
+// LoadReportCoverage counts the closed tasks of the block and those among them whose times are known.
+// A task without a time of closing was closed between its creation and its last change.
+func (r *ReportQueryRepository) LoadReportCoverage(ctx context.Context, q *model.ReportAggregate) (*model.ReportCoverage, error) {
+	known := "iss.closed_at IS NOT NULL"
+	if q.Measure.Field == constants.ReportMeasureCycleTime {
+		known += " AND " + cycleTimeColumn.condition
+	}
+	var stmt reportStatement
+	stmt.writef("SELECT count(*) FILTER (WHERE %s), count(*) FROM issues.issue iss WHERE iss.id_project = ANY(%s) AND %s ",
+		known, stmt.arg(q.IdsProject), issueFinalCondition)
+	filter := q.Issue
+	filter.Periods = nil
+	for _, period := range q.Issue.Periods {
+		if period.Field != constants.ReportFieldClosedAt {
+			filter.Periods = append(filter.Periods, period)
+			continue
+		}
+		stmt.writef("AND (iss.closed_at IS NOT NULL ")
+		stmt.writePeriod("iss.closed_at", period)
+		stmt.writef("OR iss.closed_at IS NULL ")
+		stmt.writePeriod("iss.update_at", model.FilterPeriod{From: period.From})
+		stmt.writePeriod("iss.create_at", model.FilterPeriod{To: period.To})
+		stmt.writef(") ")
+	}
+	if err := stmt.writeFilter(&filter); err != nil {
+		return nil, err
+	}
+	if q.Entity == constants.ReportEntityTrack {
+		stmt.writef("AND EXISTS (SELECT 1 FROM issues.track trk WHERE trk.id_issue = iss.id_issue ")
+		stmt.writeTrackFilter(q)
+		stmt.writef(") ")
+	}
+	coverage := &model.ReportCoverage{}
+	err := extctx.GetDb(ctx, r.pool).QueryRow(ctx, stmt.sb.String(), stmt.args...).Scan(&coverage.Counted, &coverage.Total)
+	if err != nil {
+		return nil, fmt.Errorf("querying report coverage: %w", err)
+	}
+	return coverage, nil
+}
+
 func reportMeasureOf(q *model.ReportAggregate) (reportMeasureColumn, error) {
 	column, isKnown := reportMeasureColumns[q.Entity][q.Measure]
 	if !isKnown {
@@ -329,7 +386,7 @@ func buildReportStatement(q *model.ReportAggregate) (*reportStatement, error) {
 			keyColumns += fmt.Sprintf(", c.%s_pos, NULL::text, NULL::bigint[], NULL::text, NULL::bigint, NULL::bigint", alias)
 			continue
 		}
-		canMerge := q.Measure.Op != constants.ReportOpAvg && grouping.group.Field != constants.ReportFieldTag
+		canMerge := q.Measure.IsAdditive() && grouping.group.Field != constants.ReportFieldTag
 		stmt.writeGroups(grouping, aggregate, canMerge)
 		cellJoins += fmt.Sprintf(" JOIN %[1]s ON %[1]s.%[1]s_key = src.%[1]s_key", alias)
 		kept += fmt.Sprintf(" AND %s_pos IS NOT NULL", alias)
@@ -426,9 +483,16 @@ func (s *reportStatement) writeWhere(q *model.ReportAggregate, column reportMeas
 	if column.condition != "" {
 		s.writef("AND %s ", column.condition)
 	}
+	if q.NeedsClosedTime() {
+		s.writef("AND %s ", reportClosedCondition)
+	}
+	s.writeTrackFilter(q)
+	return s.writeFilter(&q.Issue)
+}
+
+func (s *reportStatement) writeTrackFilter(q *model.ReportAggregate) {
 	for _, users := range q.Users {
 		s.writeColumnSet("trk.id_user", users)
 	}
 	s.writePeriod("trk.start_at", q.StartAt)
-	return s.writeFilter(&q.Issue)
 }

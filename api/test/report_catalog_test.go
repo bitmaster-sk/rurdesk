@@ -3,6 +3,7 @@ package test
 import (
 	"encoding/json"
 	"net/http"
+	"slices"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -62,7 +63,7 @@ func TestReportCatalog_DescribesTheQueryLanguage(t *testing.T) {
 	for _, entity := range catalog.Entities {
 		for _, field := range entity.Fields {
 			fields[entity.Name] = append(fields[entity.Name], field.Name)
-			isTime := field.Name == "createdAt" || field.Name == "updatedAt" || field.Name == "startAt"
+			isTime := slices.Contains([]string{"createdAt", "updatedAt", "closedAt", "startAt"}, field.Name)
 			require.Equal(t, isTime, len(field.Buckets) > 0, field.Name)
 		}
 		for _, where := range entity.Where {
@@ -75,9 +76,9 @@ func TestReportCatalog_DescribesTheQueryLanguage(t *testing.T) {
 	}
 
 	require.Equal(t, 1, catalog.Version)
-	require.ElementsMatch(t, []string{"project", "state", "severity", "issueType", "assignee", "author", "tag", "sprint", "isOpen", "createdAt", "updatedAt"}, fields["issue"])
+	require.ElementsMatch(t, []string{"project", "state", "severity", "issueType", "assignee", "author", "tag", "sprint", "isOpen", "createdAt", "updatedAt", "closedAt"}, fields["issue"])
 	require.ElementsMatch(t, []string{"project", "user", "issue", "startAt"}, fields["track"])
-	issueKeys := []string{"projects", "states", "severities", "issueTypes", "tags", "sprints", "assignees", "authors", "isOpen", "createdAt", "updatedAt"}
+	issueKeys := []string{"projects", "states", "severities", "issueTypes", "tags", "sprints", "assignees", "authors", "isOpen", "createdAt", "updatedAt", "closedAt"}
 	require.ElementsMatch(t, issueKeys, keys["issue"])
 	require.ElementsMatch(t, append(issueKeys, "users", "startAt"), keys["track"])
 	require.ElementsMatch(t, []string{"states", "severities", "issueTypes", "tags", "sprints", "assignees"}, nullable)
@@ -86,6 +87,8 @@ func TestReportCatalog_DescribesTheQueryLanguage(t *testing.T) {
 		{Op: "sum", Field: "estimated", Unit: "seconds"}, {Op: "avg", Field: "estimated", Unit: "seconds"},
 		{Op: "sum", Field: "tracked", Unit: "seconds"}, {Op: "avg", Field: "tracked", Unit: "seconds"},
 		{Op: "sum", Field: "points", Unit: "points"}, {Op: "avg", Field: "points", Unit: "points"},
+		{Op: "avg", Field: "leadTime", Unit: "seconds"}, {Op: "median", Field: "leadTime", Unit: "seconds"}, {Op: "p85", Field: "leadTime", Unit: "seconds"},
+		{Op: "avg", Field: "cycleTime", Unit: "seconds"}, {Op: "median", Field: "cycleTime", Unit: "seconds"}, {Op: "p85", Field: "cycleTime", Unit: "seconds"},
 	}, measures["issue"])
 	require.ElementsMatch(t, []measure{
 		{Op: "count"}, {Op: "sum", Field: "tracked", Unit: "seconds"}, {Op: "avg", Field: "tracked", Unit: "seconds"},
@@ -96,8 +99,8 @@ func TestReportCatalog_DescribesTheQueryLanguage(t *testing.T) {
 		targets[control.Name] = control.Targets
 	}
 	require.Len(t, targets, 7)
-	require.ElementsMatch(t, []string{"createdAt", "updatedAt"}, targets["dateRange"]["issue"])
-	require.ElementsMatch(t, []string{"createdAt", "updatedAt", "startAt"}, targets["dateRange"]["track"])
+	require.ElementsMatch(t, []string{"createdAt", "updatedAt", "closedAt"}, targets["dateRange"]["issue"])
+	require.ElementsMatch(t, []string{"createdAt", "updatedAt", "closedAt", "startAt"}, targets["dateRange"]["track"])
 	require.ElementsMatch(t, []string{"assignee", "author"}, targets["users"]["issue"])
 	require.ElementsMatch(t, []string{"assignee", "author", "user"}, targets["users"]["track"])
 	require.Equal(t, []string{"severity"}, targets["severities"]["track"])

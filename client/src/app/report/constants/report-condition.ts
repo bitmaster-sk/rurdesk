@@ -21,5 +21,6 @@ export const REPORT_CONDITION: Partial<Record<string, ReportCondition>> = {
     isOpen: { field: 'isOpen' },
     createdAt: { field: 'createdAt' },
     updatedAt: { field: 'updatedAt' },
+    closedAt: { field: 'closedAt' },
     startAt: { field: 'startAt' }
 };

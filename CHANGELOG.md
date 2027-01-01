@@ -70,6 +70,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   show. The agent asks when something is not clear and puts a draft with its data into the
   editor; you change it, take it back or save it. Only you see the dialogue. It needs
   gateways of this version.
+- **Closed tasks, lead time and cycle time in reports** — count tasks by the week they were
+  closed and see how long they took as an average, a median or the time of 85% of tasks. Older
+  times are filled in from the history of tasks; a note below the block tells how many closed
+  tasks are counted. Before you return to an older version and update again, read
+  [Upgrading](https://rurdesk.com/docs/upgrading.html).
 
 ### Changed
 
@@ -117,6 +122,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Editing a built-in state or severity** — the project lost its default state or severity and the
+  agent its automatic state changes. They now follow the edit. What an earlier edit has already
+  lost is not restored: pick it again in the project settings.
 - **Automatic state changes that failed to load** — the panel of the project settings broke
   the page. It now stays empty next to the error message.
 - **Going from task to task** — the activity feed and the quality panel kept the content of
