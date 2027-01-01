@@ -534,13 +534,13 @@ describe('AgentsPage (browser)', () => {
         }
     });
 
-    it('starts the filter and the table right under the heading', async () => {
+    it('starts the filter and the table right under the navigation', async () => {
         const root = await render(of([IDLE]));
 
-        const heading = root.querySelector('.page-header')!.getBoundingClientRect();
+        const navigation = root.querySelector('app-agent-ops-nav')!.getBoundingClientRect();
         const filter = root.querySelector('.agents__filter')!.getBoundingClientRect();
         const table = root.querySelector('.agents__table')!.getBoundingClientRect();
-        expect(filter.top - heading.bottom).toBe(0);
+        expect(filter.top - navigation.bottom).toBe(0);
         expect(table.top - filter.bottom).toBe(0);
     });
 

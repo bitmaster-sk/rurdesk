@@ -276,7 +276,7 @@ func (s *QualitySuite) Test_Check_MetadataChange_SameContent_TriggersRecheck() {
 	mock := &countingAIProvider{response: minimalQualityResponse()}
 	svc := service.NewQualityService(mock,
 		repository.NewQualityRepository(s.App.Pool),
-		repository.NewIssueRepository(s.App.Pool))
+		repository.NewIssueRepository(s.App.Pool, nil))
 
 	title, desc := "Meta cache issue", "Adding metadata must invalidate the quality cache."
 

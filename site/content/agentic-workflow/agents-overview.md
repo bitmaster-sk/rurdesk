@@ -7,7 +7,8 @@ description: See which agents work, which wait for you and what they work on, ac
 
 The **Agents** page lists the [agents](./agents.md) of all your projects with
 their state and current work. Open it from **Agents** in the left menu; on a
-phone it is under **More**.
+phone it is under **More**. **Runs** under the heading opens the list of all
+[runs](./agent-runs.md), also the finished ones.
 
 You see the active agents that are members of at least one project you can see,
 directly or through a team. An instance admin sees the agents of every project.
@@ -176,7 +177,8 @@ is offline or failed, also on private work.
 These make an agent neither **Failed** nor **Needs you**:
 
 - An agent chat or a dialogue about a report that waits for your next message.
-- A task that is no longer assigned to the agent.
+- A task that is no longer assigned to the agent. Its run is among the [runs](./agent-runs.md)
+  as **Paused**, or as **Waiting for merge** when its pull request is open.
 - A task in a final state, even if its run failed or was never approved or
   cancelled. If a project maps a waiting phase or the failed phase to a final state
   in **Automatic state changes**, its tasks therefore never show as **Needs you**

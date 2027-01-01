@@ -1,0 +1,13 @@
+<nav [attr.aria-label]="'AGENT_OPS.NAV.LABEL' | translate" data-testid="agent-ops-nav">
+    @for (link of links; track link.path) {
+        <a
+            class="ops-nav__link"
+            [routerLink]="link.path"
+            routerLinkActive="ops-nav__link--active"
+            [routerLinkActiveOptions]="activeOptions"
+            ariaCurrentWhenActive="page"
+        >
+            {{ link.label | translate }}
+        </a>
+    }
+</nav>

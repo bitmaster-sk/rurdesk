@@ -13,10 +13,11 @@ import (
 
 type ReportRepository struct {
 	pool *pgxpool.Pool
+	agentRunChangeReporter
 }
 
-func NewReportRepository(pool *pgxpool.Pool) *ReportRepository {
-	return &ReportRepository{pool: pool}
+func NewReportRepository(pool *pgxpool.Pool, agentRunChanges AgentRunChangeListener) *ReportRepository {
+	return &ReportRepository{pool: pool, agentRunChangeReporter: agentRunChangeReporter{listener: agentRunChanges}}
 }
 
 func (r *ReportRepository) InsertReport(ctx context.Context, report *model.Report) (int64, error) {
@@ -91,7 +92,11 @@ func (r *ReportRepository) UpdateReport(ctx context.Context, idReport, idUser in
 	if err != nil {
 		return false, fmt.Errorf("updating report: %w", err)
 	}
-	return tag.RowsAffected() > 0, nil
+	isUpdated := tag.RowsAffected() > 0
+	if isUpdated && (req.Name != nil || req.IsShared != nil) {
+		r.agentRunsChanged(ctx, AgentRunChange{IdsReport: []int64{idReport}})
+	}
+	return isUpdated, nil
 }
 
 func (r *ReportRepository) DeleteReport(ctx context.Context, idReport int64) error {

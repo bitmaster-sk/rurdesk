@@ -43,7 +43,7 @@ func issueActivity() *model.AgentActivityEvent {
 func notifyActivity(fake *fakeActivity, idsConnected ...int64) []*notify.Notice {
 	recorder := &notifytest.Recorder{}
 	recorder.Connect(idsConnected...)
-	NewActivityNotifier(NewActivityReader(fake), fake, recorder).RunEventCommitted(context.Background(), 42)
+	NewActivityNotifier(NewActivityReader(fake), fake, recorder).AgentRunEventCommitted(context.Background(), 42)
 	return recorder.Notices()
 }
 

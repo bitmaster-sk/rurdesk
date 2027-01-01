@@ -15,10 +15,11 @@ import (
 
 type AgentTaskRepository struct {
 	pool *pgxpool.Pool
+	agentRunChangeReporter
 }
 
-func NewAgentTaskRepository(pool *pgxpool.Pool) *AgentTaskRepository {
-	return &AgentTaskRepository{pool: pool}
+func NewAgentTaskRepository(pool *pgxpool.Pool, agentRunChanges AgentRunChangeListener) *AgentTaskRepository {
+	return &AgentTaskRepository{pool: pool, agentRunChangeReporter: agentRunChangeReporter{listener: agentRunChanges}}
 }
 
 const agentTaskColumns = `
@@ -59,7 +60,17 @@ func (r *AgentTaskRepository) Insert(ctx context.Context, idRun, idUserAgent int
 		RETURNING %s`, agentTaskColumns),
 		idRun, idUserAgent, stage, attemptNo, constants.TaskStatusPending,
 	)
-	return scanAgentTask(row)
+	return r.reportTask(ctx, row)
+}
+
+// reportTask reads the task a write returned and reports the change of its run.
+func (r *AgentTaskRepository) reportTask(ctx context.Context, row pgx.Row) (*model.AgentTask, error) {
+	task, err := scanAgentTask(row)
+	if err != nil {
+		return nil, err
+	}
+	r.agentRunsChanged(ctx, AgentRunChange{IdsRun: []int64{task.IdRun}})
+	return task, nil
 }
 
 func (r *AgentTaskRepository) SetRunConfig(ctx context.Context, idTask int64, model *string, maxTurns int, effort *string) error {
@@ -179,7 +190,7 @@ func (r *AgentTaskRepository) TransitionStatus(ctx context.Context, idTask int64
 		RETURNING %s`, timingClause, agentTaskColumns),
 		idTask, fromStatus, toStatus,
 	)
-	task, err := scanAgentTask(row)
+	task, err := r.reportTask(ctx, row)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, ErrTaskStatusMismatch
 	}
@@ -201,7 +212,7 @@ func (r *AgentTaskRepository) CompleteReconcilable(ctx context.Context, idTask i
 		RETURNING %s`, agentTaskColumns),
 		idTask, toStatus, recoverableReasons,
 	)
-	task, err := scanAgentTask(row)
+	task, err := r.reportTask(ctx, row)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, ErrTaskStatusMismatch
 	}
@@ -241,7 +252,8 @@ func (r *AgentTaskRepository) UpdateStats(
 	costUsd *float64, costEstimated bool,
 ) error {
 	db := extctx.GetDb(ctx, r.pool)
-	_, err := db.Exec(ctx, `
+	var idRun int64
+	err := db.QueryRow(ctx, `
 		UPDATE agent.task
 		SET tokens_used        = COALESCE($2, tokens_used),
 		    duration_ms        = COALESCE($3, duration_ms),
@@ -252,14 +264,19 @@ func (r *AgentTaskRepository) UpdateStats(
 		    cache_write_tokens = COALESCE($8, cache_write_tokens),
 		    cost_usd           = COALESCE($9, cost_usd),
 		    cost_estimated     = $10
-		WHERE id_task = $1`,
+		WHERE id_task = $1
+		RETURNING id_run`,
 		idTask, tokensUsed, durationMs, toolCallsCount,
 		inputTokens, outputTokens, cacheReadTokens, cacheWriteTokens,
 		costUsd, costEstimated,
-	)
+	).Scan(&idRun)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil
+	}
 	if err != nil {
 		return fmt.Errorf("updating task stats: %w", err)
 	}
+	r.agentRunsChanged(ctx, AgentRunChange{IdsRun: []int64{idRun}})
 	return nil
 }
 
@@ -288,42 +305,80 @@ func (r *AgentTaskRepository) SetError(ctx context.Context, idTask int64, reason
 	return nil
 }
 
+// RecordHeartbeat reports a change of the run only when the task was silent for constants.StaleHeartbeatAge.
 func (r *AgentTaskRepository) RecordHeartbeat(ctx context.Context, idTask int64) error {
 	db := extctx.GetDb(ctx, r.pool)
-	tag, err := db.Exec(ctx, `
-		UPDATE agent.task
+	var idRun int64
+	var wasStale bool
+	err := db.QueryRow(ctx, `
+		WITH previous AS (
+			SELECT id_task, coalesce(last_heartbeat_at, started_at) AS heard_at
+			FROM agent.task
+			WHERE id_task = $1 AND status = 'active'
+			FOR UPDATE
+		)
+		UPDATE agent.task t
 		SET last_heartbeat_at = now()
-		WHERE id_task = $1 AND status = 'active'`,
-		idTask,
-	)
+		FROM previous
+		WHERE t.id_task = previous.id_task
+		RETURNING t.id_run, coalesce(previous.heard_at < now() - $2::interval, false)`,
+		idTask, constants.StaleHeartbeatAge,
+	).Scan(&idRun, &wasStale)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return ErrTaskStatusMismatch
+	}
 	if err != nil {
 		return fmt.Errorf("recording task heartbeat: %w", err)
 	}
-	if tag.RowsAffected() == 0 {
-		return ErrTaskStatusMismatch
+	if wasStale {
+		r.agentRunsChanged(ctx, AgentRunChange{IdsRun: []int64{idRun}})
 	}
 	return nil
 }
 
 // FailStaleHeartbeats marks active tasks with no heartbeat for longer than
-// maxAge as failed and returns them, so the caller can interrupt their runs.
+// maxAge as failed and returns them, so the caller can interrupt their runs. It reports also the
+// runs that are silent for constants.StaleHeartbeatAge, as no write tells about those.
 func (r *AgentTaskRepository) FailStaleHeartbeats(ctx context.Context, maxAge time.Duration) ([]FailedTask, error) {
 	db := extctx.GetDb(ctx, r.pool)
 	rows, err := db.Query(ctx, `
-		UPDATE agent.task
-		SET status = 'failed',
-		    finished_at = now(),
-		    error_reason = COALESCE(error_reason, 'heartbeat_stale')
+		WITH failed AS (
+			UPDATE agent.task
+			SET status = 'failed',
+			    finished_at = now(),
+			    error_reason = COALESCE(error_reason, 'heartbeat_stale')
+			WHERE status = 'active'
+			  AND last_heartbeat_at < now() - $1::interval
+			RETURNING id_run, id_task
+		)
+		SELECT id_run, id_task, true FROM failed
+		UNION ALL
+		SELECT id_run, id_task, false
+		FROM agent.task
 		WHERE status = 'active'
-		  AND last_heartbeat_at < now() - $1::interval
-		RETURNING id_run, id_task`,
-		fmt.Sprintf("%d milliseconds", maxAge.Milliseconds()),
+		  AND coalesce(last_heartbeat_at, started_at) < now() - $2::interval
+		  AND id_task NOT IN (SELECT id_task FROM failed)`,
+		maxAge, constants.StaleHeartbeatAge,
 	)
 	if err != nil {
 		return nil, fmt.Errorf("failing stale heartbeats: %w", err)
 	}
-	defer rows.Close()
-	return scanFailedTasks(rows)
+	var failed []FailedTask
+	var idsRun []int64
+	var task FailedTask
+	var isFailed bool
+	_, err = pgx.ForEachRow(rows, []any{&task.IdRun, &task.IdTask, &isFailed}, func() error {
+		idsRun = append(idsRun, task.IdRun)
+		if isFailed {
+			failed = append(failed, task)
+		}
+		return nil
+	})
+	if err != nil {
+		return nil, fmt.Errorf("reading stale heartbeats: %w", err)
+	}
+	r.agentRunsChanged(ctx, AgentRunChange{IdsRun: idsRun})
+	return failed, nil
 }
 
 // FailActiveForAgent marks every active task of the agent's runs as failed and
@@ -347,29 +402,22 @@ func (r *AgentTaskRepository) FailActiveForAgent(ctx context.Context, idUserAgen
 	if err != nil {
 		return nil, fmt.Errorf("failing active tasks for agent: %w", err)
 	}
-	defer rows.Close()
-	return scanFailedTasks(rows)
+	failed, err := pgx.CollectRows(rows, pgx.RowToStructByPos[FailedTask])
+	if err != nil {
+		return nil, fmt.Errorf("reading failed tasks for agent: %w", err)
+	}
+	idsRun := make([]int64, len(failed))
+	for i, task := range failed {
+		idsRun[i] = task.IdRun
+	}
+	r.agentRunsChanged(ctx, AgentRunChange{IdsRun: idsRun})
+	return failed, nil
 }
 
 // FailedTask is a task a bulk update failed, with the run it belongs to.
 type FailedTask struct {
 	IdRun  int64
 	IdTask int64
-}
-
-func scanFailedTasks(rows pgx.Rows) ([]FailedTask, error) {
-	var failed []FailedTask
-	for rows.Next() {
-		var task FailedTask
-		if err := rows.Scan(&task.IdRun, &task.IdTask); err != nil {
-			return nil, fmt.Errorf("scanning failed task: %w", err)
-		}
-		failed = append(failed, task)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, fmt.Errorf("iterating failed tasks: %w", err)
-	}
-	return failed, nil
 }
 
 // AgentHasActiveTask reports whether the agent has any task currently active,
@@ -414,7 +462,13 @@ func (r *AgentTaskRepository) CancelNonTerminalForRun(ctx context.Context, idRun
 		}
 		idsTask = append(idsTask, idTask)
 	}
-	return idsTask, rows.Err()
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("iterating cancelled tasks: %w", err)
+	}
+	if len(idsTask) > 0 {
+		r.agentRunsChanged(ctx, AgentRunChange{IdsRun: []int64{idRun}})
+	}
+	return idsTask, nil
 }
 
 // StatsForRun returns aggregate counters per stage / per status.

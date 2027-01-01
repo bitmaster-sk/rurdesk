@@ -40,7 +40,7 @@ func (s *AgentConversationDispatchSuite) deleteConversations(report *model.Repor
 	var deleted []*model.DeletedAgentConversation
 	err = extctx.RunInTx(ctx, pool, func(ctx context.Context) error {
 		var err error
-		if deleted, err = repository.NewAgentConversationRepository(pool).DeleteConversationsOfReport(ctx, report.IdReport); err != nil {
+		if deleted, err = repository.NewAgentConversationRepository(pool, nil).DeleteConversationsOfReport(ctx, report.IdReport); err != nil {
 			return err
 		}
 		return errKeepReport

@@ -12,20 +12,13 @@
     (click)="onTriggerClick()"
 >
     @if (project(); as project) {
-        <span
-            class="tile"
-            aria-hidden="true"
-            [style.background-color]="project.color || null"
-            [style.color]="tileColor(project) || null"
-        >
-            {{ abbreviation(project) }}
-        </span>
+        <app-project-avatar [name]="project.name" [color]="project.color" />
         <span class="switcher__text">
             <span class="switcher__caption">{{ 'PROJECT.SINGULAR' | translate }}</span>
             <span class="switcher__name">{{ project.name }}</span>
         </span>
     } @else {
-        <span class="tile" aria-hidden="true"></span>
+        <app-project-avatar />
         <span class="switcher__text"></span>
     }
     <tabler-icon icon="selector" [size]="16" class="switcher__chevron" />
@@ -79,14 +72,11 @@
                         (mousedown)="$event.preventDefault()"
                         (click)="onPick(option)"
                     >
-                        <span
-                            class="tile tile--small"
-                            aria-hidden="true"
-                            [style.background-color]="option.color || null"
-                            [style.color]="tileColor(option) || null"
-                        >
-                            {{ abbreviation(option) }}
-                        </span>
+                        <app-project-avatar
+                            [name]="option.name"
+                            [color]="option.color"
+                            [size]="1.375"
+                        />
                         <span class="picker__name">{{ option.name }}</span>
                         @if (isCurrent(option)) {
                             <tabler-icon icon="check" [size]="16" class="picker__check" />

@@ -18,8 +18,8 @@ func NewActivityNotifier(activity *ActivityReader, projects visibleProjectLoader
 	return &ActivityNotifier{activity: activity, projects: projects, notifier: notifier}
 }
 
-// RunEventCommitted tells the connected users who may see the run about its event.
-func (n *ActivityNotifier) RunEventCommitted(ctx context.Context, idEvent int64) {
+// AgentRunEventCommitted tells the connected users who may see the run about its event.
+func (n *ActivityNotifier) AgentRunEventCommitted(ctx context.Context, idEvent int64) {
 	if err := n.send(ctx, idEvent); err != nil {
 		log.Error().Err(err).Int64("idEvent", idEvent).Msg("agent activity notice failed")
 	}

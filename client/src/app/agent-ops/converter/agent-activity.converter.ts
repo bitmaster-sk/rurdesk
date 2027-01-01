@@ -5,6 +5,7 @@ import { Project } from 'src/app/project/model/project.model';
 import { AgentActivityType } from '../constants/agent-activity-type.enum';
 import { AgentActivityRow, AgentActivityTone } from '../entity/agent-activity-row.entity';
 import { AgentActivityItem } from '../model/agent-activity.model';
+import { RunSubjectConverter } from './run-subject.converter';
 
 type Translate = (key: string, params?: Record<string, string | number>) => string;
 
@@ -112,8 +113,8 @@ export abstract class AgentActivityConverter {
                 text: this.toText(item, usersById, translate),
                 project: (item.idProject !== null && projectNames.get(item.idProject)) || null,
                 number: item.idIssuePublic,
-                title: item.issueTitle ?? item.releaseName ?? '',
-                link: this.toLink(item)
+                title: RunSubjectConverter.toTitle(item),
+                link: RunSubjectConverter.toLink(item)
             };
         });
     }
@@ -143,14 +144,5 @@ export abstract class AgentActivityConverter {
     private static toStage(stage: string, translate: Translate): string {
         const label = (STAGE_LABELS as Partial<Record<string, string>>)[stage];
         return label ? translate(label) : stage;
-    }
-
-    private static toLink(item: AgentActivityItem): string | null {
-        if (item.idIssuePublic !== null) {
-            return `/project/${item.idProject}/issue/${item.idIssuePublic}`;
-        }
-        return item.idRelease === null
-            ? null
-            : `/project/${item.idProject}/release/${item.idRelease}`;
     }
 }

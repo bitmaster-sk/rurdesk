@@ -1,3 +1,5 @@
+import { LivePageRes } from './live-page.model';
+
 export interface AgentActivityItem {
     idEvent: number;
     createdAt: string;
@@ -14,8 +16,4 @@ export interface AgentActivityItem {
     releaseName: string | null;
 }
 
-export interface AgentActivityPage {
-    items: AgentActivityItem[];
-    /** Null on the last page. */
-    nextCursor: string | null;
-}
+export type AgentActivityPage = LivePageRes<AgentActivityItem>;

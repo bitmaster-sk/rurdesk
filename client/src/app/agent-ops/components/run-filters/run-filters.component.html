@@ -1,0 +1,60 @@
+@for (field of fields(); track field.name) {
+    <ui-select
+        class="run-filters__field"
+        role="group"
+        size="small"
+        [options]="field.options"
+        optionLabel="label"
+        optionValue="value"
+        [ngModel]="filter()[field.name]"
+        (ngModelChange)="onChange(field.name, $event)"
+        [attr.aria-label]="field.label | translate"
+        [attr.data-testid]="field.testId"
+    >
+        <ng-template #selectedItem let-option>
+            <ng-container *ngTemplateOutlet="look; context: { $implicit: option, size: 1.125 }" />
+        </ng-template>
+        <ng-template #item let-option>
+            <ng-container *ngTemplateOutlet="look; context: { $implicit: option, size: 1.5 }" />
+        </ng-template>
+    </ui-select>
+}
+@if (isLimited()) {
+    <ui-button
+        class="run-filters__clear"
+        [label]="'AGENT_OPS.RUNS.FILTER.CLEAR' | translate"
+        severity="secondary"
+        variant="text"
+        size="small"
+        data-testid="runs-clear"
+        (click)="onClear()"
+    />
+}
+
+<ng-template #look let-option let-size="size">
+    @if (option.state) {
+        <app-agent-state [state]="option.state" [label]="option.label" />
+    } @else {
+        <span class="run-filters__option">
+            @if (option.avatar) {
+                <span aria-hidden="true">
+                    <app-avatar
+                        [name]="option.label"
+                        [bgColor]="option.avatar.color"
+                        [manualInitials]="option.avatar.initials"
+                        [height]="size"
+                        [width]="size"
+                        [radius]="size / 2"
+                    />
+                </span>
+            } @else if (option.project) {
+                <app-project-avatar
+                    [name]="option.project.name"
+                    [color]="option.project.color"
+                    [size]="size"
+                />
+            }
+            <span class="run-filters__name">{{ option.label }}</span>
+        </span>
+    }
+</ng-template>

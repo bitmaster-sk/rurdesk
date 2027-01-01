@@ -29,10 +29,19 @@ import { AvatarModule } from '../shared/avatar/avatar.module';
 import { UiModule } from '../ui/ui.module';
 import { AgentOpsRoutingModule } from './agent-ops-routing.module';
 import { AgentActivityComponent } from './components/agent-activity/agent-activity.component';
+import { AgentOpsNavComponent } from './components/agent-ops-nav/agent-ops-nav.component';
+import { RunFiltersComponent } from './components/run-filters/run-filters.component';
 import { AgentsPage } from './pages/agents/agents.page';
+import { RunsPage } from './pages/runs/runs.page';
 
 @NgModule({
-    declarations: [AgentsPage, AgentActivityComponent],
+    declarations: [
+        AgentsPage,
+        RunsPage,
+        AgentActivityComponent,
+        AgentOpsNavComponent,
+        RunFiltersComponent
+    ],
     imports: [
         CommonModule,
         FormsModule,

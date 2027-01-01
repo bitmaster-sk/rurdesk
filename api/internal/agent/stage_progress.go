@@ -192,7 +192,7 @@ func intOrZero(value *int) int {
 func userApprovalsChronological(events []*model.AgentRunEvent) []time.Time {
 	var approvals []time.Time
 	for _, e := range events {
-		if e.ActorType == constants.ActorTypeUser && e.Reason != nil && *e.Reason == "approved" {
+		if e.ActorType == constants.ActorTypeUser && e.Reason != nil && *e.Reason == constants.RunEventApproved {
 			approvals = append(approvals, e.CreatedAt)
 		}
 	}

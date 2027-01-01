@@ -12,11 +12,6 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
-const (
-	activityLimitDefault = 30
-	activityLimitMax     = 100
-)
-
 type AgentActivityController struct {
 	activity *agent.ActivityReader
 	acl      *service.AclService
@@ -53,20 +48,13 @@ func (ctrl *AgentActivityController) GetAgentActivity(c *gin.Context) {
 }
 
 func parseActivityFilter(c *gin.Context) (model.AgentActivityFilter, error) {
-	filter := model.AgentActivityFilter{Limit: activityLimitDefault}
-	if value := c.Query("limit"); value != "" {
-		limit, err := strconv.Atoi(value)
-		if err != nil || limit < 1 || limit > activityLimitMax {
-			return filter, errs.ErrBadRequest.WithMessage("limit must be between 1 and 100")
-		}
-		filter.Limit = limit
+	var filter model.AgentActivityFilter
+	var err error
+	if filter.Limit, err = queryPageLimit(c); err != nil {
+		return filter, err
 	}
-	if value := c.Query("idUserAgent"); value != "" {
-		idUserAgent, err := strconv.ParseInt(value, 10, 64)
-		if err != nil || idUserAgent < 1 {
-			return filter, errs.ErrBadRequest.WithMessage("idUserAgent must be a positive number")
-		}
-		filter.IdUserAgent = &idUserAgent
+	if filter.IdUserAgent, err = queryId(c, "idUserAgent"); err != nil {
+		return filter, err
 	}
 	if value := c.Query("cursor"); value != "" {
 		decoded, _ := base64.URLEncoding.DecodeString(value)

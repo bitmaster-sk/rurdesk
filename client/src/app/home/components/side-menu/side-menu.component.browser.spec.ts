@@ -445,6 +445,8 @@ describe('SideMenuComponent', () => {
         TestBed.resetTestingModule();
         expect(current(await render('/agents'))).toEqual(['sidebar-agents']);
         TestBed.resetTestingModule();
+        expect(current(await render('/agents/runs?view=finished'))).toEqual(['sidebar-agents']);
+        TestBed.resetTestingModule();
         expect(current(await render('/agent-chat/5'))).toEqual(['agent-chat-menu']);
         TestBed.resetTestingModule();
         expect(current(await render('/table'))).toEqual([]);

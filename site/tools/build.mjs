@@ -56,6 +56,7 @@ export const SIDEBAR = [
         pages: [
             { src: 'agentic-workflow/agents.md', out: 'agents.html', nav: 'Bots & agent runs' },
             { src: 'agentic-workflow/agents-overview.md', out: 'agents-overview.html', nav: 'Agents overview' },
+            { src: 'agentic-workflow/agent-runs.md', out: 'agent-runs.html', nav: 'Runs' },
             { src: 'agentic-workflow/agent-chat.md', out: 'agent-chat.html', nav: 'Agent chat' },
             { src: 'using-the-tracker/agent-skills.md', out: 'agent-skills.html', nav: 'Agent skills' },
             { src: 'agentic-workflow/gateway.md', out: 'gateway.html', nav: 'Agent gateway' }

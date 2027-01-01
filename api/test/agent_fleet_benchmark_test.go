@@ -22,7 +22,7 @@ const (
 	benchmarkFleetViewers = 50
 )
 
-func seedFleetBenchmark(b *testing.B, app *issue.Application, token string) []int64 {
+func seedFleetBenchmark(b *testing.B, app *issue.Application, token string, runs int) []int64 {
 	b.Helper()
 	idsProject := make([]int64, 10)
 	for i := range idsProject {
@@ -77,7 +77,7 @@ func seedFleetBenchmark(b *testing.B, app *issue.Application, token string) []in
 		INSERT INTO agent.run (id_issue, id_user_agent, id_project, phase, stage_plan)
 		SELECT c.id_issue, s.id_agent, s.id_project, s.phase, $4
 		FROM slot s JOIN created c ON c.title = 'benchmark ' || s.n
-	`, idsProject, idsAgent, benchmarkFleetRuns, emptyStagePlan(b))
+	`, idsProject, idsAgent, runs, emptyStagePlan(b))
 	exec(`
 		INSERT INTO agent.task (id_run, id_user_agent, stage, attempt_no, status, started_at, finished_at, last_heartbeat_at)
 		SELECT r.id_run, r.id_user_agent, 'design', n,
@@ -99,33 +99,9 @@ func seedFleetBenchmark(b *testing.B, app *issue.Application, token string) []in
 	return idsProject
 }
 
-func reportP95(b *testing.B, took []time.Duration) {
+// seedFleetViewers creates benchmarkFleetViewers members of all the projects.
+func seedFleetViewers(b *testing.B, app *issue.Application, idsProject []int64) []int64 {
 	b.Helper()
-	slices.Sort(took)
-	b.ReportMetric(float64(took[(len(took)-1)*95/100].Microseconds())/1000, "p95-ms")
-}
-
-// BenchmarkAgentFleet reports the p95 of GET /agent/fleet, which should stay below 300 ms.
-func BenchmarkAgentFleet(b *testing.B) {
-	app := Setup(b)
-	token := Token(b, app)
-	seedFleetBenchmark(b, app, token)
-
-	var took []time.Duration
-	for b.Loop() {
-		start := time.Now()
-		res := Request(b, app, "GET", fleetURL, "", token)
-		took = append(took, time.Since(start))
-		require.Equal(b, http.StatusOK, res.StatusCode)
-	}
-	reportP95(b, took)
-}
-
-// BenchmarkFleetNotifierTick reports the p95 of a tick that serves benchmarkFleetViewers users, which should
-// stay below 250 ms.
-func BenchmarkFleetNotifierTick(b *testing.B) {
-	app := Setup(b)
-	idsProject := seedFleetBenchmark(b, app, Token(b, app))
 	rows, err := app.Pool.Query(context.Background(), `
 		INSERT INTO users.user (name, email, color_avatar_bg, is_active)
 		SELECT 'benchmark viewer ' || n, 'fleet-viewer-' || n || '@test.sk', '#123456', true
@@ -144,6 +120,37 @@ func BenchmarkFleetNotifierTick(b *testing.B) {
 		SELECT id_project, id_user, 'member' FROM unnest($1::bigint[]) id_project, unnest($2::bigint[]) id_user
 	`, idsProject, idsViewer)
 	require.NoError(b, err)
+	return idsViewer
+}
+
+func reportP95(b *testing.B, took []time.Duration) {
+	b.Helper()
+	slices.Sort(took)
+	b.ReportMetric(float64(took[(len(took)-1)*95/100].Microseconds())/1000, "p95-ms")
+}
+
+// BenchmarkAgentFleet reports the p95 of GET /agent/fleet, which should stay below 300 ms.
+func BenchmarkAgentFleet(b *testing.B) {
+	app := Setup(b)
+	token := Token(b, app)
+	seedFleetBenchmark(b, app, token, benchmarkFleetRuns)
+
+	var took []time.Duration
+	for b.Loop() {
+		start := time.Now()
+		res := Request(b, app, "GET", fleetURL, "", token)
+		took = append(took, time.Since(start))
+		require.Equal(b, http.StatusOK, res.StatusCode)
+	}
+	reportP95(b, took)
+}
+
+// BenchmarkFleetNotifierTick reports the p95 of a tick that serves benchmarkFleetViewers users, which should
+// stay below 250 ms.
+func BenchmarkFleetNotifierTick(b *testing.B) {
+	app := Setup(b)
+	idsProject := seedFleetBenchmark(b, app, Token(b, app), benchmarkFleetRuns)
+	idsViewer := seedFleetViewers(b, app, idsProject)
 	recorder := &notifytest.Recorder{}
 	recorder.Connect(idsViewer...)
 	fleetNotifier := agent.NewFleetNotifier(injector.GetFleetReader(), injector.GetAclService(), recorder)

@@ -17,6 +17,7 @@ describe('MobileLocation', () => {
         ['/agent-chat', MobileTab.AgentChat, 'AGENT_CHAT.MENU_LABEL'],
         ['/agent-chat?idProject=3', MobileTab.AgentChat, 'AGENT_CHAT.MENU_LABEL'],
         ['/agents', MobileTab.More, 'AGENT_OPS.MENU_LABEL'],
+        ['/agents/runs?view=finished', MobileTab.More, 'AGENT_OPS.RUNS.TITLE'],
         ['/project/1/view', MobileTab.More, 'HOME.OVERVIEW'],
         ['/project/1/release/4', MobileTab.More, 'HOME.RELEASES'],
         ['/project/1/report', MobileTab.More, 'HOME.REPORTS'],

@@ -15,8 +15,6 @@ import { FuzzySearch } from 'src/app/core/command/fuzzy-search';
 import { HotkeyService } from 'src/app/core/command/hotkey.service';
 import { ProjectFormWindowComponent } from 'src/app/project/components/project-form-window/project-form-window.component';
 import { Project } from 'src/app/project/model/project.model';
-import { Abbreviation } from 'src/app/shared/abbreviation/abbreviation';
-import { Color } from 'src/app/shared/color/color';
 import { I18nService } from 'src/app/shared/i18n/i18n.service';
 import { WindowService } from 'src/app/shared/window/window.service';
 import { UiPopoverComponent } from 'src/app/ui/components/popover/popover.component';
@@ -210,13 +208,5 @@ export class ProjectSwitcherComponent implements OnInit, OnDestroy {
 
     protected optionId(project: Project): string {
         return `${this.baseId}-option-${project.idProject}`;
-    }
-
-    protected abbreviation(project: Project): string {
-        return Abbreviation.of(project.name);
-    }
-
-    protected tileColor(project: Project): string {
-        return project.color ? Color.getContrastColor(project.color) : '';
     }
 }

@@ -85,9 +85,15 @@ type AgentFleetRun struct {
 	ReportName        *string
 }
 
-// TaskAttempt is the part of an agent task that the time of its run is counted from.
+// TaskAttempt is the part of an agent task that the lists of runs count time, stages and cost from.
 type TaskAttempt struct {
-	Status     string
-	StartedAt  *time.Time
-	FinishedAt *time.Time
+	IdUserAgent   *int64
+	Stage         string
+	AttemptNo     int
+	Status        string
+	CreatedAt     time.Time
+	StartedAt     *time.Time
+	FinishedAt    *time.Time
+	CostUsd       *float64
+	CostEstimated bool
 }

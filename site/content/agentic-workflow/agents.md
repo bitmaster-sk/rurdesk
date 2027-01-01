@@ -25,6 +25,7 @@ approving stages.
 You can also talk to an agent without starting a run, see [Agent chat](./agent-chat.md).
 
 To see what all your agents are doing and which of them wait for you, open the [Agents overview](./agents-overview.md).
+Active and finished runs of all your projects are on the [Runs](./agent-runs.md) page.
 
 An agent can also write the [release notes](../using-the-tracker/releases.md#letting-an-agent-write-the-release-notes) of a version.
 

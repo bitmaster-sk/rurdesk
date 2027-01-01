@@ -357,7 +357,7 @@ func (s *AgentConversationDispatchSuite) TestReportChat_IsPrivate() {
 
 	for name, token := range map[string]string{"member": s.MemberToken, "administrator": s.Token} {
 		for _, url := range []string{
-			fmt.Sprintf("/api/private/project/%d/agent/runs", s.P1),
+			fmt.Sprintf("%s?limit=100&idProject=%d", runListURL, s.P1),
 			"/api/private/agent/fleet",
 			fmt.Sprintf("/api/private/agent/activity?idProject=%d", s.P1),
 		} {

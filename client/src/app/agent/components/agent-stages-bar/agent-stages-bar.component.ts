@@ -16,13 +16,17 @@ export class AgentStagesBarComponent {
 
     private readonly i18n = inject(I18nService);
 
+    protected readonly lines = computed(() =>
+        this.stages().map(({ stage, status }) => ({
+            status,
+            name: this.i18n.instant((STAGE_LABELS as Record<string, string>)[stage] ?? stage),
+            statusText: this.i18n.instant(STAGE_STATUS_KEY[status] ?? status)
+        }))
+    );
+
     protected readonly description = computed(() =>
-        this.stages()
-            .map(({ stage, status }) => {
-                const name = (STAGE_LABELS as Record<string, string>)[stage] ?? stage;
-                const state = STAGE_STATUS_KEY[status] ?? status;
-                return `${this.i18n.instant(name)}: ${this.i18n.instant(state)}`;
-            })
+        this.lines()
+            .map(line => `${line.name}: ${line.statusText}`)
             .join(' · ')
     );
 }

@@ -21,10 +21,11 @@ const (
 
 type ReleaseRepository struct {
 	pool *pgxpool.Pool
+	agentRunChangeReporter
 }
 
-func NewReleaseRepository(pool *pgxpool.Pool) *ReleaseRepository {
-	return &ReleaseRepository{pool: pool}
+func NewReleaseRepository(pool *pgxpool.Pool, agentRunChanges AgentRunChangeListener) *ReleaseRepository {
+	return &ReleaseRepository{pool: pool, agentRunChangeReporter: agentRunChangeReporter{listener: agentRunChanges}}
 }
 
 const releaseColumns = `
@@ -153,6 +154,7 @@ func (r *ReleaseRepository) UpdateDraft(ctx context.Context, release *model.Rele
 	if err != nil {
 		return mapReleaseWriteErr("updating release", err)
 	}
+	r.agentRunsChanged(ctx, AgentRunChange{IdsRelease: []int64{release.IdRelease}})
 	return nil
 }
 

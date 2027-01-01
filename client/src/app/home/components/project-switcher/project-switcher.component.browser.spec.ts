@@ -14,6 +14,7 @@ import { UiSheetGrabComponent } from 'src/app/ui/components/sheet-grab/sheet-gra
 import { UiTooltipComponent } from 'src/app/ui/components/tooltip/tooltip.component';
 import { UiTooltipDirective } from 'src/app/ui/directives/tooltip.directive';
 import { settledSheet } from 'src/testing/sheet';
+import { AvatarModule } from 'src/app/shared/avatar/avatar.module';
 import { TablerIconStub } from 'src/testing/stubs';
 import { applyTouchStyles } from 'src/testing/touch';
 import { ProjectSwitcherVariant } from '../../constants/project-switcher-variant.enum';
@@ -81,6 +82,7 @@ async function setup(
             UiTooltipComponent
         ],
         imports: [
+            AvatarModule,
             TranslateModule.forRoot({
                 loader: { provide: TranslateLoader, useClass: EmptyLoader }
             }),
